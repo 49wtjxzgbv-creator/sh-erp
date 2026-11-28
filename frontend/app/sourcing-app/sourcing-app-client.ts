@@ -29,10 +29,20 @@ class SourcingAppClient {
       }
     }
 
-    const initData = getTelegramWebApp()?.initData ?? '';
+    const webApp = getTelegramWebApp();
+    const initData = webApp?.initData ?? '';
     const res = await fetch(url.toString(), {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': initData },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': initData,
+        // "хто коли і де користується веб додатком" (2026-11-28) — which
+        // Telegram client this is (ios/android/tdesktop/…), recorded by the
+        // backend's own SourcingAppAccessLogInterceptor. Omitted entirely
+        // rather than sent as a placeholder when the SDK isn't up yet, so
+        // the log stores a real null instead of a fake "unknown".
+        ...(webApp?.platform ? { 'X-Telegram-Platform': webApp.platform } : {}),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
 

@@ -42,6 +42,7 @@ import {
   queryPriceProposals,
   approvePriceProposal,
   rejectPriceProposal,
+  querySourcingAppActivity,
   type QuerySuppliersInput,
   type CreateSupplierInput,
   type UpdateSupplierInput,
@@ -415,5 +416,14 @@ export function useRejectPriceProposal() {
   return useMutation({
     mutationFn: (id: string) => rejectPriceProposal(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['price-proposals'] }),
+  });
+}
+
+/** "хто коли і де користується веб додатком телеграм" (2026-11-28) — short staleTime: the point of this page is seeing activity that just happened. */
+export function useSourcingAppActivity() {
+  return useQuery({
+    queryKey: ['sourcing-app-activity'],
+    queryFn: () => querySourcingAppActivity(),
+    staleTime: 30 * 1000,
   });
 }

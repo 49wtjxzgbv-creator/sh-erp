@@ -589,3 +589,41 @@ export function approvePriceProposal(id: string): Promise<PriceProposal> {
 export function rejectPriceProposal(id: string): Promise<PriceProposal> {
   return apiClient.patch<PriceProposal>(`price-proposals/${id}/reject`, {});
 }
+
+/**
+ * "я можу відслідковувати і дивитись хто коли і де користується веб
+ * додатком телеграм хто коли в нього заходить" (2026-11-28) — read-only
+ * view over `SourcingAppAccessLog`. `visits*` are derived sessions (a gap
+ * of >30 min starts a new one), not raw request counts, since a Telegram
+ * Mini App gives no "closed" signal to record a session directly.
+ */
+export interface SourcingAppUserActivity {
+  userId: string;
+  fullName: string;
+  lastSeenAt: string;
+  visits7d: number;
+  visits30d: number;
+  requests30d: number;
+  lastPlatform: string | null;
+  lastIpAddress: string | null;
+}
+
+export interface SourcingAppActivityEvent {
+  id: string;
+  userId: string;
+  fullName: string;
+  path: string;
+  platform: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+export interface SourcingAppActivity {
+  users: SourcingAppUserActivity[];
+  recent: SourcingAppActivityEvent[];
+  windowDays: number;
+}
+
+export function querySourcingAppActivity(): Promise<SourcingAppActivity> {
+  return apiClient.get<SourcingAppActivity>('sourcing-app-activity');
+}

@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TelegramWebAppAuthGuard } from './telegram-webapp-auth.guard';
+import { SourcingAppAccessLogInterceptor } from './sourcing-app-access-log.interceptor';
 import { CurrentSourcingIdentity } from './current-sourcing-identity.decorator';
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { SourcingAppService } from './sourcing-app.service';
@@ -19,9 +20,16 @@ import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
  * process now also runs an HTTP listener — but is a fully separate route
  * tree, guarded end-to-end by `TelegramWebAppAuthGuard` (Telegram
  * `initData`, not a JWT/cookie — this process has no login flow).
+ *
+ * `SourcingAppAccessLogInterceptor` (2026-11-28 — "хто коли і де
+ * користується веб додатком") is applied here at controller level rather
+ * than globally, so it covers exactly the guarded Mini App routes and
+ * nothing else (notably not `SourcingHealthController`, which has no
+ * identity to log).
  */
 @ApiTags('sourcing-app')
 @UseGuards(TelegramWebAppAuthGuard)
+@UseInterceptors(SourcingAppAccessLogInterceptor)
 @Controller({ path: 'sourcing-app', version: '1' })
 export class SourcingAppController {
   constructor(private readonly sourcingAppService: SourcingAppService) {}

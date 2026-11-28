@@ -10,6 +10,7 @@ import { SourcingBotModule } from './sourcing-bot.module';
 import { SourcingAppController } from './sourcing-app.controller';
 import { SourcingAppService } from './sourcing-app.service';
 import { TelegramWebAppAuthGuard } from './telegram-webapp-auth.guard';
+import { SourcingAppAccessLogInterceptor } from './sourcing-app-access-log.interceptor';
 
 /**
  * The Mini App's HTTP surface (2026-11-10 — "веб версію як застосунок").
@@ -38,6 +39,6 @@ import { TelegramWebAppAuthGuard } from './telegram-webapp-auth.guard';
 @Module({
   imports: [PrismaModule, FilesModule, SourcingBotModule],
   controllers: [SourcingAppController],
-  providers: [SourcingAppService, TelegramWebAppAuthGuard, AiSettingsService, GeminiAdapter, DeepSeekAdapter, EmailService, OutreachLetterRendererService],
+  providers: [SourcingAppService, TelegramWebAppAuthGuard, SourcingAppAccessLogInterceptor, AiSettingsService, GeminiAdapter, DeepSeekAdapter, EmailService, OutreachLetterRendererService],
 })
 export class SourcingAppModule {}

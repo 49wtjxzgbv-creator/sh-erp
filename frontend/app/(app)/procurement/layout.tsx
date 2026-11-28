@@ -11,6 +11,10 @@ const TABS = [
   { href: '/procurement/requests', labelKey: 'purchaseRequests', permission: 'purchase-requests:read' },
   { href: '/procurement/suppliers', labelKey: 'suppliers', permission: 'suppliers:read' },
   { href: '/procurement/price-proposals', labelKey: 'priceProposals', permission: 'suppliers:read' },
+  // "хто коли і де користується веб додатком телеграм" (2026-11-28) — behind
+  // audit:read, not suppliers:read: it's a record of what colleagues did,
+  // not procurement data a regular purchaser needs.
+  { href: '/procurement/app-activity', labelKey: 'appActivity', permission: 'audit:read' },
 ] as const;
 
 export default function ProcurementLayout({ children }: { children: React.ReactNode }) {
@@ -22,13 +26,17 @@ export default function ProcurementLayout({ children }: { children: React.ReactN
       ? '/procurement/requests'
       : pathname.startsWith('/procurement/price-proposals')
         ? '/procurement/price-proposals'
-        : '/procurement';
+        : pathname.startsWith('/procurement/app-activity')
+          ? '/procurement/app-activity'
+          : '/procurement';
   const canReadSuppliers = useHasPermission('suppliers:read');
   const canReadPurchaseRequests = useHasPermission('purchase-requests:read');
+  const canReadAudit = useHasPermission('audit:read');
   const tabs = TABS.filter((tab) => {
     if (!('permission' in tab)) return true;
     if (tab.permission === 'suppliers:read') return canReadSuppliers;
     if (tab.permission === 'purchase-requests:read') return canReadPurchaseRequests;
+    if (tab.permission === 'audit:read') return canReadAudit;
     return true;
   });
 

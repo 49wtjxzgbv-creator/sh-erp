@@ -219,6 +219,7 @@ model Company {
   sourcingOutreaches         SourcingOutreach[]
   sourcingNotes              SourcingNote[]
   sourcingPriceProposals     SourcingPriceProposal[]
+  sourcingAppAccessLogs      SourcingAppAccessLog[]
 
   // Quotations module (2026-08-27)
   customers               Customer[]
@@ -4848,4 +4849,47 @@ model SourcingPriceProposal {
   @@index([companyId, status])
   @@index([companyId, productId])
   @@map("sourcing_price_proposals")
+}
+
+/// "я можу відслідковувати і дивитись хто коли і де користується веб
+/// додатком телеграм хто коли в нього заходить" (2026-11-28) — one row per
+/// authenticated Mini App API request, written fire-and-forget by
+/// `SourcingAppAccessLogInterceptor` AFTER `TelegramWebAppAuthGuard` has
+/// resolved a real paired identity (so an unpaired/forged request never
+/// lands here). Nginx's own access log already had time/IP/device but no
+/// identity at all — the Telegram user sits in the `X-Telegram-Init-Data`
+/// header, which Nginx does not log — and it rotates away after ~14 days;
+/// this is the durable, named record the ERP's own activity page reads.
+///
+/// Deliberately append-only and request-grained rather than
+/// session-grained: there is no reliable "app closed" signal in a Telegram
+/// Mini App (a user just swipes it away), so sessions are derived at READ
+/// time by `SourcingAppActivityService` from gaps between consecutive
+/// rows, not guessed at write time. No `updatedAt`/`deletedAt` — immutable
+/// by design, same reasoning as `AuditEvent`.
+model SourcingAppAccessLog {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  /// The resolved ERP `User.id` behind the Telegram account. Bare id with no
+  /// relation, exactly like `SourcingPriceProposal.proposedByUserId` — names
+  /// are resolved through `CompanyMembership` at read time, which keeps this
+  /// high-write table free of a FK on the hot path.
+  userId    String @db.Uuid
+  /// Request path with the `/api/v1/sourcing-app/` prefix already stripped
+  /// (e.g. `categories/all/products`) — which screen was being used.
+  path      String
+  /// `Telegram.WebApp.platform` as sent by the Mini App's own client
+  /// (`X-Telegram-Platform`): ios / android / tdesktop / macos / web.
+  /// Null when the header is absent (an older cached client build).
+  platform  String?
+  ipAddress String?
+  userAgent String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([companyId, userId, createdAt])
+  @@map("sourcing_app_access_logs")
 }

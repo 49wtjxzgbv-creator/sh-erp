@@ -59,6 +59,8 @@ export interface TelegramWebApp {
   initDataUnsafe: { user?: { id: number; first_name?: string } };
   themeParams: TelegramThemeParams;
   colorScheme: 'light' | 'dark';
+  /** Which Telegram client this is running in: 'ios' | 'android' | 'tdesktop' | 'macos' | 'web' | 'weba' | 'unknown'. Sent on every API call as `X-Telegram-Platform` so the ERP's activity page can answer the "де" in "хто коли і де користується" (2026-11-28). */
+  platform?: string;
   ready(): void;
   expand(): void;
   close(): void;

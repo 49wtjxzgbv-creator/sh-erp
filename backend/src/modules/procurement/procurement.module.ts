@@ -19,6 +19,8 @@ import { SuppliersService } from './suppliers.service';
 import { SupplierCatalogService } from './supplier-catalog.service';
 import { PriceProposalsController } from './price-proposals.controller';
 import { PriceProposalsService } from './price-proposals.service';
+import { SourcingAppActivityController } from './sourcing-app-activity.controller';
+import { SourcingAppActivityService } from './sourcing-app-activity.service';
 
 @Module({
   imports: [
@@ -28,7 +30,7 @@ import { PriceProposalsService } from './price-proposals.service';
     FinanceModule, // for ExchangeRatesService#getBaseCurrency — PurchaseOrdersService.create() defaults currency to the company's own base currency (2026-10-29 multi-currency)
     ProductionModule, // for FinishedGoodsService#receivePurchased — PurchaseOrdersService.receive()'s виріб branch (2026-11-04). Safe direction: ProductionModule only imports InventoryModule/HrModule, no cycle back through ProcurementModule.
   ],
-  controllers: [SuppliersController, PurchaseOrdersController, PurchaseRequestsController, PriceProposalsController],
+  controllers: [SuppliersController, PurchaseOrdersController, PurchaseRequestsController, PriceProposalsController, SourcingAppActivityController],
   providers: [
     SuppliersService,
     PurchaseOrdersService,
@@ -41,6 +43,7 @@ import { PriceProposalsService } from './price-proposals.service';
     PurchaseOrderCommentsService,
     SupplierCatalogService,
     PriceProposalsService,
+    SourcingAppActivityService,
   ],
   // DeliverySchedulesService/PurchaseOrderCommentsService exported so
   // SupplierPortalModule can share the same state machines (Phase 1/2)
