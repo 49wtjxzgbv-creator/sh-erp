@@ -92,9 +92,22 @@ export default function SourcingAppActivityPage() {
         header: t('appActivityPerson'),
       },
       {
-        accessorKey: 'path',
+        accessorKey: 'action',
         header: t('appActivityScreen'),
-        cell: ({ getValue }) => <span className="font-mono text-xs">{(getValue() as string) || '/'}</span>,
+        // "там де графа екран має конкретно писати що робиться" (2026-11-28) —
+        // the translated action plus the specific record it concerned, with
+        // the raw path kept only as the fallback for an action this build
+        // doesn't know a label for.
+        cell: ({ row }) => {
+          const { action, detail, path } = row.original;
+          if (action === 'unknown') return <span className="font-mono text-xs text-muted-foreground">{path || '/'}</span>;
+          return (
+            <span>
+              {t(`appActivityActions.${action}` as never)}
+              {detail && <span className="text-muted-foreground"> · {detail}</span>}
+            </span>
+          );
+        },
       },
       {
         accessorKey: 'platform',

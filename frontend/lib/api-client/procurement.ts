@@ -612,6 +612,11 @@ export interface SourcingAppActivityEvent {
   id: string;
   userId: string;
   fullName: string;
+  /** Stable key translated via `procurement.appActivityActions.<action>` — "там де графа екран має конкретно писати що робиться" (2026-11-28). */
+  action: string;
+  /** The specific product/виріб/category/candidate it concerned, or the search term — already resolved to readable text by the backend. */
+  detail: string | null;
+  /** Raw logged path, shown only as a fallback when `action` is `unknown`. */
   path: string;
   platform: string | null;
   ipAddress: string | null;

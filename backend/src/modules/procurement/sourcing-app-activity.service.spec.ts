@@ -7,10 +7,19 @@ function minutesAgo(minutes: number): Date {
   return new Date(Date.now() - minutes * 60 * 1000);
 }
 
-function log(overrides: { userId?: string; minutesAgo: number; path?: string; platform?: string | null; ipAddress?: string | null; id?: string }) {
+function log(overrides: {
+  userId?: string;
+  minutesAgo: number;
+  path?: string;
+  method?: string | null;
+  platform?: string | null;
+  ipAddress?: string | null;
+  id?: string;
+}) {
   return {
     id: overrides.id ?? `log-${overrides.minutesAgo}-${overrides.userId ?? 'u1'}`,
     userId: overrides.userId ?? 'u1',
+    method: overrides.method ?? 'GET',
     path: overrides.path ?? 'me',
     platform: overrides.platform ?? 'ios',
     ipAddress: overrides.ipAddress ?? '31.42.165.247',
@@ -31,6 +40,10 @@ describe('SourcingAppActivityService (2026-11-28 — "хто коли і де к
           { userId: 'u2', user: { fullName: 'Олена Коваль' } },
         ]),
       },
+      product: { findMany: jest.fn().mockResolvedValue([]) },
+      assembly: { findMany: jest.fn().mockResolvedValue([]) },
+      sourcingCategory: { findMany: jest.fn().mockResolvedValue([]) },
+      sourcingCandidateSupplier: { findMany: jest.fn().mockResolvedValue([]) },
     };
     service = new SourcingAppActivityService({ tenant } as any);
   });
@@ -133,5 +146,102 @@ describe('SourcingAppActivityService (2026-11-28 — "хто коли і де к
   it('returns empty lists, not an error, when nobody has used the app yet', async () => {
     const result = await service.query(USER);
     expect(result).toMatchObject({ users: [], recent: [], windowDays: 30 });
+  });
+
+  /**
+   * "там де графа екран має конкретно писати що робиться" (2026-11-28) — the
+   * feed has to name the actual record, not echo a uuid back at the reader.
+   */
+  describe('human-readable actions', () => {
+    const PRODUCT_ID = 'f204d505-3789-4c2d-9c90-d93bdd70ca0b';
+    const ASSEMBLY_ID = '7c1e823f-ef91-46f0-bd6d-ae88044a30c9';
+
+    it('resolves a viewed product to its article and name', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([log({ minutesAgo: 5, path: `products/${PRODUCT_ID}` })]);
+      tenant.product.findMany.mockResolvedValue([{ id: PRODUCT_ID, article: '457243', name: 'Профіль' }]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent[0]).toMatchObject({ action: 'productCard', detail: '457243 — Профіль' });
+      expect(tenant.product.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: [PRODUCT_ID] } } }));
+    });
+
+    it('resolves a viewed assembly, falling back to just the name when it has no article', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([log({ minutesAgo: 5, path: `assemblies/${ASSEMBLY_ID}/products` })]);
+      tenant.assembly.findMany.mockResolvedValue([{ id: ASSEMBLY_ID, article: null, name: 'Моноблок А' }]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent[0]).toMatchObject({ action: 'assemblyParts', detail: 'Моноблок А' });
+    });
+
+    it('carries the search term straight through without any lookup', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([log({ minutesAgo: 5, path: 'search?q=болт%20м8' })]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent[0]).toMatchObject({ action: 'search', detail: 'болт м8' });
+      expect(tenant.product.findMany).not.toHaveBeenCalled();
+    });
+
+    it('leaves detail null when the referenced record no longer exists, instead of showing a dangling uuid', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([log({ minutesAgo: 5, path: `products/${PRODUCT_ID}` })]);
+      tenant.product.findMany.mockResolvedValue([]); // deleted since
+
+      const result = await service.query(USER);
+
+      expect(result.recent[0]).toMatchObject({ action: 'productCard', detail: null });
+    });
+
+    it('batches name lookups into one query per kind, never per row', async () => {
+      const otherProduct = '0a0a0a0a-1111-2222-3333-444444444444';
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([
+        log({ id: 'a', minutesAgo: 9, path: `products/${PRODUCT_ID}` }),
+        log({ id: 'b', minutesAgo: 8, path: `products/${otherProduct}` }),
+        log({ id: 'c', minutesAgo: 7, path: `products/${PRODUCT_ID}` }),
+        log({ id: 'd', minutesAgo: 6, path: `assemblies/${ASSEMBLY_ID}` }),
+      ]);
+
+      await service.query(USER);
+
+      expect(tenant.product.findMany).toHaveBeenCalledTimes(1);
+      // The repeated id is de-duplicated, not fetched twice.
+      expect(tenant.product.findMany.mock.calls[0][0].where.id.in.sort()).toEqual([otherProduct, PRODUCT_ID].sort());
+      expect(tenant.assembly.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips entity lookups entirely for actions that reference nothing', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([
+        log({ id: 'a', minutesAgo: 9, path: 'me' }),
+        log({ id: 'b', minutesAgo: 8, path: 'categories' }),
+      ]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent.map((e) => e.action)).toEqual(['categoryList', 'appOpened']);
+      expect(tenant.product.findMany).not.toHaveBeenCalled();
+      expect(tenant.assembly.findMany).not.toHaveBeenCalled();
+      expect(tenant.sourcingCategory.findMany).not.toHaveBeenCalled();
+      expect(tenant.sourcingCandidateSupplier.findMany).not.toHaveBeenCalled();
+    });
+
+    it('uses the logged method to tell adding a candidate apart from browsing them', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([
+        log({ id: 'a', minutesAgo: 9, path: 'candidates', method: 'GET' }),
+        log({ id: 'b', minutesAgo: 8, path: 'candidates', method: 'POST' }),
+      ]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent.map((e) => e.action)).toEqual(['candidateAdded', 'candidateList']);
+    });
+
+    it('still returns the raw path so an unmapped action can be diagnosed from the page', async () => {
+      tenant.sourcingAppAccessLog.findMany.mockResolvedValue([log({ minutesAgo: 5, path: 'brand-new-route/42' })]);
+
+      const result = await service.query(USER);
+
+      expect(result.recent[0]).toMatchObject({ action: 'unknown', path: 'brand-new-route/42' });
+    });
   });
 });

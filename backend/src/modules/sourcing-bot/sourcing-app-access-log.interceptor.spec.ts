@@ -29,6 +29,7 @@ describe('SourcingAppAccessLogInterceptor (2026-11-28 — "хто коли і д
   it('records the screen path, IP, user agent and Telegram platform for an authenticated request', async () => {
     const context = contextFor({
       sourcingIdentity: IDENTITY,
+      method: 'GET',
       originalUrl: '/api/v1/sourcing-app/categories/all/products?page=2&search=болт',
       ip: '31.42.165.247',
       headers: { 'user-agent': 'Mozilla/5.0 (iPhone)', 'x-telegram-platform': 'ios' },
@@ -41,8 +42,11 @@ describe('SourcingAppAccessLogInterceptor (2026-11-28 — "хто коли і д
     expect(tx.sourcingAppAccessLog.create).toHaveBeenCalledWith({
       data: {
         userId: 'u1',
-        // Prefix AND query string stripped — what's stored is the screen, not the exact call.
-        path: 'categories/all/products',
+        method: 'GET',
+        // Only this process's prefix is stripped. The query string SURVIVES
+        // ("конкретно писати що робиться", 2026-11-28) — it's what lets the
+        // ERP page say which search term / page was actually requested.
+        path: 'categories/all/products?page=2&search=болт',
         ipAddress: '31.42.165.247',
         userAgent: 'Mozilla/5.0 (iPhone)',
         platform: 'ios',
@@ -53,6 +57,7 @@ describe('SourcingAppAccessLogInterceptor (2026-11-28 — "хто коли і д
   it('stores null for a missing platform header rather than failing (older cached client build)', async () => {
     const context = contextFor({
       sourcingIdentity: IDENTITY,
+      method: 'GET',
       originalUrl: '/api/v1/sourcing-app/me',
       ip: '5.57.64.5',
       headers: {},
@@ -62,8 +67,23 @@ describe('SourcingAppAccessLogInterceptor (2026-11-28 — "хто коли і д
     await flushMicrotasks();
 
     expect(tx.sourcingAppAccessLog.create).toHaveBeenCalledWith({
-      data: { userId: 'u1', path: 'me', ipAddress: '5.57.64.5', userAgent: null, platform: null },
+      data: { userId: 'u1', method: 'GET', path: 'me', ipAddress: '5.57.64.5', userAgent: null, platform: null },
     });
+  });
+
+  /** Path alone can't distinguish browsing candidate suppliers from adding one — the method is what makes the ERP page able to say which it was. */
+  it('records a write method, not just GET', async () => {
+    const context = contextFor({
+      sourcingIdentity: IDENTITY,
+      method: 'POST',
+      originalUrl: '/api/v1/sourcing-app/candidates',
+      headers: {},
+    });
+
+    interceptor.intercept(context, next);
+    await flushMicrotasks();
+
+    expect(tx.sourcingAppAccessLog.create.mock.calls[0][0].data).toMatchObject({ method: 'POST', path: 'candidates' });
   });
 
   it('writes nothing at all when no identity was resolved — the guard rejects those before this runs', async () => {

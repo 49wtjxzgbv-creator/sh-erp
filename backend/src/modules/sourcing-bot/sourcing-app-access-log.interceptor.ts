@@ -41,13 +41,16 @@ export class SourcingAppAccessLogInterceptor implements NestInterceptor {
     const identity: ResolvedSourcingIdentity | undefined = request.sourcingIdentity;
 
     if (identity) {
-      // `originalUrl` carries the full path INCLUDING the global prefix and
-      // any query string; the stored `path` is the part that actually
-      // identifies a screen, so both the prefix and the query are stripped.
+      // Only this process's own global prefix is stripped. The query string
+      // is deliberately KEPT ("там де графа екран має конкретно писати що
+      // робиться", 2026-11-28) — `search?q=болт` is the difference between
+      // "шукав" and "шукав «болт»" on the ERP's activity page, which parses
+      // it at read time.
       const rawPath: string = request.originalUrl ?? request.url ?? '';
-      const path = rawPath.split('?')[0].replace(/^\/?api\/v1\/sourcing-app\/?/, '');
+      const path = rawPath.replace(/^\/?api\/v1\/sourcing-app\/?/, '');
 
       void this.record(identity, {
+        method: truncate(request.method),
         path: truncate(path) ?? '/',
         // `trust proxy` is set in this process's own main.ts, so `request.ip`
         // is the real client address from X-Forwarded-For, not Nginx's.
@@ -62,7 +65,7 @@ export class SourcingAppAccessLogInterceptor implements NestInterceptor {
 
   private async record(
     identity: ResolvedSourcingIdentity,
-    data: { path: string; ipAddress: string | null; userAgent: string | null; platform: string | null },
+    data: { method: string | null; path: string; ipAddress: string | null; userAgent: string | null; platform: string | null },
   ): Promise<void> {
     try {
       await this.prisma.runInTenantTransaction({ companyId: identity.companyId, userId: identity.userId }, (tx) =>
