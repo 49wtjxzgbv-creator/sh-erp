@@ -748,6 +748,56 @@ export class QuotationsService {
     return html;
   }
 
+  /**
+   * "у комерційних пропозиціях версії пропозицій не тільки перегляд версій
+   * а й друк" (2026-12-01) — resolves ANY version to a printable PDF, not
+   * just the current one, which is all `send()` ever produced.
+   *
+   * Two deliberately different branches, because a version's mutability is
+   * what decides whether a stored PDF can still be trusted:
+   *
+   * - SENT version: immutable by design (`assertVersionEditable`), and its
+   *   `pdfFileId` is the literal file the customer received. Returned
+   *   as-is, never re-rendered — regenerating could quietly differ from
+   *   what was actually sent (a since-edited template, a changed company
+   *   logo, a product photo swapped out — `renderVersionHtml` resolves
+   *   those live), and the whole point of printing a historical version is
+   *   to get back exactly what went out.
+   * - DRAFT version: still editable, so any previously stored PDF is stale
+   *   the moment an item changes. Always re-rendered, and `pdfFileId` is
+   *   overwritten. Safe to overwrite because `send()` itself unconditionally
+   *   writes a freshly generated `pdfFileId`, so a draft's cached file can
+   *   never leak into the sent artifact.
+   *
+   * Returns the FileAsset id; the caller turns it into a download URL
+   * through the normal `files/:id/download-url` route, same as the
+   * already-existing current-version download/print buttons do.
+   */
+  async ensureVersionPdf(user: RequestUser, quotationId: string, versionId: string): Promise<{ fileAssetId: string }> {
+    const quotation = await this.prisma.tenant.quotation.findUnique({ where: { id: quotationId } });
+    if (!quotation) throw new CodedNotFoundException('QUOTATION_NOT_FOUND', 'Quotation not found.');
+    const version = await this.prisma.tenant.quotationVersion.findUnique({ where: { id: versionId } });
+    if (!version || version.quotationId !== quotationId) {
+      throw new CodedNotFoundException('QUOTATION_VERSION_NOT_FOUND', 'Version not found on this quotation.');
+    }
+
+    if (version.sentAt && version.pdfFileId) return { fileAssetId: version.pdfFileId };
+
+    const items = await this.prisma.tenant.quotationVersionItem.findMany({ where: { quotationVersionId: version.id }, orderBy: { sortOrder: 'asc' } });
+    if (items.length === 0) {
+      throw new CodedBadRequestException('QUOTATION_NO_ITEMS', 'Add at least one item before printing.');
+    }
+    const { html } = await this.renderVersionHtml(user, quotation, version, items);
+    const fileAssetId = await this.pdfService.generateAndStore(user, {
+      quotationId,
+      quotationVersionId: version.id,
+      quotationNumber: quotation.number,
+      html,
+    });
+    await this.prisma.tenant.quotationVersion.update({ where: { id: version.id }, data: { pdfFileId: fileAssetId } });
+    return { fileAssetId };
+  }
+
   /** §6: the only way to change anything after send() — appends a fresh version, never mutates the sent one, and drops Quotation.status back to DRAFT for the new one to be worked on. */
   async createNewVersion(user: RequestUser, quotationId: string) {
     const current = await this.getCurrentVersion(quotationId);

@@ -21,6 +21,7 @@ import {
   convertQuotationToOrder,
   getQuotationPreviewHtml,
   getQuotationVersionPreviewHtml,
+  ensureQuotationVersionPdf,
   queryQuotationTemplates,
   getQuotationTemplate,
   createQuotationTemplate,
@@ -201,6 +202,21 @@ export function useQuotationVersionPreview(id: string | undefined, versionId: st
     queryFn: () => getQuotationVersionPreviewHtml(id as string, versionId as string),
     enabled: enabled && Boolean(id) && Boolean(versionId),
     staleTime: Infinity,
+  });
+}
+
+/**
+ * "версії пропозицій не тільки перегляд версій а й друк" (2026-12-01) — a
+ * mutation rather than a query: for a draft version it genuinely renders a
+ * new file server-side each call (a draft's PDF goes stale as soon as an
+ * item changes), so it must never be served from a cache. Invalidates the
+ * quotation so a newly stored `pdfFileId` shows up in `versionHistory`.
+ */
+export function useEnsureQuotationVersionPdf(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId: string) => ensureQuotationVersionPdf(id, versionId),
+    onSuccess: () => invalidateQuotation(qc, id),
   });
 }
 

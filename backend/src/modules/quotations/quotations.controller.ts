@@ -55,6 +55,21 @@ export class QuotationsController {
     return { html };
   }
 
+  /**
+   * Behind `quotations:read`, NOT `quotations:manage` (2026-12-01 — "версії
+   * пропозицій не тільки перегляд версій а й друк"): anyone allowed to see
+   * a proposal must be able to print it, and this changes no business state
+   * — no `sentAt`, no `Quotation.status`. For a sent version it is a pure
+   * read of the stored file; for a draft it only materialises a document
+   * the same permission already lets the caller render via `/preview`.
+   */
+  @Post(':id/versions/:versionId/pdf')
+  @RequirePermissions('quotations:read')
+  @ApiOperation({ summary: "Resolve a specific version to a printable PDF — returns a sent version's own stored file untouched, renders a fresh one for a still-editable draft." })
+  async ensureVersionPdf(@CurrentUser() user: RequestUser, @Param('id') id: string, @Param('versionId') versionId: string) {
+    return this.quotationsService.ensureVersionPdf(user, id, versionId);
+  }
+
   @Patch(':id/number')
   @RequirePermissions('quotations:manage')
   @ApiOperation({ summary: "Change the quotation's own document number — e.g. to append a suffix or match an external numbering scheme. Unique per company." })

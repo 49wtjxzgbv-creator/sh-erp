@@ -256,6 +256,17 @@ export function getQuotationVersionPreviewHtml(id: string, versionId: string): P
   return apiClient.get<{ html: string }>(`quotations/${id}/versions/${versionId}/preview`);
 }
 
+/**
+ * "версії пропозицій не тільки перегляд версій а й друк" (2026-12-01) —
+ * resolves any version to a printable file: a SENT version's own stored PDF
+ * (the literal file the customer got, never re-rendered), or a freshly
+ * rendered one for a still-editable draft. Returns a FileAsset id to be
+ * turned into a URL via `getFileDownloadUrl`.
+ */
+export function ensureQuotationVersionPdf(id: string, versionId: string): Promise<{ fileAssetId: string }> {
+  return apiClient.post<{ fileAssetId: string }>(`quotations/${id}/versions/${versionId}/pdf`, {});
+}
+
 export interface QuotationTemplate {
   id: string;
   companyId: string;

@@ -13,6 +13,7 @@ import {
   useApproveBelowCost,
   useSendQuotation,
   useCreateNewQuotationVersion,
+  useEnsureQuotationVersionPdf,
   useTranslateQuotation,
   useDuplicateQuotation,
   useDeleteQuotation,
@@ -125,6 +126,7 @@ export default function QuotationDetailPage() {
   const approveBelowCost = useApproveBelowCost(params.id);
   const sendQuotation = useSendQuotation(params.id);
   const createNewVersion = useCreateNewQuotationVersion(params.id);
+  const ensureVersionPdf = useEnsureQuotationVersionPdf(params.id);
   const translateQuotation = useTranslateQuotation(params.id);
   const duplicateQuotation = useDuplicateQuotation();
   const deleteQuotation = useDeleteQuotation();
@@ -301,9 +303,22 @@ export default function QuotationDetailPage() {
     }
   }
 
-  async function handleDownloadPdf() {
-    const pdfFileId = currentVersion?.pdfFileId;
-    if (!pdfFileId) return;
+  /**
+   * "версії пропозицій не тільки перегляд версій а й друк" (2026-12-01) —
+   * both handlers below used to close over `currentVersion`, which is why
+   * only the current version was ever printable. They now take an explicit
+   * file id, and `versionPdfFileId()` resolves it for ANY version.
+   *
+   * A sent version returns its own stored file untouched (exactly what the
+   * customer received); a draft gets re-rendered server-side on every call,
+   * since its PDF goes stale the moment a line changes.
+   */
+  async function versionPdfFileId(versionId: string): Promise<string> {
+    const { fileAssetId } = await ensureVersionPdf.mutateAsync(versionId);
+    return fileAssetId;
+  }
+
+  async function handleDownloadPdf(pdfFileId: string) {
     try {
       const { downloadUrl } = await getFileDownloadUrl(pdfFileId);
       window.open(downloadUrl, '_blank');
@@ -312,9 +327,7 @@ export default function QuotationDetailPage() {
     }
   }
 
-  async function handlePrintPdf() {
-    const pdfFileId = currentVersion?.pdfFileId;
-    if (!pdfFileId) return;
+  async function handlePrintPdf(pdfFileId: string) {
     try {
       const { downloadUrl } = await getFileDownloadUrl(pdfFileId);
       // contentWindow.print() on an iframe pointed straight at the presigned
@@ -354,6 +367,25 @@ export default function QuotationDetailPage() {
         iframe.remove();
         URL.revokeObjectURL(blobUrl);
       }, 60_000);
+    } catch (err) {
+      setError(apiErrorMessage(err, tc('error')));
+    }
+  }
+
+  /** Print any version — resolve its file first, then reuse the exact same blob-iframe print path the current version already used. */
+  async function handlePrintVersion(versionId: string) {
+    setError(null);
+    try {
+      await handlePrintPdf(await versionPdfFileId(versionId));
+    } catch (err) {
+      setError(apiErrorMessage(err, tc('error')));
+    }
+  }
+
+  async function handleDownloadVersion(versionId: string) {
+    setError(null);
+    try {
+      await handleDownloadPdf(await versionPdfFileId(versionId));
     } catch (err) {
       setError(apiErrorMessage(err, tc('error')));
     }
@@ -559,6 +591,16 @@ export default function QuotationDetailPage() {
                     <Button variant="outline" size="sm" className="h-7" onClick={() => setViewingVersionId(v.id)}>
                       {t('viewVersion')}
                     </Button>
+                    {/* "версії пропозицій не тільки перегляд версій а й друк" (2026-12-01) — a sent version prints its own stored PDF, the draft is rendered fresh. */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7"
+                      loading={ensureVersionPdf.isPending && ensureVersionPdf.variables === v.id}
+                      onClick={() => handlePrintVersion(v.id)}
+                    >
+                      {t('printVersion')}
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -588,16 +630,13 @@ export default function QuotationDetailPage() {
           </Badge>
         </div>
         <div className="flex flex-wrap gap-2">
-          {currentVersion.pdfFileId && (
-            <Button variant="outline" size="sm" onClick={handleDownloadPdf}>
-              {t('downloadPdf')}
-            </Button>
-          )}
-          {currentVersion.pdfFileId && (
-            <Button variant="outline" size="sm" onClick={handlePrintPdf}>
-              {t('printPdf')}
-            </Button>
-          )}
+          {/* No longer gated on `currentVersion.pdfFileId` (2026-12-01): a draft that was never sent has no stored PDF, which used to mean no print button at all — now it is rendered on demand, same as any version in the history below. */}
+          <Button variant="outline" size="sm" onClick={() => handleDownloadVersion(currentVersion.id)}>
+            {t('downloadPdf')}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => handlePrintVersion(currentVersion.id)}>
+            {t('printPdf')}
+          </Button>
           {canManage && (
             <Button variant="outline" size="sm" loading={duplicateQuotation.isPending} onClick={handleDuplicate}>
               {t('duplicate')}

@@ -686,6 +686,100 @@ describe('QuotationsService', () => {
     });
   });
 
+  describe('ensureVersionPdf — printing any version, not just the current one (2026-12-01)', () => {
+    /** Helper: a quotation whose v1 is SENT (so locked, with a stored PDF) and whose v2 is a fresh editable DRAFT. */
+    async function sentV1AndDraftV2() {
+      const made = makeService();
+      const { service, db, assemblies } = made;
+      db.assembly.set('asm-1', { id: 'asm-1', name: 'Old item', baseSalePriceEur: 100 });
+      db.assembly.set('asm-2', { id: 'asm-2', name: 'New item', baseSalePriceEur: 200 });
+      assemblies.calculateCost.mockResolvedValue({ assemblyId: 'asm-1', costPerUnit: 60, breakdown: [] });
+
+      const q = await service.create(user, { customerId: 'cust-1' } as any);
+      await service.saveItems(user, q.id, { items: [{ kind: 'ASSEMBLY', assemblyId: 'asm-1', quantity: 1, pricingSource: 'BASE_PRICE' }] } as any);
+      await service.send(user, q.id);
+      const v1Id = (await service.findOne(user, q.id)).currentVersion.id;
+
+      assemblies.calculateCost.mockResolvedValue({ assemblyId: 'asm-2', costPerUnit: 120, breakdown: [] });
+      await service.createNewVersion(user, q.id);
+      await service.saveItems(user, q.id, { items: [{ kind: 'ASSEMBLY', assemblyId: 'asm-2', quantity: 1, pricingSource: 'BASE_PRICE' }] } as any);
+      const v2Id = (await service.findOne(user, q.id)).currentVersion.id;
+
+      return { ...made, quotationId: q.id, v1Id, v2Id };
+    }
+
+    /**
+     * The point of printing a historical version: get back exactly the file
+     * that went to the customer. Re-rendering could silently differ (the
+     * template, logo and product photos are all resolved live).
+     */
+    it('returns a SENT version\'s own stored PDF without re-rendering it', async () => {
+      const { service, pdf, renderer, quotationId, v1Id } = await sentV1AndDraftV2();
+      pdf.generateAndStore.mockClear();
+      renderer.renderHtml.mockClear();
+
+      const result = await service.ensureVersionPdf(user, quotationId, v1Id);
+
+      expect(result).toEqual({ fileAssetId: 'pdf-file-1' });
+      expect(pdf.generateAndStore).not.toHaveBeenCalled();
+      expect(renderer.renderHtml).not.toHaveBeenCalled();
+    });
+
+    it('renders a fresh PDF for a still-editable DRAFT version, from that draft\'s own items', async () => {
+      const { service, pdf, renderer, quotationId, v2Id } = await sentV1AndDraftV2();
+      pdf.generateAndStore.mockClear();
+      renderer.renderHtml.mockClear();
+
+      const result = await service.ensureVersionPdf(user, quotationId, v2Id);
+
+      expect(result.fileAssetId).toBe('pdf-file-1');
+      expect(pdf.generateAndStore).toHaveBeenCalledTimes(1);
+      expect(renderer.renderHtml).toHaveBeenCalledWith(expect.objectContaining({ items: [expect.objectContaining({ nameSnapshot: 'New item' })] }));
+      expect(pdf.generateAndStore).toHaveBeenCalledWith(user, expect.objectContaining({ quotationId, quotationVersionId: v2Id }));
+    });
+
+    /** A draft's cached PDF goes stale the moment an item changes, so it must never be reused. */
+    it('re-renders a DRAFT every time rather than reusing the PDF it stored on the previous call', async () => {
+      const { service, pdf, quotationId, v2Id } = await sentV1AndDraftV2();
+      await service.ensureVersionPdf(user, quotationId, v2Id);
+      pdf.generateAndStore.mockClear();
+
+      await service.ensureVersionPdf(user, quotationId, v2Id);
+
+      expect(pdf.generateAndStore).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores the generated file on the draft version so it is reachable afterwards', async () => {
+      const { service, quotationId, v2Id } = await sentV1AndDraftV2();
+      await service.ensureVersionPdf(user, quotationId, v2Id);
+
+      expect((await service.findOne(user, quotationId)).currentVersion.pdfFileId).toBe('pdf-file-1');
+    });
+
+    it('rejects a version id that belongs to a different quotation', async () => {
+      const { service } = makeService();
+      const q1 = await service.create(user, { customerId: 'cust-1' } as any);
+      const q2 = await service.create(user, { customerId: 'cust-1' } as any);
+      const q2VersionId = (await service.findOne(user, q2.id)).currentVersion.id;
+
+      await expect(service.ensureVersionPdf(user, q1.id, q2VersionId)).rejects.toThrow();
+    });
+
+    it('rejects an unknown version id', async () => {
+      const { service } = makeService();
+      const q = await service.create(user, { customerId: 'cust-1' } as any);
+      await expect(service.ensureVersionPdf(user, q.id, 'nope')).rejects.toThrow();
+    });
+
+    it('refuses to print an empty draft rather than producing a blank document', async () => {
+      const { service } = makeService();
+      const q = await service.create(user, { customerId: 'cust-1' } as any);
+      const versionId = (await service.findOne(user, q.id)).currentVersion.id;
+
+      await expect(service.ensureVersionPdf(user, q.id, versionId)).rejects.toThrow();
+    });
+  });
+
   describe('convertToOrder — §12: accepted-version snapshot, never live prices', () => {
     it('creates a CustomerOrder from ASSEMBLY lines, folds DELIVERY into deliveryCost and CUSTOM into otherCost+comment', async () => {
       const { service, db, assemblies, customerOrdersService } = makeService();

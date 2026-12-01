@@ -2493,6 +2493,7 @@
     "versionHistory": "Version history",
     "version": "Version",
     "viewVersion": "View",
+    "printVersion": "Print",
     "current": "current",
     "sentAt": "Sent",
     "markAccepted": "Mark accepted",
