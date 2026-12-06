@@ -202,6 +202,107 @@ describe('StockReservationService', () => {
     });
   });
 
+  /**
+   * Real production incident (2026-12-06): somebody set a product's qty to
+   * 250 from the stock list, topUp silently reserved 25 of it, they set the
+   * qty back to 0 — and the hold stayed, leaving qty 0 / reservedQty 25.
+   * Available then reads negative, which makes grantReservation's clamp
+   * grant 0 forever after.
+   */
+  describe('trimToAvailable — the missing counterpart to topUp (2026-12-06)', () => {
+    /** release() reads the row it is releasing through findUnique, so each call in the loop needs its own answer. */
+    function expectReleasesOf(...rows: Array<{ id: string; qty: number }>) {
+      prisma.tenant.stockReservation.findUnique.mockImplementation((args: any) => {
+        const id = args.where.customerOrderId_productId_warehouseId_source.customerOrderId;
+        const row = rows.find((r) => r.id === id);
+        return Promise.resolve(row ? { id: row.id, qty: row.qty, consumedQty: 0, releasedQty: 0 } : null);
+      });
+    }
+
+    it('does nothing when reservedQty is still within qty', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 100, reservedQty: 40 });
+
+      const trimmed = await service.trimToAvailable(user, 'p1', 'w1');
+
+      expect(trimmed).toBe(0);
+      expect(prisma.tenant.stockReservation.findMany).not.toHaveBeenCalled();
+    });
+
+    it('releases exactly the excess when stock was lowered below what is held', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 0, reservedQty: 25 });
+      prisma.tenant.stockReservation.findMany.mockResolvedValue([
+        { customerOrderId: 'co1', source: 'PURCHASE', qty: 25, customerOrder: { createdAt: new Date('2026-01-01') } },
+      ]);
+      expectReleasesOf({ id: 'co1', qty: 25 });
+
+      const trimmed = await service.trimToAvailable(user, 'p1', 'w1');
+
+      expect(trimmed).toBe(25);
+      expect(prisma.tenant.stockReservation.update).toHaveBeenCalledWith({
+        where: { id: 'co1' },
+        data: { qty: { decrement: 25 }, releasedQty: { increment: 25 } },
+      });
+    });
+
+    it('trims only the overage, leaving the still-backed part of a hold alone', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 30, reservedQty: 50 });
+      prisma.tenant.stockReservation.findMany.mockResolvedValue([
+        { customerOrderId: 'co1', source: 'PURCHASE', qty: 50, customerOrder: { createdAt: new Date('2026-01-01') } },
+      ]);
+      expectReleasesOf({ id: 'co1', qty: 50 });
+
+      const trimmed = await service.trimToAvailable(user, 'p1', 'w1');
+
+      expect(trimmed).toBe(20); // 50 held - 30 backed
+    });
+
+    /** A PURCHASE hold was granted automatically; a STOCK hold is a human decision on the shortage screen. */
+    it('gives up automatic PURCHASE holds before human-made STOCK ones', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 0, reservedQty: 30 });
+      prisma.tenant.stockReservation.findMany.mockResolvedValue([
+        { customerOrderId: 'coStock', source: 'STOCK', qty: 20, customerOrder: { createdAt: new Date('2026-01-01') } },
+        { customerOrderId: 'coPurchase', source: 'PURCHASE', qty: 10, customerOrder: { createdAt: new Date('2026-01-01') } },
+      ]);
+      expectReleasesOf({ id: 'coStock', qty: 20 }, { id: 'coPurchase', qty: 10 });
+
+      await service.trimToAvailable(user, 'p1', 'w1');
+
+      const releasedIds = prisma.tenant.stockReservation.update.mock.calls.map((c: any) => c[0].where.id);
+      expect(releasedIds[0]).toBe('coPurchase');
+    });
+
+    /** topUp grants to the longest-waiting order first, so trimming must take from the newest first. */
+    it('takes from the newest order first within the same source', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 0, reservedQty: 15 });
+      prisma.tenant.stockReservation.findMany.mockResolvedValue([
+        { customerOrderId: 'coOld', source: 'PURCHASE', qty: 10, customerOrder: { createdAt: new Date('2026-01-01') } },
+        { customerOrderId: 'coNew', source: 'PURCHASE', qty: 10, customerOrder: { createdAt: new Date('2026-06-01') } },
+      ]);
+      expectReleasesOf({ id: 'coOld', qty: 10 }, { id: 'coNew', qty: 10 });
+
+      await service.trimToAvailable(user, 'p1', 'w1');
+
+      const releasedIds = prisma.tenant.stockReservation.update.mock.calls.map((c: any) => c[0].where.id);
+      expect(releasedIds[0]).toBe('coNew');
+    });
+
+    /** A negative physical balance backs nothing, so the whole hold has to go. */
+    it('releases the entire hold when the balance itself went negative', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: -40, reservedQty: 12 });
+      prisma.tenant.stockReservation.findMany.mockResolvedValue([
+        { customerOrderId: 'co1', source: 'PURCHASE', qty: 12, customerOrder: { createdAt: new Date('2026-01-01') } },
+      ]);
+      expectReleasesOf({ id: 'co1', qty: 12 });
+
+      expect(await service.trimToAvailable(user, 'p1', 'w1')).toBe(12);
+    });
+
+    it('is a no-op when the product has no stock row at all', async () => {
+      prisma.tenant.warehouseStock.findUnique.mockResolvedValue(null);
+      expect(await service.trimToAvailable(user, 'p1', 'w1')).toBe(0);
+    });
+  });
+
   describe('releaseAllForOrder — order cancellation (§15)', () => {
     it('releases every active reservation (both sources) tied to the order', async () => {
       prisma.tenant.stockReservation.findMany.mockResolvedValue([

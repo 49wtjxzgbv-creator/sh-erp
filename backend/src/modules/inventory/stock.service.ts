@@ -8,6 +8,23 @@ import { AuditService } from '../audit/audit.service';
 import { MoveStockDto, QueryStockDto, QueryStockHistoryDto, RecordStockMovementDto } from './dto/stock-movement.dto';
 import { StockReservationService } from './stock-reservation.service';
 
+/**
+ * Movement types whose CALLER already closes out the reservation side
+ * itself, so `applyMovement` must not also trim holds on the way down
+ * (2026-12-06).
+ *
+ * `PRODUCTION_CONSUMPTION` is the one that matters:
+ * `ProductionOrdersService#start` posts the negative movement FIRST and
+ * calls `stockReservationService.consume(...)` immediately after, against
+ * quantities it snapshotted beforehand. Trimming in between would release
+ * the very hold that `consume` is about to close, so the consumption would
+ * record 0 — losing the only record of what that batch actually took, which
+ * `revertStart` then replays. Deliberately NOT a blanket "skip every
+ * negative movement": `ASSEMBLY_CONSUMPTION` touches no reservation at all
+ * (see `AssembliesService#produce`), so it genuinely needs the trim.
+ */
+const RESERVATION_SELF_MANAGED_TYPES: ReadonlySet<StockMovementType> = new Set<StockMovementType>(['PRODUCTION_CONSUMPTION']);
+
 export interface InternalMovementInput {
   productId: string;
   warehouseId: string | null;
@@ -175,6 +192,16 @@ export class StockService {
         qtyAvailable: input.qtyDelta,
         preferredOrderId: input.preferredOrderId,
       });
+    }
+
+    // The symmetric half, missing until 2026-12-06 and found live: stock
+    // going UP auto-reserved, stock coming back DOWN left `reservedQty`
+    // untouched, so undoing a manual qty edit stranded the hold it had
+    // silently created and left available negative — which then makes every
+    // future reservation on that product grant 0. See
+    // `StockReservationService#trimToAvailable` for the full account.
+    if (input.warehouseId && input.qtyDelta < 0 && !RESERVATION_SELF_MANAGED_TYPES.has(input.type)) {
+      await this.stockReservationService.trimToAvailable(user, input.productId, input.warehouseId);
     }
 
     return movement;

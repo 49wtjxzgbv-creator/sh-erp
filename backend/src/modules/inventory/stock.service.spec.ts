@@ -18,7 +18,7 @@ describe('StockService', () => {
       },
     };
     audit = { record: jest.fn() };
-    stockReservationService = { topUp: jest.fn().mockResolvedValue(0), getGlobalShortageByProduct: jest.fn().mockResolvedValue(new Map()) };
+    stockReservationService = { topUp: jest.fn().mockResolvedValue(0), trimToAvailable: jest.fn().mockResolvedValue(0), getGlobalShortageByProduct: jest.fn().mockResolvedValue(new Map()) };
     service = new StockService(prisma, audit, stockReservationService);
   });
 
@@ -107,6 +107,64 @@ describe('StockService', () => {
       await service.applyMovement(user, { productId: 'p1', warehouseId: 'w1', type: 'ISSUE', qtyDelta: -5 });
 
       expect(stockReservationService.topUp).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Real production incident (2026-12-06): a manual qty edit up to 250
+     * auto-reserved 25, then the same edit back down to 0 left the hold in
+     * place — qty 0 / reservedQty 25, available negative, and from then on
+     * grantReservation's clamp granted 0 for that product forever.
+     */
+    it('trims stranded holds back under the balance on a negative delta', async () => {
+      prisma.tenant.warehouseStock.upsert.mockResolvedValue({ qty: 0 });
+      prisma.tenant.stockMovement.create.mockResolvedValue({ id: 'm1' });
+
+      await service.applyMovement(user, { productId: 'p1', warehouseId: 'w1', type: 'ADJUST', qtyDelta: -250 });
+
+      expect(stockReservationService.trimToAvailable).toHaveBeenCalledWith(user, 'p1', 'w1');
+    });
+
+    it('never trims on a positive delta — that is topUp\'s direction', async () => {
+      prisma.tenant.warehouseStock.upsert.mockResolvedValue({ qty: 15 });
+      prisma.tenant.stockMovement.create.mockResolvedValue({ id: 'm1' });
+
+      await service.applyMovement(user, { productId: 'p1', warehouseId: 'w1', type: 'ADJUST', qtyDelta: 5 });
+
+      expect(stockReservationService.trimToAvailable).not.toHaveBeenCalled();
+    });
+
+    /**
+     * ProductionOrdersService#start posts this movement and then calls
+     * consume() against quantities snapshotted beforehand. Trimming in
+     * between would release the hold consume is about to close, so the
+     * consumption would record 0 and revertStart would have nothing to
+     * replay.
+     */
+    it('does NOT trim on PRODUCTION_CONSUMPTION — its caller closes the hold itself', async () => {
+      prisma.tenant.warehouseStock.upsert.mockResolvedValue({ qty: 0 });
+      prisma.tenant.stockMovement.create.mockResolvedValue({ id: 'm1' });
+
+      await service.applyMovement(user, { productId: 'p1', warehouseId: 'w1', type: 'PRODUCTION_CONSUMPTION', qtyDelta: -25 });
+
+      expect(stockReservationService.trimToAvailable).not.toHaveBeenCalled();
+    });
+
+    /** AssembliesService#produce touches no reservation at all, so it genuinely needs the trim. */
+    it('DOES trim on ASSEMBLY_CONSUMPTION, which has no reservation bookkeeping of its own', async () => {
+      prisma.tenant.warehouseStock.upsert.mockResolvedValue({ qty: 0 });
+      prisma.tenant.stockMovement.create.mockResolvedValue({ id: 'm1' });
+
+      await service.applyMovement(user, { productId: 'p1', warehouseId: 'w1', type: 'ASSEMBLY_CONSUMPTION', qtyDelta: -5 });
+
+      expect(stockReservationService.trimToAvailable).toHaveBeenCalledWith(user, 'p1', 'w1');
+    });
+
+    it('does not trim a warehouse-less movement — reservations are per-warehouse', async () => {
+      prisma.tenant.stockMovement.create.mockResolvedValue({ id: 'm1' });
+
+      await service.applyMovement(user, { productId: 'p1', warehouseId: null, type: 'ADJUST', qtyDelta: -2 });
+
+      expect(stockReservationService.trimToAvailable).not.toHaveBeenCalled();
     });
 
     it('passes preferredOrderId through to topUp when the movement is traceable to a specific order', async () => {

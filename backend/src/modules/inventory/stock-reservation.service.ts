@@ -424,6 +424,70 @@ export class StockReservationService {
     return actualQty;
   }
 
+  /**
+   * The missing counterpart to `topUp` (2026-12-06, found live): stock going
+   * UP auto-granted reservations, but stock going DOWN left `reservedQty`
+   * exactly where it was. Observed sequence — somebody manually set a
+   * product's qty to 250 from the stock list, `topUp` silently reserved 25
+   * of it for an IN_PRODUCTION order, then they set the qty back to 0; the
+   * hold stayed, leaving `qty = 0, reservedQty = 25`.
+   *
+   * That state is not merely untidy, it is self-perpetuating: available
+   * (`qty - reservedQty`) goes negative, and `grantReservation`'s
+   * `GREATEST(locked.qty - locked."reservedQty", 0)` clamp then means EVERY
+   * subsequent reservation on that product grants 0 — silently, including
+   * the automatic one when an order flips to IN_PRODUCTION. A phantom hold
+   * makes the product permanently unreservable for everyone.
+   *
+   * So this brings `reservedQty` back under `qty` by releasing the excess,
+   * in a deliberate priority order:
+   *   1. `PURCHASE`-source holds before `STOCK`-source — a PURCHASE hold was
+   *      granted automatically by `topUp`, while a STOCK hold is a decision
+   *      a human made on the shortage screen and should survive longer.
+   *   2. within a source, the NEWEST order first — the mirror image of
+   *      `topUp`, which grants to the longest-waiting order first, so the
+   *      oldest commitments are also the last to be given up.
+   *
+   * Releases go through `release()` itself rather than raw UPDATEs, so each
+   * one keeps the paired `warehouse_stock.reservedQty` / `StockReservation`
+   * bookkeeping and its own audit entry.
+   *
+   * Returns how much was released in total.
+   */
+  async trimToAvailable(user: RequestUser, productId: string, warehouseId: string): Promise<number> {
+    const stock = await this.prisma.tenant.warehouseStock.findUnique({
+      where: { companyId_productId_warehouseId: { companyId: user.companyId, productId, warehouseId } },
+    });
+    if (!stock) return 0;
+
+    // A negative physical balance backs nothing at all, so the whole hold
+    // goes — hence clamping qty at 0 rather than using it raw.
+    let excess = Number(stock.reservedQty) - Math.max(Number(stock.qty), 0);
+    if (excess <= 0) return 0;
+
+    const reservations = await this.prisma.tenant.stockReservation.findMany({
+      where: { productId, warehouseId, qty: { gt: 0 } },
+      include: { customerOrder: { select: { createdAt: true } } },
+    });
+    reservations.sort((a, b) => {
+      if (a.source !== b.source) return a.source === 'PURCHASE' ? -1 : 1;
+      return b.customerOrder.createdAt.getTime() - a.customerOrder.createdAt.getTime();
+    });
+
+    let trimmed = 0;
+    for (const reservation of reservations) {
+      if (excess <= 0) break;
+      const released = await this.release(
+        user,
+        { productId, warehouseId, customerOrderId: reservation.customerOrderId, source: reservation.source },
+        Math.min(excess, Number(reservation.qty)),
+      );
+      excess -= released;
+      trimmed += released;
+    }
+    return trimmed;
+  }
+
   /** Every active (qty > 0) reservation on this order, both sources — used by CustomerOrdersService#cancel. */
   async releaseAllForOrder(user: RequestUser, customerOrderId: string): Promise<void> {
     const rows = await this.prisma.tenant.stockReservation.findMany({ where: { customerOrderId, qty: { gt: 0 } } });
