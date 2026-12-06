@@ -14,6 +14,15 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { SupplierRequestsPrint } from '@/components/domain/sales/supplier-requests-print';
 import { openInPopup } from '@/components/domain/print/print-area';
@@ -108,6 +117,8 @@ function ShortagePreviewPageInner() {
   const [ignoreStock, setIgnoreStock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reservedGroupIdx, setReservedGroupIdx] = useState<number | null>(null);
+  /** "коли резервуєш під якесь замовлення запитуй перед тим чи можна резервувати" (2026-12-06) — which group's reserve is awaiting confirmation. Controlled (not an uncontrolled DialogTrigger) because the button lives inside a .map() and the dialog has to know which group it is about. */
+  const [pendingReserveGroupIdx, setPendingReserveGroupIdx] = useState<number | null>(null);
   const [createdCount, setCreatedCount] = useState<number | null>(null);
   const [printSupplierId, setPrintSupplierId] = useState<string>(ALL_SUPPLIERS);
 
@@ -257,6 +268,15 @@ function ShortagePreviewPageInner() {
     );
   }
 
+  /**
+   * The lines this group would actually place a hold on — shown in the
+   * confirmation dialog so "чи можна резервувати" is a real question about
+   * concrete quantities rather than a blind yes/no.
+   */
+  function linesToReserve(groupIdx: number) {
+    return (groups[groupIdx]?.lines ?? []).filter((l) => l.kind === 'PRODUCT' && l.productId && (l.reservedQty ?? 0) > 0);
+  }
+
   async function handleReserveFromStock(groupIdx: number) {
     setError(null);
     setReservedGroupIdx(null);
@@ -268,8 +288,10 @@ function ShortagePreviewPageInner() {
     try {
       await saveReservations.mutateAsync(decisions);
       setReservedGroupIdx(groupIdx);
+      setPendingReserveGroupIdx(null);
     } catch (err) {
       setError(apiErrorMessage(err, tc('error')));
+      // Dialog stays open on failure so the message is read next to the action that caused it.
     }
   }
 
@@ -464,9 +486,48 @@ function ShortagePreviewPageInner() {
             </Table>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" loading={saveReservations.isPending} onClick={() => handleReserveFromStock(gi)}>
+                {/* "запитуй перед тим чи можна резервувати" (2026-12-06) — reserving puts a real hold on stock that other orders then cannot use, so it is no longer a single-click action. */}
+                <Button variant="outline" onClick={() => { setError(null); setPendingReserveGroupIdx(gi); }}>
                   {t('reserveFromStock')}
                 </Button>
+                <Dialog
+                  open={pendingReserveGroupIdx === gi}
+                  onOpenChange={(open) => setPendingReserveGroupIdx(open ? gi : null)}
+                >
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>{t('reserveConfirmTitle')}</DialogTitle>
+                      <DialogDescription>{t('reserveConfirmDescription')}</DialogDescription>
+                    </DialogHeader>
+                    {linesToReserve(gi).length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t('reserveConfirmNothing')}</p>
+                    ) : (
+                      <ul className="max-h-60 space-y-1 overflow-y-auto text-sm">
+                        {linesToReserve(gi).map((line) => (
+                          <li key={line.productId} className="flex items-center justify-between gap-3">
+                            <span className="truncate">
+                              {line.article && <span className="text-muted-foreground">{line.article} — </span>}
+                              {line.name}
+                            </span>
+                            <span className="shrink-0 font-medium tabular-nums">{line.reservedQty}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <DialogFooter>
+                      <DialogClose asChild>
+                        <Button variant="outline">{tc('cancel')}</Button>
+                      </DialogClose>
+                      <Button
+                        loading={saveReservations.isPending}
+                        disabled={linesToReserve(gi).length === 0}
+                        onClick={() => handleReserveFromStock(gi)}
+                      >
+                        {tc('confirm')}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
                 <Button loading={createPOs.isPending} onClick={() => handleSendToSupplier(gi)}>
                   {t('sendSupplierRequest')}
                 </Button>
