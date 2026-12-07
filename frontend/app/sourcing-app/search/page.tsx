@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,6 +12,7 @@ import { CandidateSheet } from '../candidate-sheet';
 import { ProductFilterChips } from '../product-filter-chips';
 
 export default function SourcingAppSearchPage() {
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [filter, setFilter] = useState<ProductFilter>(undefined);
@@ -28,13 +30,24 @@ export default function SourcingAppSearchPage() {
   return (
     <div className="flex h-full flex-col">
       <div className="sticky top-0 z-10" style={{ background: 'var(--tg-bg)' }}>
-        <div className="p-3 pb-2">
+        {/* "просто відкривати камеру водити по деталі камерою" (2026-12-07) —
+            lives here rather than in the tab bar because it IS a way to
+            search, just without knowing the article to type. */}
+        <div className="flex items-center gap-2 p-3 pb-2">
           <Input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Пошук за артикулом або назвою у всьому каталозі…"
           />
+          <Button
+            variant="outline"
+            className="h-10 shrink-0 px-3 text-lg"
+            aria-label="Пошук камерою"
+            onClick={() => router.push('/sourcing-app/scan')}
+          >
+            📷
+          </Button>
         </div>
         <div className="flex items-center gap-2 px-3 pb-2">
           <div className="flex-1 overflow-x-auto">
