@@ -68,6 +68,48 @@ const CONFIDENT_SCORE = 0.62;
 /** Top candidates this close together are visually indistinguishable — the size-variant case the measurement exposed. */
 const AMBIGUOUS_DELTA = 0.02;
 
+/**
+ * Pulls the size out of a part's own name.
+ *
+ * The camera cannot judge scale — a photo of an M12 bolt and an M20 bolt is
+ * the same picture, which is where every measured miss came from. But this
+ * catalogue already writes the size into the name, consistently enough to
+ * read back:
+ *
+ *   Sechskantschraube_M12 x 120      ->  M12 × 120
+ *   ISO 4017 - M12 x 55-Nzn          ->  M12 × 55
+ *   Laserteil;  6 x   50 x  400      ->  6 × 50 × 400
+ *   Distanzhülse; di= 8.5 da=20 l=17 ->  ⌀8.5/20 · 17
+ *   Rillenkugellager-6002-2RS        ->  6002
+ *
+ * So the thing the camera is blind to is already on file — surfacing it next
+ * to each candidate turns an impossible visual judgement into an obvious
+ * read. No model, no request, no cost.
+ */
+function sizeHint(name: string): string | null {
+  // Bush/spacer: inner Ø, outer Ø, length — the most specific pattern, so first.
+  const bush = name.match(/di\s*[=\-:]\s*([\d.]+)\D{1,6}da\s*[=\-:]\s*([\d.]+)(?:\D{1,6}l\s*[=\-:]\s*([\d.]+))?/i);
+  if (bush) return `⌀${bush[1]}/${bush[2]}${bush[3] ? ` · ${bush[3]}` : ''}`;
+
+  // Threaded fastener: M12 x 55 (and plain M20 for nuts/washers with no length).
+  // NOT \bM — these names write it as `Sechskantschraube_M12`, and an
+  // underscore is a word character, so \b never matches there and the size
+  // fell through to the generic two-number rule as a bare "12 × 120".
+  const thread = name.match(/(?:^|[^A-Za-z0-9])M(\d{1,2})\s*(?:[x×*]\s*(\d{1,4}))?/);
+  if (thread) return thread[2] ? `M${thread[1]} × ${thread[2]}` : `M${thread[1]}`;
+
+  // Sheet/profile: 6 x 50 x 2625, with the loose spacing this catalogue uses.
+  const three = name.match(/(\d{1,5}(?:[.,]\d+)?)\s*[x×]\s*(\d{1,5}(?:[.,]\d+)?)\s*[x×]\s*(\d{1,5}(?:[.,]\d+)?)/);
+  if (three) return `${three[1]} × ${three[2]} × ${three[3]}`;
+
+  // Bearing designation: Rillenkugellager-6002-2RS, -608-2Z.
+  const bearing = name.match(/Rillenkugellager[-\s]*(\d{3,5})/i);
+  if (bearing) return bearing[1];
+
+  const two = name.match(/(\d{2,5})\s*[x×]\s*(\d{1,5})/);
+  return two ? `${two[1]} × ${two[2]}` : null;
+}
+
 export default function ScanPage() {
   const router = useRouter();
   useTelegramBackButton(() => router.back());
@@ -275,7 +317,7 @@ export default function ScanPage() {
             {/* The measurement showed near-identical scores mean a size variant, not a confident answer — say so instead of letting someone take the first row on trust. */}
             {ambiguous && candidates[0].score >= CONFIDENT_SCORE && (
               <p className="mb-2 rounded-md p-2 text-xs" style={{ background: 'var(--tg-secondary-bg)' }}>
-                Схожі за формою — звірте розмір у назві, камера його не бачить.
+                Однакові за формою — відрізняються лише розміром. Камера його не бачить, тому оберіть за підсвіченим розміром нижче.
               </p>
             )}
 
@@ -297,6 +339,18 @@ export default function ScanPage() {
                     <span className="block text-xs" style={{ color: 'var(--tg-hint)' }}>
                       {c.item.kind === 'assembly' ? '🏭 виріб' : '📦 товар'} · збіг {Math.round(c.score * 100)}%{c.score < CONFIDENT_SCORE ? ' (слабкий)' : ''}
                     </span>
+                    {sizeHint(c.item.name) && (
+                      <span
+                        className="mt-0.5 inline-block rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                        style={
+                          ambiguous
+                            ? { background: 'var(--tg-button)', color: 'var(--tg-button-text)' }
+                            : { background: 'var(--tg-bg)', color: 'var(--tg-hint)' }
+                        }
+                      >
+                        {sizeHint(c.item.name)}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}
