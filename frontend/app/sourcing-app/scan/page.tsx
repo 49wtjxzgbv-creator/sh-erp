@@ -52,8 +52,19 @@ interface Candidate {
 
 /** Gap between scans. Comfortably longer than one inference (~270 ms), so the UI thread is idle most of the time and the preview never stutters. */
 const SCAN_INTERVAL_MS = 400;
-/** Below this, a "match" is noise — better to show nothing than to point at a random part. */
-const MIN_SCORE = 0.55;
+/**
+ * How many recent frames feed the displayed ranking.
+ *
+ * Showing each frame's own result made the list jump 2.5 times a second and
+ * never settle — "без зупину щось шукає" (2026-12-07). A handheld camera
+ * wobbles, catches glare and goes briefly out of focus, so single frames
+ * genuinely disagree. Averaging over a short window lets the real part climb
+ * and hold while momentary noise washes out, which is what makes it feel
+ * like the scanner LOCKS ON rather than flails.
+ */
+const SMOOTHING_FRAMES = 6;
+/** Below this the match means nothing — shown greyed out rather than hidden, so "it finds nothing" is visible as a number instead of a silent empty list. */
+const CONFIDENT_SCORE = 0.62;
 /** Top candidates this close together are visually indistinguishable — the size-variant case the measurement exposed. */
 const AMBIGUOUS_DELTA = 0.02;
 
@@ -70,6 +81,8 @@ export default function ScanPage() {
   const libRef = useRef<{ RawImage: { fromBlob(b: Blob): Promise<unknown> } } | null>(null);
   const vectorsRef = useRef<Int8Array | null>(null);
   const indexRef = useRef<CatalogIndex | null>(null);
+  /** Last few frames' per-item scores, averaged for display — see SMOOTHING_FRAMES. */
+  const historyRef = useRef<Map<string, number>[]>([]);
 
   const [status, setStatus] = useState<'idle' | 'preparing' | 'scanning' | 'failed'>('idle');
   const [progress, setProgress] = useState('');
@@ -179,12 +192,22 @@ export default function ScanPage() {
         if (prev === undefined || dot > prev) bestByItem.set(id, dot);
       }
 
-      const ranked = [...bestByItem.entries()]
-        .filter(([, s]) => s >= MIN_SCORE)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([id, score]) => ({ id, score, item: index.items[id] }))
-        .filter((c) => c.item);
+      const history = historyRef.current;
+      history.push(bestByItem);
+      if (history.length > SMOOTHING_FRAMES) history.shift();
+
+      // Averaged over the window, and over the FULL window length even for an
+      // item that only appeared in some frames — a part seen in 2 of 6 frames
+      // should not outrank one seen steadily in all 6.
+      const totals = new Map<string, number>();
+      for (const frame of history) {
+        for (const [id, score] of frame) totals.set(id, (totals.get(id) ?? 0) + score);
+      }
+      const ranked = [...totals.entries()]
+        .map(([id, sum]) => ({ id, score: sum / history.length, item: index.items[id] }))
+        .filter((c) => c.item)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
       setCandidates(ranked);
     } catch {
       // One bad frame is not worth interrupting a live scan over.
@@ -238,13 +261,19 @@ export default function ScanPage() {
               <span className="text-xs" style={{ color: 'var(--tg-hint)' }}>
                 {frozen ? 'Зупинено' : candidates.length === 0 ? 'Шукаю…' : 'Схожі позиції'}
               </span>
-              <Button variant="outline" size="sm" className="h-7" onClick={() => setFrozen((f) => !f)}>
+              <Button variant="outline" size="sm" className="h-7" onClick={() => { historyRef.current = []; setFrozen((f) => !f); }}>
                 {frozen ? 'Продовжити' : 'Зупинити'}
               </Button>
             </div>
 
+            {candidates.length > 0 && candidates[0].score < CONFIDENT_SCORE && (
+              <p className="mb-2 rounded-md p-2 text-xs" style={{ background: 'var(--tg-secondary-bg)' }}>
+                Поки невпевнено — піднесіть ближче, щоб деталь заповнила рамку, і тримайте нерухомо.
+              </p>
+            )}
+
             {/* The measurement showed near-identical scores mean a size variant, not a confident answer — say so instead of letting someone take the first row on trust. */}
-            {ambiguous && (
+            {ambiguous && candidates[0].score >= CONFIDENT_SCORE && (
               <p className="mb-2 rounded-md p-2 text-xs" style={{ background: 'var(--tg-secondary-bg)' }}>
                 Схожі за формою — звірте розмір у назві, камера його не бачить.
               </p>
@@ -266,7 +295,7 @@ export default function ScanPage() {
                       {c.item.article ? `${c.item.article} — ` : ''}{c.item.name}
                     </span>
                     <span className="block text-xs" style={{ color: 'var(--tg-hint)' }}>
-                      {c.item.kind === 'assembly' ? '🏭 виріб' : '📦 товар'} · збіг {Math.round(c.score * 100)}%
+                      {c.item.kind === 'assembly' ? '🏭 виріб' : '📦 товар'} · збіг {Math.round(c.score * 100)}%{c.score < CONFIDENT_SCORE ? ' (слабкий)' : ''}
                     </span>
                   </span>
                 </button>
