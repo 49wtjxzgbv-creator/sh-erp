@@ -53,6 +53,10 @@ export default function CameraCheckPage() {
   // how much slower decides whether matching happens on-device (continuous live
   // scanning) or has to go to the server (snap-and-wait) — a different feature.
   const embedderRef = useRef<((img: unknown) => Promise<{ data: Float32Array }>) | null>(null);
+  // The loaded module is kept here so the per-frame path reuses it instead of
+  // importing the npm package again — that import is the whole reason the
+  // first build failed, and it must not sneak back in through the hot loop.
+  const libRef = useRef<{ RawImage: { fromBlob(b: Blob): Promise<unknown> } } | null>(null);
   const busyRef = useRef(false);
   const [modelState, setModelState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const [modelLoadMs, setModelLoadMs] = useState(0);
@@ -155,23 +159,24 @@ export default function CameraCheckPage() {
       // Imported dynamically so neither the library nor its WASM runtime is
       // pulled into any other route's bundle — this screen is the only place
       // that needs it, and it is throwaway.
-      const { pipeline, env } = await import('@xenova/transformers');
-
-      // First attempt failed with "undefined is not an object (Object.keys(a))"
-      // (2026-12-07, real device). That message is the SYMPTOM of a config
-      // object that never arrived, and there are two very different causes
-      // with two very different fixes: the model files could not be fetched
-      // (network/CORS inside Telegram's WebView — fix by self-hosting them),
-      // or the library's ONNX backend did not survive bundling (fix in the
-      // build config). These two probes tell them apart instead of guessing.
+      // Loaded as a plain static file from our own domain, NOT through the
+      // npm package. Importing the package let Next's bundler produce an ONNX
+      // runtime that threw "undefined is not an object (evaluating
+      // 'Object.keys(a)')" the instant the module initialised — before any
+      // model file was even requested (the server access log showed the phone
+      // fetching nothing under /models/, which is what ruled out the network
+      // and pointed at the build). The URL is assembled at runtime so the
+      // bundler cannot see it and try to resolve it again.
+      const libUrl = `${window.location.origin}/models/transformers.min.js`;
+      const lib = await import(/* webpackIgnore: true */ libUrl);
+      const { pipeline, env } = lib;
+      libRef.current = lib;
       push('Бібліотека завантажилась', 'так', true);
       push('ONNX-движок присутній', env.backends?.onnx ? 'так' : 'НІ', Boolean(env.backends?.onnx));
       try {
         const probe = await fetch('/models/Xenova/clip-vit-base-patch32/config.json', { cache: 'no-store' });
         push('Доступ до файлів моделі', `HTTP ${probe.status}`, probe.ok);
       } catch (probeErr) {
-        // A thrown fetch (rather than a non-OK status) means the request never
-        // left the device — blocked or cross-origin-refused, not a 404.
         push('Доступ до файлів моделі', `ЗАБЛОКОВАНО — ${(probeErr as Error).name}`, false);
       }
 
@@ -213,7 +218,8 @@ export default function CameraCheckPage() {
     if (!extractor || busyRef.current) return;
     busyRef.current = true;
     try {
-      const { RawImage } = await import('@xenova/transformers');
+      const RawImage = libRef.current?.RawImage;
+      if (!RawImage) return;
       const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
       if (!blob) return;
       const image = await RawImage.fromBlob(blob);

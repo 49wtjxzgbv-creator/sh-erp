@@ -43,6 +43,19 @@ const MODEL_FILES = ['config.json', 'preprocessor_config.json', 'onnx/vision_mod
  */
 const ORT_FILES = ['ort-wasm-simd.wasm', 'ort-wasm.wasm'];
 
+/**
+ * The library's own prebuilt browser bundle, served as a plain static file.
+ *
+ * Importing `@xenova/transformers` through the npm package instead made
+ * Next's bundler produce a build whose ONNX runtime threw
+ * "undefined is not an object (evaluating 'Object.keys(a)')" the moment the
+ * module initialised — before a single model file was requested (confirmed
+ * from the server access log: the phone fetched nothing under /models/).
+ * Shipping the vendor's own already-working bundle takes the bundler out of
+ * the equation entirely rather than fighting it.
+ */
+const LIB_FILE = 'transformers.min.js';
+
 async function exists(file) {
   try {
     const stat = await fs.stat(file);
@@ -67,14 +80,14 @@ async function download(url, dest) {
   console.log(`  + ${path.relative(ROOT, dest)} (${(size / 1024 / 1024).toFixed(1)} MB)`);
 }
 
-async function copyFromNodeModules(name, dest) {
+async function copyFromNodeModules(name, dest, pkg = 'onnxruntime-web') {
   if (await exists(dest)) {
     console.log(`  = ${path.relative(ROOT, dest)} (вже є)`);
     return;
   }
   // Copied from the installed package rather than downloaded, so the runtime
   // can never drift from the version transformers.js was built against.
-  const src = path.join(ROOT, 'node_modules', 'onnxruntime-web', 'dist', name);
+  const src = path.join(ROOT, 'node_modules', pkg, 'dist', name);
   await fs.mkdir(path.dirname(dest), { recursive: true });
   await fs.copyFile(src, dest);
   const { size } = await fs.stat(dest);
@@ -89,6 +102,7 @@ async function main() {
   for (const file of ORT_FILES) {
     await copyFromNodeModules(file, path.join(ORT_DIR, file));
   }
+  await copyFromNodeModules(LIB_FILE, path.join(ROOT, 'public', 'models', LIB_FILE), '@xenova/transformers');
   console.log('Готово.');
 }
 
