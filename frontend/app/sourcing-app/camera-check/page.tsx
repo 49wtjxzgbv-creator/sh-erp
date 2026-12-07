@@ -167,7 +167,7 @@ export default function CameraCheckPage() {
       push('Бібліотека завантажилась', 'так', true);
       push('ONNX-движок присутній', env.backends?.onnx ? 'так' : 'НІ', Boolean(env.backends?.onnx));
       try {
-        const probe = await fetch('https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/config.json', { cache: 'no-store' });
+        const probe = await fetch('/models/Xenova/clip-vit-base-patch32/config.json', { cache: 'no-store' });
         push('Доступ до файлів моделі', `HTTP ${probe.status}`, probe.ok);
       } catch (probeErr) {
         // A thrown fetch (rather than a non-OK status) means the request never
@@ -175,7 +175,20 @@ export default function CameraCheckPage() {
         push('Доступ до файлів моделі', `ЗАБЛОКОВАНО — ${(probeErr as Error).name}`, false);
       }
 
-      env.allowLocalModels = false;
+      // Everything served from our own origin (see scripts/fetch-recognition-model.mjs).
+      // `allowRemoteModels = false` is the important one: without it a missing
+      // local file silently falls back to huggingface.co and we would be
+      // debugging the same opaque failure all over again.
+      env.allowLocalModels = true;
+      env.allowRemoteModels = false;
+      env.localModelPath = '/models/';
+      if (env.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.wasmPaths = '/models/ort/';
+        // iOS gives no SharedArrayBuffer without COOP/COEP headers, so the
+        // threaded runtime can never start here — asking for 1 thread picks
+        // the single-threaded build instead of failing on a missing one.
+        env.backends.onnx.wasm.numThreads = 1;
+      }
       const extractor = await pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
       embedderRef.current = extractor as unknown as (img: unknown) => Promise<{ data: Float32Array }>;
       setModelLoadMs(Math.round(performance.now() - t0));

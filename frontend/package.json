@@ -21,7 +21,8 @@
     "lint": "eslint \"{app,components,lib,messages}/**/*.{ts,tsx}\" --fix",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "prebuild": "node scripts/fetch-recognition-model.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
