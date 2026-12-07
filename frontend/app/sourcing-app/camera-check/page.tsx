@@ -48,6 +48,16 @@ export default function CameraCheckPage() {
   const [running, setRunning] = useState(false);
   const [fps, setFps] = useState(0);
   const [grabMs, setGrabMs] = useState(0);
+  // Stage 2 (2026-12-07): can the RECOGNITION MODEL itself run here, and how fast?
+  // 116 ms/frame measured on a Mac; WebAssembly on an A16 will be slower, and
+  // how much slower decides whether matching happens on-device (continuous live
+  // scanning) or has to go to the server (snap-and-wait) — a different feature.
+  const embedderRef = useRef<((img: unknown) => Promise<{ data: Float32Array }>) | null>(null);
+  const busyRef = useRef(false);
+  const [modelState, setModelState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const [modelLoadMs, setModelLoadMs] = useState(0);
+  const [embedMs, setEmbedMs] = useState(0);
+  const [embedCount, setEmbedCount] = useState(0);
 
   const push = useCallback((label: string, value: string, ok: boolean | null = null) => {
     setLines((prev) => [...prev, { label, value, ok }]);
@@ -132,7 +142,58 @@ export default function CameraCheckPage() {
     setFps(frameTimes.current.length);
     setGrabMs(Math.round(cost * 10) / 10);
 
+    if (embedderRef.current) void embedCurrentFrame(canvas);
+
     rafRef.current = requestAnimationFrame(loop);
+  }
+
+  async function loadModel() {
+    setModelState('loading');
+    setError(null);
+    const t0 = performance.now();
+    try {
+      // Imported dynamically so neither the library nor its WASM runtime is
+      // pulled into any other route's bundle — this screen is the only place
+      // that needs it, and it is throwaway.
+      const { pipeline, env } = await import('@xenova/transformers');
+      env.allowLocalModels = false;
+      const extractor = await pipeline('image-feature-extraction', 'Xenova/clip-vit-base-patch32', { quantized: true });
+      embedderRef.current = extractor as unknown as (img: unknown) => Promise<{ data: Float32Array }>;
+      setModelLoadMs(Math.round(performance.now() - t0));
+      setModelState('ready');
+      push('Модель завантажилась', `${Math.round((performance.now() - t0) / 1000)} с`, true);
+    } catch (err) {
+      setModelState('failed');
+      const e = err as Error;
+      push('Модель', `ПОМИЛКА — ${e.name}`, false);
+      setError(`${e.name}: ${e.message}`);
+    }
+  }
+
+  /**
+   * One frame through the model. Guarded by `busyRef` rather than queued: if
+   * inference is slower than the camera, the right behaviour is to skip
+   * frames and keep showing the newest result, not to build a backlog that
+   * makes the display lag further and further behind what the camera sees.
+   */
+  async function embedCurrentFrame(canvas: HTMLCanvasElement) {
+    const extractor = embedderRef.current;
+    if (!extractor || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      const { RawImage } = await import('@xenova/transformers');
+      const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+      if (!blob) return;
+      const image = await RawImage.fromBlob(blob);
+      const t0 = performance.now();
+      await extractor(image);
+      setEmbedMs(Math.round(performance.now() - t0));
+      setEmbedCount((n) => n + 1);
+    } catch {
+      // A single bad frame must not kill the loop — the next one is 16 ms away.
+    } finally {
+      busyRef.current = false;
+    }
   }
 
   return (
@@ -158,6 +219,25 @@ export default function CameraCheckPage() {
           </div>
           <Button variant="outline" onClick={stop}>Зупинити</Button>
         </>
+      )}
+
+      {modelState === 'idle' && (
+        <Button variant="outline" onClick={loadModel}>Завантажити модель розпізнавання (~85 МБ)</Button>
+      )}
+      {modelState === 'loading' && (
+        <p className="text-sm" style={{ color: 'var(--tg-hint)' }}>Завантаження моделі… перший раз це довго, далі вона кешується.</p>
+      )}
+      {modelState === 'ready' && (
+        <div className="rounded-md p-2 text-sm" style={{ background: 'var(--tg-secondary-bg)' }}>
+          <div className="flex justify-between"><span style={{ color: 'var(--tg-hint)' }}>Модель завантажилась за</span><span className="font-medium">{(modelLoadMs / 1000).toFixed(1)} с</span></div>
+          <div className="flex justify-between"><span style={{ color: 'var(--tg-hint)' }}>Розпізнавання кадру</span><span className="font-semibold" style={{ color: 'var(--tg-link)' }}>{embedMs} мс</span></div>
+          <div className="flex justify-between"><span style={{ color: 'var(--tg-hint)' }}>Оброблено кадрів</span><span className="font-medium">{embedCount}</span></div>
+          {embedMs > 0 && (
+            <p className="mt-1 text-xs" style={{ color: 'var(--tg-hint)' }}>
+              це {(1000 / embedMs).toFixed(1)} розпізнавань за секунду
+            </p>
+          )}
+        </div>
       )}
 
       {error && (
