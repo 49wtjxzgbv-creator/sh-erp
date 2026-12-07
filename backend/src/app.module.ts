@@ -50,7 +50,22 @@ import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
         redact: ['req.headers.authorization'], // never log bearer tokens
       },
     }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]), // per-IP baseline; tightened per-route later (e.g. login) as Phase 5 continues
+    /**
+     * Per-IP baseline. Raised from 100/min on 2026-12-07 after it locked
+     * real users out of the app: the office shares one NAT address, so that
+     * budget was split across everyone behind it, and a single open of
+     * `/sales/<id>` already issues several hundred requests (its own
+     * `files/batch` fan-out) — 1024 legitimate requests were answered 429 in
+     * one day, which is what "сайт не відкривається нормально" actually was.
+     *
+     * Deliberately still a real ceiling rather than removed: this only
+     * relaxes the GLOBAL default. Every brute-forceable route keeps its own
+     * much tighter `@Throttle` (login/registration at 5/min — see
+     * `auth.controller.ts`, `supplier-portal-auth.controller.ts`), and those
+     * per-route decorators override this, so authentication protection is
+     * untouched by this number.
+     */
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 1000 }]),
     ScheduleModule.forRoot(), // TelegramBotService's daily "хто ще нічого не подав" reminder (2026-10-01) — the only @Cron consumer in this backend so far
     PrismaModule,
     AuditModule,

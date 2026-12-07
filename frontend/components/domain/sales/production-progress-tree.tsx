@@ -25,8 +25,16 @@ export const BATCH_STATUS_VARIANT: Record<ProductionOrderStatus, 'secondary' | '
   CANCELLED: 'destructive',
 };
 
+/**
+ * Collects every assemblyId in the tree, DE-DUPLICATED (2026-12-07): the
+ * same sub-assembly legitimately appears in several branches of one виріб,
+ * and this used to push it once per occurrence. The ids go straight into a
+ * `files/batch` POST body and from there into an `entityId: { in: [...] }`,
+ * so a wide tree was sending the same uuid dozens of times and making the
+ * backend re-sign the same photo URLs over and over.
+ */
 export function collectAssemblyIds(node: ProductionTreeNode, into: string[]) {
-  into.push(node.assemblyId);
+  if (!into.includes(node.assemblyId)) into.push(node.assemblyId);
   node.children.forEach((c) => collectAssemblyIds(c, into));
 }
 

@@ -75,4 +75,33 @@ rsync -az --delete "$REPO_ROOT/frontend/.next/standalone/" "$VPS_HOST:$REMOTE_FR
 echo "=== 4. Fixing ownership for the shserp service user ==="
 ssh "$VPS_HOST" "chown -R shserp:shserp $REMOTE_FRONTEND_DIR/.next/standalone"
 
-echo "=== Done. Now run ops/deploy.sh on the VPS (git pull first) to build the backend and restart both services. ==="
+# Real production outage, 2026-12-07 ("сайт на віндовс не відкривається
+# нормально" — the site rendered as raw unstyled HTML). The rsync above is
+# `--delete` against the LIVE tree, so the moment it finishes the running
+# Next.js process is serving HTML that references the PREVIOUS build's
+# chunk hashes while only the NEW ones exist on disk. Every stylesheet then
+# 404/500s and the whole site loses its CSS. That window used to stay open
+# until somebody remembered to run deploy.sh — in that incident the shipped
+# bundle sat live and mismatched for a full day because only `git pull` was
+# run afterwards, never deploy.sh.
+#
+# Restarting here closes the window at its source: the bundle is already
+# self-contained on disk at this point, so the restart is exactly what makes
+# it servable. deploy.sh still restarts both services later; doing it twice
+# is harmless, missing it entirely is not.
+echo "=== 5. Restarting the frontend so it serves the bundle just shipped ==="
+ssh "$VPS_HOST" "systemctl restart sh-erp-frontend"
+for i in $(seq 1 15); do
+  if ssh "$VPS_HOST" "curl -fsS -o /dev/null http://127.0.0.1:3002/" 2>/dev/null; then
+    echo "Frontend is up and serving the new bundle."
+    break
+  fi
+  if [ "$i" -eq 15 ]; then
+    echo "ERROR: frontend did not come back within 30s after the restart. Recent logs:" >&2
+    ssh "$VPS_HOST" "journalctl -u sh-erp-frontend --no-pager -n 40" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+echo "=== Done. The frontend is already live on this bundle. Run ops/deploy.sh on the VPS (git pull first) when the backend also needs rebuilding. ==="

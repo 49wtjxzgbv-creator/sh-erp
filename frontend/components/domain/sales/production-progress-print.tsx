@@ -1,13 +1,13 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Printer } from 'lucide-react';
 import { useItemProductionTree } from '@/lib/hooks/use-sales';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
 import type { CustomerOrder, CustomerOrderItem, ProductionTreeNode } from '@/lib/api-client/sales';
 import type { ProductionOrderStatus } from '@/lib/api-client/production';
-import { PrintArea, PrintDocumentHeader, PreviewButton } from '@/components/domain/print/print-area';
+import { PrintArea, PrintDocumentHeader, PreviewButton, useIsPrintPreview } from '@/components/domain/print/print-area';
 import { usePrintOptions } from '@/components/domain/print/print-options';
 import { BATCH_STATUS_VARIANT, collectAssemblyIds } from '@/components/domain/sales/production-progress-tree';
 import { AssemblyCell } from '@/components/domain/sales/assembly-cell';
@@ -107,24 +107,59 @@ function ProductionProgressPrintItem({ orderId, item }: { orderId: string; item:
 export function ProductionProgressPrint({ order }: { order: CustomerOrder }) {
   const tp = useTranslations('print');
   const printOptions = usePrintOptions({ columns: [] });
+  /**
+   * Real incident (2026-12-07): this component is passed as `headerExtra`
+   * to a COLLAPSED `CollapsibleCard`, and `headerExtra` is rendered outside
+   * the card's `{open && ...}` guard — so the document below used to mount
+   * on every single page load, with the card shut and nobody having clicked
+   * anything. Each `ProductionProgressPrintItem` fetches its own
+   * `production-tree` plus a photo batch, so a ~40-item order fired ~120
+   * requests up front. Against a 3-connection Prisma pool that exhausted
+   * the pool and the whole app started answering 500/429 — "сайт не
+   * відкривається нормально".
+   *
+   * Nothing is lost by deferring: this print area only ever becomes
+   * `print-area--active` through `printOptions.confirm()` (see this file's
+   * header comment), so a bare Ctrl+P never printed it anyway. Mounting on
+   * demand is safe because `usePrintOptions` already holds `window.print()`
+   * until `useIsFetching()` drops to zero — the exact gate that exists for
+   * data arriving late.
+   */
+  const [printRequested, setPrintRequested] = useState(false);
+  // The Preview button opens `?print=1` in a popup — a fresh page load with
+  // nothing to defer, so there the document must render immediately.
+  const isPrintPreview = useIsPrintPreview();
+  const renderDocument = printRequested || isPrintPreview;
 
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => printOptions.confirm(new Set(), false)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setPrintRequested(true);
+            printOptions.confirm(new Set(), false);
+          }}
+        >
           <Printer className="mr-2 h-4 w-4" />
           {tp('printProductionProgress')}
         </Button>
         <PreviewButton />
       </div>
       <PrintArea printAreaId={printOptions.printAreaId}>
-        <PrintDocumentHeader
-          title={tp('productionProgressTitle')}
-          subtitle={`${order.clientName}${order.orderNumber ? ` — № ${order.orderNumber}` : ''}`}
-        />
-        {(order.items ?? []).map((item) => (
-          <ProductionProgressPrintItem key={item.id} orderId={order.id} item={item} />
-        ))}
+        {renderDocument && (
+          <>
+            <PrintDocumentHeader
+              title={tp('productionProgressTitle')}
+              subtitle={`${order.clientName}${order.orderNumber ? ` — № ${order.orderNumber}` : ''}`}
+            />
+            {(order.items ?? []).map((item) => (
+              <ProductionProgressPrintItem key={item.id} orderId={order.id} item={item} />
+            ))}
+          </>
+        )}
       </PrintArea>
     </>
   );
