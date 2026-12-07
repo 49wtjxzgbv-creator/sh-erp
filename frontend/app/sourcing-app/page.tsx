@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCategories, useAssemblies } from './use-sourcing-app';
+import { useCategories, useAssemblies, useMe } from './use-sourcing-app';
 import { CategoryCard } from './category-card';
 import { AssemblyCard } from './assembly-card';
 import { SegmentButton } from './pill-controls';
@@ -25,6 +25,8 @@ export default function SourcingAppHomePage() {
   const mode: Mode = searchParams.get('mode') === 'categories' ? 'categories' : 'assemblies';
   const { data: categories, isLoading: loadingCategories } = useCategories();
   const { data: assemblies, isLoading: loadingAssemblies } = useAssemblies();
+  // Already past the shell's own SDK-readiness gate by the time this page renders.
+  const { data: me } = useMe(true);
 
   const totalProductCount = categories?.reduce((sum, c) => sum + c.productCount, 0) ?? 0;
 
@@ -73,6 +75,20 @@ export default function SourcingAppHomePage() {
           assemblies.map((assembly) => (
             <AssemblyCard key={assembly.id} assembly={assembly} onClick={() => router.push(`/sourcing-app/assemblies/${assembly.id}`)} />
           ))
+        )}
+        {/* TEMPORARY (2026-12-07): entry point for the camera diagnostic, see
+            camera-check/page.tsx. Admin-only and deliberately plain so it
+            reads as a tool, not a feature — delete together with that route
+            once we know whether Telegram's iOS WebView gives us live video. */}
+        {me?.isAdmin && (
+          <button
+            type="button"
+            onClick={() => router.push('/sourcing-app/camera-check')}
+            className="mt-4 w-full rounded-lg border border-dashed py-2 text-xs"
+            style={{ borderColor: 'color-mix(in srgb, var(--tg-hint) 40%, transparent)', color: 'var(--tg-hint)' }}
+          >
+            🎥 Перевірка камери (тимчасово)
+          </button>
         )}
       </div>
     </div>
