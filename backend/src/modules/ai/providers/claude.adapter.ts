@@ -33,7 +33,7 @@ export class ClaudeAdapter implements AiProviderPort {
   }
 
   private get model(): string {
-    return process.env.AI_CLAUDE_MODEL || 'claude-sonnet-4-5';
+    return process.env.AI_CLAUDE_MODEL || 'claude-sonnet-5';
   }
 
   /** Anthropic requires an explicit cap; tool-calling answers here are short, and a runaway generation should cost a sentence, not a page. */
