@@ -15,7 +15,10 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { LoadingBlock } from '@/components/ui/loading-block';
 import { RequirePermission } from '@/components/domain/auth/require-permission';
 
-const PROVIDERS: AiProviderName[] = ['gemini', 'deepseek'];
+const PROVIDERS: AiProviderName[] = ['gemini', 'deepseek', 'claude'];
+
+/** Message-key suffix per provider — a ternary stopped scaling at the third vendor. */
+const PROVIDER_KEY: Record<AiProviderName, string> = { gemini: 'Gemini', deepseek: 'DeepSeek', claude: 'Claude' };
 
 /**
  * Bring-your-own Gemini API key + monthly usage quota
@@ -112,13 +115,13 @@ export default function AiSettingsPage() {
                 <SelectContent>
                   {PROVIDERS.map((p) => (
                     <SelectItem key={p} value={p}>
-                      {t(`provider${p === 'gemini' ? 'Gemini' : 'DeepSeek'}`)}
+                      {t(`provider${PROVIDER_KEY[p]}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                {provider === 'deepseek' ? t('providerDeepSeekHint') : t('providerGeminiHint')}
+                {t(`provider${PROVIDER_KEY[provider]}Hint`)}
               </p>
             </div>
             <div className="space-y-1.5">

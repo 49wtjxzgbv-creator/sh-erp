@@ -19,6 +19,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
   let aiSettingsService: any;
   let geminiAdapter: any;
   let deepSeekAdapter: any;
+  let claudeAdapter: any;
   let emailService: any;
   let tx: any;
   let service: SourcingAppService;
@@ -50,12 +51,16 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
     aiSettingsService = {
       getProvider: jest.fn().mockResolvedValue('gemini'),
       getEffectiveApiKey: jest.fn().mockResolvedValue('test-gemini-key'),
+      // Read alongside provider/key since 2026-12-07 so the Mini App assistant
+      // gets the company blurb from the same tenant-scoped trip.
+      getContextText: jest.fn().mockResolvedValue(''),
     };
     geminiAdapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Перекладена назва' }] } }) };
     deepSeekAdapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Перекладена назва (DeepSeek)' }] } }) };
+    claudeAdapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Перекладена назва (Claude)' }] } }) };
     emailService = { send: jest.fn().mockResolvedValue({ sent: true }) };
     mockRenderHtmlToPdf.mockReset().mockResolvedValue(await makeMinimalPdf());
-    service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, emailService, new OutreachLetterRendererService());
+    service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, claudeAdapter, emailService, new OutreachLetterRendererService());
   });
 
   describe('getCategories', () => {

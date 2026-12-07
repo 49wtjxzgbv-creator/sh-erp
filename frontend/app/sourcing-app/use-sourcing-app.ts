@@ -17,6 +17,7 @@ import {
   type CreateCandidateInput,
   type AssemblySummary,
   type AssemblyDetail,
+  type AssistantReply,
 } from './sourcing-app-client';
 
 /** The Mini App's own "not paired yet" screen checks for this specific code (TelegramWebAppAuthGuard) rather than a generic error state. */
@@ -272,5 +273,18 @@ export function useUpsertNote() {
       qc.invalidateQueries({ queryKey: ['sourcing-app', 'products'] });
       qc.invalidateQueries({ queryKey: ['sourcing-app', 'suppliers'] });
     },
+  });
+}
+
+/**
+ * "вший себе у вебзастосунок" (2026-12-07). Deliberately a plain mutation
+ * with no query cache: a question is not a cacheable resource, and the
+ * conversation lives in the chat screen's own state (which is also why
+ * there is no `onSuccess` invalidation here — the assistant is read-only
+ * and changes nothing the other screens show).
+ */
+export function useAskAssistant() {
+  return useMutation({
+    mutationFn: (question: string) => sourcingAppClient.post<AssistantReply>('assistant/ask', { question }),
   });
 }

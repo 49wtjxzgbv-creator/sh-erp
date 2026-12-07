@@ -8,7 +8,9 @@ import { getTelegramWebApp } from './telegram-webapp';
 const TABS = [
   { href: '/sourcing-app', label: 'Категорії', icon: '📂' },
   { href: '/sourcing-app/search', label: 'Пошук', icon: '🔎' },
-  { href: '/sourcing-app/suppliers', label: 'Постачальники', icon: '🏭' },
+  { href: '/sourcing-app/suppliers', label: 'Постач.', icon: '🏭' },
+  // "вший себе у вебзастосунок" (2026-12-07)
+  { href: '/sourcing-app/assistant', label: 'Помічник', icon: '💬' },
   { href: '/sourcing-app/status', label: 'Статус', icon: '📊' },
 ];
 

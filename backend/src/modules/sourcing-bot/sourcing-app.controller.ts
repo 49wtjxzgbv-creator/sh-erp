@@ -12,6 +12,8 @@ import { UpsertNoteDto } from './dto/upsert-note.dto';
 import { CreatePriceProposalDto } from './dto/create-price-proposal.dto';
 import { SendOutreachLetterDto } from './dto/send-outreach-letter.dto';
 import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
+import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { SourcingAssistantService } from './sourcing-assistant.service';
 
 /**
  * HTTP API for the procurement sourcing Mini App (2026-11-10 — "веб версію
@@ -32,7 +34,10 @@ import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
 @UseInterceptors(SourcingAppAccessLogInterceptor)
 @Controller({ path: 'sourcing-app', version: '1' })
 export class SourcingAppController {
-  constructor(private readonly sourcingAppService: SourcingAppService) {}
+  constructor(
+    private readonly sourcingAppService: SourcingAppService,
+    private readonly sourcingAssistantService: SourcingAssistantService,
+  ) {}
 
   @Get('me')
   @ApiOperation({ summary: 'The paired identity for the current Telegram user — name shown in the Mini App header.' })
@@ -174,5 +179,11 @@ export class SourcingAppController {
     @Body() dto: SendOutreachLetterDto,
   ) {
     return this.sourcingAppService.sendOutreachLetterEmail(identity, candidateId, dto.text, dto.fromName);
+  }
+
+  @Post('assistant/ask')
+  @ApiOperation({ summary: 'Ask the in-app assistant a free-text question about the catalogue, suppliers or outreach status — read-only, answers only from this process\'s own data.' })
+  async askAssistant(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: AskAssistantDto) {
+    return this.sourcingAssistantService.ask(identity, dto.question);
   }
 }

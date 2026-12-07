@@ -1,0 +1,239 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { CodedBadRequestException } from '../../common/api-exceptions';
+import { AiMessage, AiToolDeclaration } from '../ai/providers/ai-provider.port';
+import { ResolvedSourcingIdentity } from './sourcing-identity.service';
+import { SourcingAppService } from './sourcing-app.service';
+
+/**
+ * A question-answering assistant inside the Mini App (2026-12-07 — "вшив
+ * себе у вебзастосунок"), for the people who are already in Telegram all
+ * day and should not have to open the full ERP to ask what something costs
+ * or who supplies it.
+ *
+ * Deliberately NOT a reuse of the main ERP's `AiService`/`AiToolsRegistry`.
+ * That registry's tools inject `AssembliesService`, `SalesService` and the
+ * rest, so importing it here would drag Bom/Sales/Inventory into this
+ * standalone process — exactly the coupling `sourcing-bot.module.ts`'s
+ * header comment says this process exists to avoid. These tools are instead
+ * thin wrappers over `SourcingAppService`, which already does the tenant
+ * scoping, photo resolution and permission handling for every one of these
+ * reads.
+ *
+ * READ-ONLY on purpose. The Mini App's own write paths (proposing a price,
+ * updating outreach) stay behind deliberate taps with their own
+ * confirmation — a chat box is the wrong place to discover that something
+ * changed, and the main ERP's assistant already demonstrates the pattern of
+ * never letting a model mutate without an explicit human confirm step.
+ */
+
+/** A tool loop has to end even if the model keeps asking for more — each round trip is a real API call. */
+const MAX_TOOL_ROUNDS = 5;
+
+interface AssistantTool {
+  declaration: AiToolDeclaration;
+  run(identity: ResolvedSourcingIdentity, args: Record<string, unknown>): Promise<unknown>;
+}
+
+export interface AssistantReply {
+  answer: string;
+  /** Which tools actually ran, so the UI can show what the answer was based on rather than asking for blind trust. */
+  usedTools: string[];
+}
+
+@Injectable()
+export class SourcingAssistantService {
+  private readonly logger = new Logger(SourcingAssistantService.name);
+
+  constructor(private readonly sourcingAppService: SourcingAppService) {}
+
+  private tools(): AssistantTool[] {
+    return [
+      {
+        declaration: {
+          name: 'searchProducts',
+          description:
+            'Знайти товари за артикулом або частиною назви. Повертає артикул, назву, наші ціни та кількість постачальників. Назви в каталозі переважно німецькі.',
+          parameters: {
+            type: 'object',
+            properties: { query: { type: 'string', description: 'Артикул або частина назви' } },
+            required: ['query'],
+          },
+        },
+        run: async (identity, args) => {
+          const result = await this.sourcingAppService.search(identity, String(args.query ?? ''), undefined);
+          return result.items.slice(0, 15).map((p) => ({
+            id: p.id,
+            article: p.article,
+            name: p.name,
+            prices: p.prices.map((x) => `${x.label}: ${x.value}`),
+            supplierCount: p.supplierCount,
+            weightKg: p.weightKg,
+          }));
+        },
+      },
+      {
+        declaration: {
+          name: 'getProductDetails',
+          description:
+            'Повні дані одного товару за його id (id беруть із searchProducts): усі наші ціни, реальні постачальники з їхніми цінами, можливі постачальники, і до яких виробів цей товар входить.',
+          parameters: {
+            type: 'object',
+            properties: { productId: { type: 'string', description: 'id товару з searchProducts' } },
+            required: ['productId'],
+          },
+        },
+        run: async (identity, args) => {
+          const d = await this.sourcingAppService.getProductDetail(identity, String(args.productId ?? ''));
+          return {
+            article: d.article,
+            name: d.name,
+            prices: d.prices.map((x) => `${x.label}: ${x.value}`),
+            realSuppliers: d.realSuppliers.map((s) => ({ name: s.name, ourPrice: s.ourPrice, supplierOfferedPrice: s.supplierOfferedPrice })),
+            candidateSuppliers: d.candidateSuppliers.map((c) => ({ name: c.name, region: c.region, status: c.statusLabel })),
+            usedInAssemblies: d.usedInAssemblies.map((a) => `${a.article ?? ''} ${a.name}`.trim()),
+            note: d.note,
+          };
+        },
+      },
+      {
+        declaration: {
+          name: 'listAssemblies',
+          description: 'Перелік усіх виробів (специфікацій), які компанія виготовляє, з кількістю компонентів у кожному.',
+          parameters: { type: 'object', properties: {} },
+        },
+        run: async (identity) => {
+          const list = await this.sourcingAppService.getAssemblies(identity);
+          return list.slice(0, 80).map((a) => ({ id: a.id, article: a.article, name: a.name, componentCount: a.componentCount }));
+        },
+      },
+      {
+        declaration: {
+          name: 'getAssemblyParts',
+          description: 'Усі товари, що входять у конкретний виріб (рекурсивно, через підвироби), з кількістю на один виріб. id беруть із listAssemblies.',
+          parameters: {
+            type: 'object',
+            properties: { assemblyId: { type: 'string', description: 'id виробу' } },
+            required: ['assemblyId'],
+          },
+        },
+        run: async (identity, args) => {
+          const res = await this.sourcingAppService.getAssemblyProducts(identity, String(args.assemblyId ?? ''), undefined, 0, undefined);
+          return {
+            total: res.total,
+            items: res.items.map((p) => ({ article: p.article, name: p.name, qtyPerAssembly: p.qtyInAssembly, supplierCount: p.supplierCount })),
+          };
+        },
+      },
+      {
+        declaration: {
+          name: 'listSuppliers',
+          description: 'Наші реальні постачальники та товари, які вони постачають, з цінами.',
+          parameters: { type: 'object', properties: {} },
+        },
+        run: async (identity) => {
+          const res = await this.sourcingAppService.getSuppliers(identity, 0);
+          return res.items.map((s) => ({
+            name: s.name,
+            phone: s.phone,
+            email: s.email,
+            products: s.products.slice(0, 20).map((p) => ({ article: p.article, name: p.name, ourPrice: p.ourPrice })),
+          }));
+        },
+      },
+      {
+        declaration: {
+          name: 'getOutreachStatus',
+          description: 'Зведення по роботі з можливими постачальниками: скільки на якому етапі (написали, чекаємо відповідь, є ціна, домовились, відмовили).',
+          parameters: { type: 'object', properties: {} },
+        },
+        run: async (identity) => this.sourcingAppService.getStatusOverview(identity),
+      },
+    ];
+  }
+
+  /**
+   * The model is told what this catalogue is actually like, because without
+   * it the answers are confidently wrong in predictable ways: it invents
+   * article numbers, and it reads a German part name as a brand. Everything
+   * here was observed in the real data rather than assumed.
+   */
+  private systemPrompt(companyContext: string | null): string {
+    return [
+      'Ти — помічник у застосунку закупівель українського виробника конвеєрного обладнання.',
+      companyContext ? `Про компанію: ${companyContext}` : '',
+      '',
+      'Як влаштований каталог:',
+      '- Назви товарів переважно німецькі (Laserteil, Distanzhülse, Rillenkugellager, Sechskantschraube), подекуди з українськими вкрапленнями.',
+      '- Розміри записані прямо в назві: "M12 x 120", "6 x 50 x 400", "di= 8.5 da=20 l= 17", підшипники — "Rillenkugellager-6002-2RS".',
+      '- Багато позицій відрізняються ЛИШЕ розміром при однаковій назві. Якщо користувач не вказав розмір, а варіантів кілька — перелічи їх і попроси уточнити, не вгадуй.',
+      '- Артикули: переважно 6 цифр; метизи часто мають вигляд K00048.',
+      '',
+      'Правила відповіді:',
+      '- Відповідай українською, коротко й по суті. Жодної води.',
+      '- Числа, ціни, артикули бери ВИКЛЮЧНО з інструментів. Якщо інструмент нічого не повернув — так і скажи, не вигадуй.',
+      '- Ціни в євро. "наша ціна" — та, за якою ми купуємо; не плутай із ціною продажу.',
+      '- Якщо питання стосується даних, яких тут немає (зарплати, виробництво, фінанси) — скажи, що це в основній ERP, а не тут.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  async ask(identity: ResolvedSourcingIdentity, question: string): Promise<AssistantReply> {
+    const trimmed = question.trim();
+    if (trimmed.length === 0) throw new CodedBadRequestException('ASSISTANT_EMPTY_QUESTION', 'Питання порожнє.');
+
+    // Reuses SourcingAppService's own resolver — it already handles the
+    // tenant-scope requirement that AiSettingsService imposes (reading
+    // prisma.tenant outside a transaction throws "No tenant context").
+    const { adapter, apiKey, contextText } = await this.sourcingAppService.resolveAiAdapter(identity);
+    if (!apiKey) throw new CodedBadRequestException('ASSISTANT_NOT_CONFIGURED', 'Для цієї компанії не налаштовано ключ ШІ.');
+    const companyContext = contextText.trim().length > 0 ? contextText : null;
+
+    const tools = this.tools();
+    const byName = new Map(tools.map((t) => [t.declaration.name, t]));
+    const declarations = tools.map((t) => t.declaration);
+
+    const messages: AiMessage[] = [
+      { role: 'user', parts: [{ text: this.systemPrompt(companyContext) }] },
+      { role: 'user', parts: [{ text: trimmed }] },
+    ];
+
+    const usedTools: string[] = [];
+    for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+      const result = await adapter.generateContent(messages, apiKey, declarations);
+      const calls = (result.message.parts ?? []).filter((p) => p.functionCall);
+
+      if (calls.length === 0) {
+        const answer = (result.message.parts ?? [])
+          .map((p) => p.text ?? '')
+          .join('')
+          .trim();
+        return { answer: answer || 'Не вдалося сформувати відповідь.', usedTools };
+      }
+
+      // Echo the model's own turn back verbatim — Gemini's thinking models
+      // reject a tool result whose matching call is missing its
+      // thoughtSignature (see AiContentPart's own comment).
+      messages.push({ role: 'model', parts: result.message.parts ?? [] });
+
+      for (const part of calls) {
+        const call = part.functionCall!;
+        const tool = byName.get(call.name);
+        let response: unknown;
+        try {
+          response = tool ? await tool.run(identity, call.args ?? {}) : { error: `Невідомий інструмент ${call.name}` };
+          if (tool) usedTools.push(call.name);
+        } catch (err) {
+          // A failing tool must not kill the whole answer — the model can
+          // say what it could not look up, which beats a 500.
+          this.logger.warn(`Tool ${call.name} failed: ${err instanceof Error ? err.message : err}`);
+          response = { error: 'Не вдалося отримати ці дані.' };
+        }
+        // Tool results go back as role 'user' — see AiMessage's own comment.
+        messages.push({ role: 'user', parts: [{ functionResponse: { name: call.name, response } }] });
+      }
+    }
+
+    return { answer: 'Забагато кроків пошуку — спробуйте сформулювати питання конкретніше.', usedTools };
+  }
+}

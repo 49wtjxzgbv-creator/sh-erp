@@ -4,11 +4,13 @@ import { FilesModule } from '../files/files.module';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { GeminiAdapter } from '../ai/providers/gemini.adapter';
 import { DeepSeekAdapter } from '../ai/providers/deepseek.adapter';
+import { ClaudeAdapter } from '../ai/providers/claude.adapter';
 import { EmailService } from '../notifications/email.service';
 import { OutreachLetterRendererService } from './outreach-letter-renderer.service';
 import { SourcingBotModule } from './sourcing-bot.module';
 import { SourcingAppController } from './sourcing-app.controller';
 import { SourcingAppService } from './sourcing-app.service';
+import { SourcingAssistantService } from './sourcing-assistant.service';
 import { TelegramWebAppAuthGuard } from './telegram-webapp-auth.guard';
 import { SourcingAppAccessLogInterceptor } from './sourcing-app-access-log.interceptor';
 
@@ -39,6 +41,6 @@ import { SourcingAppAccessLogInterceptor } from './sourcing-app-access-log.inter
 @Module({
   imports: [PrismaModule, FilesModule, SourcingBotModule],
   controllers: [SourcingAppController],
-  providers: [SourcingAppService, TelegramWebAppAuthGuard, SourcingAppAccessLogInterceptor, AiSettingsService, GeminiAdapter, DeepSeekAdapter, EmailService, OutreachLetterRendererService],
+  providers: [SourcingAppService, SourcingAssistantService, TelegramWebAppAuthGuard, SourcingAppAccessLogInterceptor, AiSettingsService, GeminiAdapter, DeepSeekAdapter, ClaudeAdapter, EmailService, OutreachLetterRendererService],
 })
 export class SourcingAppModule {}

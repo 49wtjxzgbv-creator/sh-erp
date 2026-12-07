@@ -7,6 +7,7 @@ import { renderHtmlToPdf } from '../../common/pdf/html-to-pdf';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { GeminiAdapter } from '../ai/providers/gemini.adapter';
 import { DeepSeekAdapter } from '../ai/providers/deepseek.adapter';
+import { ClaudeAdapter } from '../ai/providers/claude.adapter';
 import { AiProviderException } from '../ai/providers/ai-provider.port';
 import { EmailService } from '../notifications/email.service';
 import { CodedBadRequestException, CodedForbiddenException, CodedNotFoundException } from '../../common/api-exceptions';
@@ -74,6 +75,7 @@ export class SourcingAppService {
     private readonly aiSettingsService: AiSettingsService,
     private readonly geminiAdapter: GeminiAdapter,
     private readonly deepSeekAdapter: DeepSeekAdapter,
+    private readonly claudeAdapter: ClaudeAdapter,
     private readonly emailService: EmailService,
     private readonly outreachLetterRenderer: OutreachLetterRendererService,
   ) {}
@@ -839,12 +841,21 @@ export class SourcingAppService {
    * directly, which throws "No tenant context available" unless called
    * from inside an active `runInTenantTransaction` scope.
    */
-  private async resolveAiAdapter(identity: ResolvedSourcingIdentity): Promise<{ adapter: GeminiAdapter | DeepSeekAdapter; apiKey: string }> {
-    const { provider, apiKey } = await this.prisma.runInTenantTransaction(tenantCtx(identity), async () => ({
+  /** Public since 2026-12-07 so `SourcingAssistantService` resolves the provider through the SAME path, rather than growing a second copy of the tenant-scope dance this comment describes. */
+  async resolveAiAdapter(
+    identity: ResolvedSourcingIdentity,
+  ): Promise<{ adapter: GeminiAdapter | DeepSeekAdapter | ClaudeAdapter; apiKey: string; contextText: string }> {
+    // contextText comes back from the SAME transaction (2026-12-07): the
+    // assistant needs it on every question, and AiSettingsService reads
+    // prisma.tenant, so fetching it separately would mean a second
+    // runInTenantTransaction for one short string.
+    const { provider, apiKey, contextText } = await this.prisma.runInTenantTransaction(tenantCtx(identity), async () => ({
       provider: await this.aiSettingsService.getProvider(identity.companyId),
       apiKey: await this.aiSettingsService.getEffectiveApiKey(identity.companyId),
+      contextText: await this.aiSettingsService.getContextText(identity.companyId),
     }));
-    return { adapter: provider === 'deepseek' ? this.deepSeekAdapter : this.geminiAdapter, apiKey };
+    const adapter = provider === 'claude' ? this.claudeAdapter : provider === 'deepseek' ? this.deepSeekAdapter : this.geminiAdapter;
+    return { adapter, apiKey, contextText };
   }
 
   async translateName(identity: ResolvedSourcingIdentity, text: string): Promise<{ translated: string }> {

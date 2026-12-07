@@ -170,8 +170,8 @@ export function extractBomFromDrawing(fileAssetId: string): Promise<BomExtractio
   return apiClient.post<BomExtractionResult>('ai/extract-bom-from-drawing', { fileAssetId });
 }
 
-/** 2026-09-06: choice of AI vendor — only 'gemini' has a platform-provided fallback key; 'deepseek' always needs the company's own key (AiSettingsService#getEffectiveApiKey). */
-export type AiProviderName = 'gemini' | 'deepseek';
+/** 2026-09-06, 'claude' added 2026-12-07: choice of AI vendor — only 'gemini' has a platform-provided fallback key; 'deepseek' and 'claude' always need the company's own key (AiSettingsService#getEffectiveApiKey). */
+export type AiProviderName = 'gemini' | 'deepseek' | 'claude';
 
 /** Never carries the actual key — `hasCustomApiKey` is the only signal, matching the backend's own never-return-the-key contract. */
 export interface CompanyAiSettings {

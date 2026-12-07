@@ -11,6 +11,7 @@ import { AiService } from './ai.service';
 import { AiSettingsService } from './ai-settings.service';
 import { GeminiAdapter } from './providers/gemini.adapter';
 import { DeepSeekAdapter } from './providers/deepseek.adapter';
+import { ClaudeAdapter } from './providers/claude.adapter';
 import { AI_TOOLS } from './tools/ai-tool.interface';
 import { AdjustProductStockTool } from './tools/adjust-stock.tool';
 import { GetAssemblyDetailTool, GetLowStockProductsTool, SearchAssembliesTool, SearchProductsTool } from './tools/catalog.tools';
@@ -62,6 +63,7 @@ const TOOL_PROVIDERS = [
     AiToolsRegistry,
     GeminiAdapter,
     DeepSeekAdapter,
+    ClaudeAdapter,
     ...TOOL_PROVIDERS,
     {
       provide: AI_TOOLS,

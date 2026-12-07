@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { UpdateCompanyAiSettingsDto } from './dto/company-ai-settings.dto';
 import { decryptApiKey, encryptApiKey } from './ai-crypto.util';
 
-export type AiProviderName = 'gemini' | 'deepseek';
+export type AiProviderName = 'gemini' | 'deepseek' | 'claude';
 
 /**
  * `CompanyAiSettings` (Phase 2 §8) — per-company AI configuration: an
@@ -106,6 +106,12 @@ export class AiSettingsService {
     }
     if (provider === 'deepseek') {
       throw new CodedBadRequestException('AI_DEEPSEEK_KEY_REQUIRED', 'DeepSeek requires your own API key — add it in Налаштування → AI.');
+    }
+    // Same as DeepSeek: there is no platform-provided Anthropic key, so
+    // falling through would send a Gemini key to Anthropic and surface as a
+    // bare provider-side 401.
+    if (provider === 'claude') {
+      throw new CodedBadRequestException('AI_CLAUDE_KEY_REQUIRED', 'Claude requires your own Anthropic API key — add it in Налаштування → AI.');
     }
     return process.env.AI_PLATFORM_API_KEY || '';
   }

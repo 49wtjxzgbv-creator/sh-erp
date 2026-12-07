@@ -11,12 +11,14 @@ describe('AiService', () => {
   let toolsRegistry: any;
   let assembliesService: any;
   let customerOrdersService: any;
+  let claudeProvider: any;
   let filesService: any;
   const user = { userId: 'u1', companyId: 'c1', email: 'a@b.com', roleId: 'r1' };
 
   beforeEach(() => {
     provider = { generateContent: jest.fn() };
     deepSeekProvider = { generateContent: jest.fn() };
+    claudeProvider = { generateContent: jest.fn() };
     prisma = {
       tenant: {
         role: { findUnique: jest.fn().mockResolvedValue({ permissions: [] }) },
@@ -46,6 +48,7 @@ describe('AiService', () => {
     service = new AiService(
       provider,
       deepSeekProvider,
+      claudeProvider,
       prisma,
       settingsService,
       actionsService,
@@ -68,6 +71,33 @@ describe('AiService', () => {
       expect(provider.generateContent).not.toHaveBeenCalled();
       const [, apiKey] = deepSeekProvider.generateContent.mock.calls[0];
       expect(apiKey).toBe('deepseek-key');
+    });
+
+    // 2026-12-07 — "я хочу щоб саме ти був тобто ти клод".
+    it('routes askHelp through Claude when the company picked it', async () => {
+      settingsService.getProvider.mockResolvedValue('claude');
+      settingsService.getEffectiveApiKey.mockResolvedValue('anthropic-key');
+      claudeProvider.generateContent.mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Відповідь від Claude' }] } });
+
+      const result = await service.askHelp(user, 'Як додати товар?');
+
+      expect(result).toEqual({ answer: 'Відповідь від Claude' });
+      expect(provider.generateContent).not.toHaveBeenCalled();
+      expect(deepSeekProvider.generateContent).not.toHaveBeenCalled();
+      const [, apiKey] = claudeProvider.generateContent.mock.calls[0];
+      expect(apiKey).toBe('anthropic-key');
+    });
+
+    /** Unlike DeepSeek, Claude HAS vision — the no-attachment guard must not widen to it. */
+    it('accepts an askFullAssistant attachment when the company picked Claude', async () => {
+      settingsService.getProvider.mockResolvedValue('claude');
+      settingsService.getEffectiveApiKey.mockResolvedValue('anthropic-key');
+      claudeProvider.generateContent.mockResolvedValue({ message: { role: 'model', parts: [{ text: 'На фото болт' }] } });
+
+      const result = await service.askFullAssistant(user, { question: 'Що на фото?', fileBase64: 'abc', fileMimeType: 'image/jpeg' } as any);
+
+      expect(result.answer).toBe('На фото болт');
+      expect(claudeProvider.generateContent).toHaveBeenCalled();
     });
 
     it('routes askFullAssistant through DeepSeek when the company picked it (function-calling support, follow-up)', async () => {

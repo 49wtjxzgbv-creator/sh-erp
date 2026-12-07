@@ -1,0 +1,133 @@
+import { AiProviderException } from './ai-provider.port';
+import { ClaudeAdapter } from './claude.adapter';
+
+function fakeFetchResponse(status: number, body: any) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) } as any;
+}
+
+describe('ClaudeAdapter (2026-12-07)', () => {
+  let adapter: ClaudeAdapter;
+  let fetchMock: jest.Mock;
+
+  beforeEach(() => {
+    adapter = new ClaudeAdapter();
+    fetchMock = jest.fn();
+    (global as any).fetch = fetchMock;
+  });
+
+  it('throws without hitting the network when no API key is given', async () => {
+    await expect(adapter.generateContent([{ role: 'user', parts: [{ text: 'hi' }] }], '')).rejects.toThrow(AiProviderException);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends the Anthropic auth headers, never an Authorization bearer', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent([{ role: 'user', parts: [{ text: 'Питання' }] }], 'secret-key');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.anthropic.com/v1/messages');
+    expect(init.headers['x-api-key']).toBe('secret-key');
+    expect(init.headers['anthropic-version']).toBe('2023-06-01');
+    expect(init.headers.authorization).toBeUndefined();
+  });
+
+  /**
+   * The port has no system role, so every caller passes standing
+   * instructions as the first user message. If that stayed a message the
+   * model would read a system prompt as something the user just typed.
+   */
+  it('lifts the first user message into the top-level `system` field', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent(
+      [
+        { role: 'user', parts: [{ text: 'Ти — помічник.' }] },
+        { role: 'user', parts: [{ text: 'Скільки коштує 0013?' }] },
+      ],
+      'k',
+    );
+
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.system).toBe('Ти — помічник.');
+    expect(payload.messages).toHaveLength(1);
+    expect(payload.messages[0]).toEqual({ role: 'user', content: [{ type: 'text', text: 'Скільки коштує 0013?' }] });
+  });
+
+  it('keeps a lone user message as a message — nothing to lift when it IS the question', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent([{ role: 'user', parts: [{ text: 'Одне питання' }] }], 'k');
+
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.system).toBeUndefined();
+    expect(payload.messages).toHaveLength(1);
+  });
+
+  it('maps a tool declaration\'s `parameters` onto Anthropic\'s `input_schema`', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k', [
+      { name: 'searchProducts', description: 'Знайти товари', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+    ]);
+
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.tools).toEqual([
+      { name: 'searchProducts', description: 'Знайти товари', input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+    ]);
+  });
+
+  it('returns a tool_use block as the port\'s functionCall part', async () => {
+    fetchMock.mockResolvedValue(
+      fakeFetchResponse(200, {
+        content: [
+          { type: 'text', text: 'Шукаю…' },
+          { type: 'tool_use', id: 'toolu_1', name: 'searchProducts', input: { query: '0013' } },
+        ],
+        usage: { input_tokens: 120, output_tokens: 30 },
+      }),
+    );
+
+    const result = await adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k');
+
+    expect(result.message.role).toBe('model');
+    expect(result.message.parts).toEqual([{ text: 'Шукаю…' }, { functionCall: { name: 'searchProducts', args: { query: '0013' } } }]);
+    expect(result.usage).toEqual({ promptTokens: 120, completionTokens: 30 });
+  });
+
+  /**
+   * Anthropic rejects a `tool_result` whose `tool_use_id` matches no
+   * preceding `tool_use`, and the port carries no ids at all — so the
+   * synthesised ids MUST line up across the two turns, which is the one
+   * thing that can silently break the whole tool loop.
+   */
+  it('pairs a functionResponse back to the tool_use id of the previous turn', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent(
+      [
+        { role: 'user', parts: [{ text: 'системний' }] },
+        { role: 'user', parts: [{ text: 'питання' }] },
+        { role: 'model', parts: [{ functionCall: { name: 'searchProducts', args: { query: '0013' } } }] },
+        { role: 'user', parts: [{ functionResponse: { name: 'searchProducts', response: { items: [] } } }] },
+      ],
+      'k',
+    );
+
+    const payload = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const toolUse = payload.messages.flatMap((m: any) => m.content).find((b: any) => b.type === 'tool_use');
+    const toolResult = payload.messages.flatMap((m: any) => m.content).find((b: any) => b.type === 'tool_result');
+    expect(toolUse.id).toBeDefined();
+    expect(toolResult.tool_use_id).toBe(toolUse.id);
+  });
+
+  it('turns a 401 into a typed provider error and never echoes the key', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(401, { error: { message: 'invalid x-api-key' } }));
+    await expect(adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'secret-key')).rejects.toThrow(/відхилено/);
+  });
+
+  it('surfaces a rate limit as its own message, not a generic failure', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(429, {}));
+    await expect(adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k')).rejects.toThrow(/ліміт/);
+  });
+
+  it('wraps a network-level failure rather than letting fetch\'s own error escape', async () => {
+    fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k')).rejects.toThrow(AiProviderException);
+  });
+});

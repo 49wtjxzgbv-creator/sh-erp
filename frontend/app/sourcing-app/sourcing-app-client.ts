@@ -242,3 +242,14 @@ export interface OutreachLetter {
 
 /** "ALL" sentinel categoryId (2026-11-10 — "категорія всі, щоб просто гортати всі товари") — must match the backend's ALL_CATEGORIES_ID exactly. */
 export const ALL_CATEGORIES_ID = 'all';
+
+/**
+ * "вший себе у вебзастосунок" (2026-12-07) — one answer from the in-app
+ * assistant. `usedTools` is what the backend actually looked up to produce
+ * it, shown under the answer so an answer is auditable instead of asking
+ * for blind trust.
+ */
+export interface AssistantReply {
+  answer: string;
+  usedTools: string[];
+}

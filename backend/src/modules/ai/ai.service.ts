@@ -8,6 +8,7 @@ import { FilesService } from '../files/files.service';
 import { HELP_MANUAL_TEXT } from './help-manual.constant';
 import { AiGenerateResult, AiMessage, AiProviderException, AiProviderPort, AiToolDeclaration } from './providers/ai-provider.port';
 import { GeminiAdapter } from './providers/gemini.adapter';
+import { ClaudeAdapter } from './providers/claude.adapter';
 import { DeepSeekAdapter } from './providers/deepseek.adapter';
 import { AiActionsService } from './ai-actions.service';
 import { AiSettingsService } from './ai-settings.service';
@@ -37,6 +38,11 @@ const MAX_TOOL_LOOP_ITERATIONS = 6; // mirrors the legacy askFullAssistant's max
  * that setting — it needs image vision, a genuine DeepSeek-V3/R1 model
  * limitation, not a scoping choice, so routing it through the company's
  * pick would silently break it the moment someone selected DeepSeek.
+ * Claude (2026-12-07) joins the same `resolveProvider()` routing; it does
+ * have vision, but `recognizeInvoice` stays pinned to Gemini rather than
+ * being re-pointed as a side effect of adding a provider — that prompt was
+ * tuned and verified against Gemini's output, so moving it is its own
+ * change with its own verification.
  */
 
 /** Same 4-locale set the app ships messages for (frontend/lib/i18n-locales.ts) — Ukrainian names, spelled out in `translateJson`'s own prompt because a bare ISO code wasn't reliably honored by every provider (see that method's own comment). */
@@ -54,6 +60,7 @@ export class AiService {
   constructor(
     private readonly geminiProvider: GeminiAdapter,
     private readonly deepSeekProvider: DeepSeekAdapter,
+    private readonly claudeProvider: ClaudeAdapter,
     private readonly prisma: PrismaService,
     private readonly settingsService: AiSettingsService,
     private readonly actionsService: AiActionsService,
@@ -65,6 +72,7 @@ export class AiService {
 
   private async resolveProvider(companyId: string): Promise<AiProviderPort> {
     const provider = await this.settingsService.getProvider(companyId);
+    if (provider === 'claude') return this.claudeProvider;
     return provider === 'deepseek' ? this.deepSeekProvider : this.geminiProvider;
   }
 
