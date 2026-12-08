@@ -9,6 +9,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getTelegramWebApp } from './telegram-webapp';
 import { describeCadName, identifiesAPart } from './cad-part-name';
 import { assignPartHues, shouldTintParts } from './part-colors';
+import { MIN_EXTENT, cameraFraming, explodeTravel } from './model-framing';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
 
@@ -39,11 +40,10 @@ import { PriceChips } from './price-chips';
  */
 
 /**
- * How far parts travel at full explode, as a multiple of the model's
- * SHORTEST half-extent.
- *
- * Took three attempts to get right, each failure visible only by looking
- * at a real 3.7 m conveyor (2026-12-08 — "воно нормально не розбирає"):
+ * How a part's explode DIRECTION is chosen (the distance lives in
+ * model-framing.ts). Took three attempts, each failure visible only by
+ * looking at a real 3.7 m conveyor (2026-12-08 — "воно нормально не
+ * розбирає"):
  *
  *  1. Fixed distance along a normalised direction: every part, the
  *     full-length rail and an M8 washer alike, flew the same metre
@@ -54,16 +54,10 @@ import { PriceChips } from './price-chips';
  *     accordion and the layers never came apart.
  *  3. This one. The offset is normalised PER AXIS against the model's own
  *     half-extent, so a part at the far end of the rail and a roller
- *     sitting just above the frame contribute comparably, and the travel
- *     distance is set by the SHORTEST extent — the thickness. The result
- *     opens the machine up across its narrow axes, which is where the
- *     joints are, instead of pulling it along the axis where nothing is
- *     hidden.
+ *     sitting just above the frame contribute comparably. The result opens
+ *     the machine up across its narrow axes, which is where the joints
+ *     are, instead of pulling it along the axis where nothing is hidden.
  */
-const EXPLODE_SPREAD = 4;
-
-/** Degenerate extents (a perfectly flat assembly) must not divide by zero or send a part to infinity. */
-const MIN_EXTENT = 1e-6;
 
 /** Below this share of identifiable names the model is treated as nameless as a whole — there is no point offering tap-to-identify when almost nothing can answer. */
 const USABLE_NAME_SHARE = 0.3;
@@ -228,10 +222,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
         const centre = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const half = new THREE.Vector3(Math.max(size.x / 2, MIN_EXTENT), Math.max(size.y / 2, MIN_EXTENT), Math.max(size.z / 2, MIN_EXTENT));
-        // The shortest half-extent is the thickness of the thing; travel
-        // measured against it separates layers without flinging parts past
-        // the edge of a phone screen.
-        const travel = Math.min(half.x, half.y, half.z) * EXPLODE_SPREAD;
+        const travel = explodeTravel(half.x, half.y, half.z);
 
         partsRef.current = [...byName.entries()].map(([nodeName, meshes]) => ({
           nodeName,
@@ -290,25 +281,18 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
         // empty strings would be a pointless round trip.
         setPartNames(named.map((p) => p.nodeName));
 
-        /*
-         * Distance derived from the camera's own field of view rather than
-         * a multiple of the radius (2026-12-08). A conveyor is 25× longer
-         * than it is thick, and this viewport is PORTRAIT, so the
-         * horizontal field is the narrow one — a "radius × 1.5" rule that
-         * looks fine on a cube pushed a 3.7 m rail straight off both
-         * sides of the screen. Fitting the bounding sphere in whichever
-         * field is tighter is the only framing that holds for any shape.
-         *
-         * The radius includes `travel`, because an exploded assembly is
-         * bigger than an assembled one and the parts must not escape the
-         * frame the moment the slider moves.
-         */
+        // The radius includes `travel`, because an exploded assembly is
+        // bigger than an assembled one and the parts must not escape the
+        // frame the moment the slider moves. Everything else about the
+        // framing — and WHY the clipping planes are computed rather than
+        // constants — lives in model-framing.ts, with its tests.
         const radius = (size.length() / 2 || 1) + travel;
-        const vFov = (camera.fov * Math.PI) / 180;
-        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
-        const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.05;
+        const { distance, near, far } = cameraFraming(radius, camera.fov, camera.aspect);
         const direction = new THREE.Vector3(1, 0.55, 1).normalize();
         camera.position.copy(centre).addScaledVector(direction, distance);
+        camera.near = near;
+        camera.far = far;
+        camera.updateProjectionMatrix();
         controls.target.copy(centre);
         controls.update();
         setLoading(false);
