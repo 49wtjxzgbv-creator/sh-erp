@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getTelegramWebApp } from './telegram-webapp';
 import { describeCadName, identifiesAPart } from './cad-part-name';
+import { assignPartHues, shouldTintParts } from './part-colors';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
 
@@ -69,6 +70,19 @@ const USABLE_NAME_SHARE = 0.3;
 
 /** Picked part's colour. Deliberately not the Telegram accent: this is a state of the 3D scene, not UI chrome, and it must stay legible against both the grey model and either app theme. */
 const HIGHLIGHT_COLOR = 0x0a84ff;
+
+/**
+ * Saturation and lightness every part shares, so only HUE separates them
+ * (see part-colors.ts for how hues are handed out).
+ *
+ * Kept well off full saturation on purpose: the point is to find the seam
+ * between two parts, not to turn a machine into a toy, and the picked part
+ * has to stay obvious — HIGHLIGHT_COLOR is a fully saturated blue with
+ * emissive on top, which only reads as "selected" if nothing else in the
+ * scene shouts as loudly.
+ */
+const PART_SATURATION = 0.42;
+const PART_LIGHTNESS = 0.56;
 
 interface ScenePart {
   /** The raw CAD node name — the grouping key, since one name covers every instance of that part. */
@@ -152,6 +166,9 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
     const highlighted = new Set<THREE.Mesh>();
     const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
     const highlightMaterial = new THREE.MeshStandardMaterial({ color: HIGHLIGHT_COLOR, emissive: HIGHLIGHT_COLOR, emissiveIntensity: 0.35, metalness: 0.1, roughness: 0.5 });
+    /** The per-part tints created on load, and the materials they displaced — see the colouring block in the load handler. */
+    const partMaterials = new Set<THREE.Material>();
+    const replacedMaterials = new Set<THREE.Material>();
 
     function clearHighlight() {
       for (const mesh of highlighted) {
@@ -234,6 +251,37 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
             return unit.multiplyScalar(travel);
           }),
         }));
+
+        /*
+         * Paint the parts, unless the model already paints them itself
+         * (2026-12-08 — "вона вся однокольорова і все зливається бо всі
+         * деталі одного кольору"). 456066 carries 227 materials for its
+         * 227 parts and every one of them is the same steel blue, so the
+         * count of materials says nothing: only the count of distinct
+         * COLOURS can tell a coloured model from a flat one.
+         *
+         * Both the material being replaced and the one put in its place
+         * are remembered: they hold GPU buffers that the scene teardown
+         * below cannot reach once a mesh has been swapped to the highlight
+         * material.
+         */
+        const allMeshMaterials = partsRef.current.flatMap((part) => part.meshes.flatMap((mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material])));
+        const distinctColours = new Set(allMeshMaterials.map((material) => ('color' in material ? (material as THREE.MeshStandardMaterial).color.getHex() : -1)));
+        if (shouldTintParts(distinctColours.size, allMeshMaterials.length)) {
+          const hues = assignPartHues(partsRef.current.map((part) => ({ nodeName: part.nodeName, meshCount: part.meshes.length })));
+          partsRef.current.forEach((part, partIndex) => {
+            part.meshes.forEach((mesh, meshIndex) => {
+              for (const previous of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) replacedMaterials.add(previous);
+              const tint = new THREE.MeshStandardMaterial({
+                color: new THREE.Color().setHSL(hues[partIndex][meshIndex] / 360, PART_SATURATION, PART_LIGHTNESS),
+                metalness: 0.15,
+                roughness: 0.55,
+              });
+              partMaterials.add(tint);
+              mesh.material = tint;
+            });
+          });
+        }
 
         const named = partsRef.current.filter((p) => identifiesAPart(p.nodeName));
         const namedShare = partsRef.current.length > 0 ? named.length / partsRef.current.length : 0;
@@ -339,6 +387,12 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
         }
       });
       highlightMaterial.dispose();
+      // The traverse above only reaches each mesh's CURRENT material, so it
+      // misses both the per-part tints of a mesh left on the highlight
+      // material and every material those tints replaced. Disposing a
+      // material twice is a no-op, so the overlap with the traverse is free.
+      for (const material of partMaterials) material.dispose();
+      for (const material of replacedMaterials) material.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
       partsRef.current = [];
