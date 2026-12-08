@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X, Loader2 } from 'lucide-react';
+import { X, Loader2, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -145,6 +145,8 @@ export function Assembly3DExplorer({
   const [focusMissing, setFocusMissing] = useState(false);
   /** Assigned inside the scene effect, because highlighting and moving the camera both need objects that only exist in that closure. */
   const focusPartRef = useRef<((part: ScenePart) => void) | null>(null);
+  /** Restores the opening view — see its assignment in the load handler. */
+  const resetViewRef = useRef<(() => void) | null>(null);
 
   // Resolved once the scene is parsed: every part name in the model,
   // matched in ONE request rather than one per tap.
@@ -190,6 +192,20 @@ export function Assembly3DExplorer({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    /*
+     * "крутимо то буває що модель зникає ховається з поля зору"
+     * (2026-12-09). OrbitControls out of the box lets two fingers PAN the
+     * target sideways — which on a phone is easy to do by accident while
+     * meaning to rotate, and slides the виріб straight off the screen with
+     * no way back. Nothing here needs panning: the model is the only
+     * object in the scene and orbit plus zoom reaches every side of it. So
+     * two fingers now only zoom, and the distance is clamped (below, once
+     * the model's size is known) so a pinch cannot push the camera inside
+     * the machine or out past the far clipping plane — the other two ways
+     * for it to vanish.
+     */
+    controls.enablePan = false;
+    controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
 
     let frame = 0;
     let disposed = false;
@@ -362,7 +378,19 @@ export function Assembly3DExplorer({
         camera.far = far;
         camera.updateProjectionMatrix();
         controls.target.copy(centre);
+        // Close enough to read a washer, far enough to still see the whole
+        // machine — and both inside the clipping planes set just above.
+        controls.minDistance = radius * 0.04;
+        controls.maxDistance = distance * 2.5;
         controls.update();
+
+        /** Puts the camera back where it started. The one control that can always undo whatever the fingers did. */
+        resetViewRef.current = () => {
+          clearHighlight();
+          camera.position.copy(centre).addScaledVector(direction, distance);
+          controls.target.copy(centre);
+          controls.update();
+        };
 
         focusPartRef.current = (part) => {
           highlight(part);
@@ -385,6 +413,15 @@ export function Assembly3DExplorer({
           const partCentre = bounds.getCenter(new THREE.Vector3());
           const partRadius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, MIN_EXTENT);
           const framing = cameraFraming(partRadius * FOCUS_CONTEXT, camera.fov, camera.aspect);
+          /*
+           * Let the camera come closer than the whole-model floor set at
+           * load. That floor is sized for the виріб (202 mm on 417925) and
+           * would be FARTHER than a small part's own framing distance —
+           * OrbitControls would then shove the camera straight back out on
+           * the next frame and quietly undo the focus. Caught by checking
+           * the clamps against a real model rather than only reading them.
+           */
+          controls.minDistance = Math.min(controls.minDistance, framing.distance * 0.6);
           // Keep whatever direction the user is already looking from —
           // flying to a fixed angle would throw away their orientation.
           const heading = camera.position.clone().sub(controls.target).normalize();
@@ -477,6 +514,7 @@ export function Assembly3DExplorer({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
       focusPartRef.current = null;
+      resetViewRef.current = null;
       // Geometries and materials are not garbage-collected with the scene —
       // they hold GPU buffers. A Mini App that opens several models in one
       // session leaks a model's worth of VRAM per open without this.
@@ -544,13 +582,32 @@ export function Assembly3DExplorer({
 
           <div className="flex shrink-0 items-center justify-between px-4" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
             <p className="sa-micro">{nameless ? 'Модель без назв деталей' : 'Торкніться деталі'}</p>
-            <DialogPrimitive.Close
-              className="sa-press flex h-8 w-8 items-center justify-center rounded-full"
-              style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }}
-            >
-              <X className="h-4 w-4" strokeWidth={2.5} />
-              <span className="sr-only">Закрити</span>
-            </DialogPrimitive.Close>
+            <div className="flex items-center gap-2">
+              {/* The way back from any view, however the fingers got there — including the part-focused one, which is deliberately not the opening shot. */}
+              <button
+                type="button"
+                onClick={() => {
+                  resetViewRef.current?.();
+                  setSelected(null);
+                  setFocusMissing(false);
+                  setExplode(0);
+                  getTelegramWebApp()?.HapticFeedback.impactOccurred('light');
+                }}
+                disabled={loading}
+                className="sa-press flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-40"
+                style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }}
+              >
+                <RotateCcw className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                Спочатку
+              </button>
+              <DialogPrimitive.Close
+                className="sa-press flex h-8 w-8 items-center justify-center rounded-full"
+                style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }}
+              >
+                <X className="h-4 w-4" strokeWidth={2.5} />
+                <span className="sr-only">Закрити</span>
+              </DialogPrimitive.Close>
+            </div>
           </div>
 
           <div ref={setMount} className="relative min-h-0 flex-1">
