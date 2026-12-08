@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import './ios-design.css';
 import { SourcingAppShell } from './sourcing-app-shell';
 
 /** Lives only inside Telegram, behind Telegram's own auth — never indexable, never a crawl target. */

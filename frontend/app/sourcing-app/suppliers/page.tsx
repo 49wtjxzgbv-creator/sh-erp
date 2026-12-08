@@ -1,8 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
 import { useSuppliers, useCandidates, useMe } from '../use-sourcing-app';
 import { SupplierCard } from '../supplier-card';
 import { SupplierSheet } from '../supplier-sheet';
@@ -10,7 +10,11 @@ import { CandidateRow } from '../candidate-row';
 import { CandidateSheet } from '../candidate-sheet';
 import { AddCandidateSheet } from '../add-candidate-sheet';
 import { ProductSheet } from '../product-sheet';
-import { Chip, SegmentButton } from '../pill-controls';
+import { Chip, SegmentButton, SegmentTrack } from '../pill-controls';
+import { Section } from '../inset-list';
+import { EmptyState } from '../empty-state';
+import { Pager } from '../pager';
+import { ICON_STROKE, SupplierIcon } from '../icons';
 
 type Tab = 'real' | 'candidates';
 
@@ -37,68 +41,87 @@ export default function SuppliersPage() {
   }, [candidates]);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-10 flex gap-2 p-3" style={{ background: 'var(--tg-bg)' }}>
-        <SegmentButton active={tab === 'real'} onClick={() => { setTab('real'); setPage(0); }}>Наші</SegmentButton>
-        <SegmentButton active={tab === 'candidates'} onClick={() => setTab('candidates')}>Можливі</SegmentButton>
-      </div>
+    <div className="pb-4">
+      <div className="sa-material sticky top-0 z-10 space-y-2.5 px-3 pb-2.5 pt-1">
+        <SegmentTrack>
+          <SegmentButton
+            active={tab === 'real'}
+            onClick={() => {
+              setTab('real');
+              setPage(0);
+            }}
+          >
+            Наші
+          </SegmentButton>
+          <SegmentButton active={tab === 'candidates'} onClick={() => setTab('candidates')}>
+            Можливі
+          </SegmentButton>
+        </SegmentTrack>
 
-      {tab === 'candidates' && regions.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto px-3 pb-2">
-          <Chip active={!region} onClick={() => setRegion(undefined)}>Всі</Chip>
-          {regions.map((r) => (
-            <Chip key={r} active={region === r} onClick={() => setRegion(r)}>{r}</Chip>
-          ))}
-        </div>
-      )}
-
-      {tab === 'candidates' && me?.isAdmin && (
-        <div className="px-3 pb-2">
-          <Button size="sm" variant="outline" className="w-full" onClick={() => setShowAddCandidate(true)}>
-            ➕ Додати постачальника
-          </Button>
-        </div>
-      )}
-
-      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-        {tab === 'real' ? (
-          loadingReal ? (
-            <>
-              <Skeleton className="h-24 w-full rounded-xl" />
-              <Skeleton className="h-24 w-full rounded-xl" />
-            </>
-          ) : !realSuppliers || realSuppliers.length === 0 ? (
-            <p className="p-6 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Жоден постачальник ще не прив&apos;язаний.</p>
-          ) : (
-            <>
-              {realSuppliers.map((s) => <SupplierCard key={s.id} supplier={s} onClick={() => setSelectedSupplierId(s.id)} />)}
-              {(page > 0 || supplierPage.hasMore) && (
-                <div className="flex items-center justify-center gap-2 pt-1">
-                  {page > 0 && (
-                    <Button variant="outline" size="sm" onClick={() => setPage((p) => p - 1)}>
-                      ⬅️ Попередні
-                    </Button>
-                  )}
-                  {supplierPage.hasMore && (
-                    <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)}>
-                      Наступні ➡️
-                    </Button>
-                  )}
-                </div>
-              )}
-            </>
-          )
-        ) : loadingCandidates ? (
-          <>
-            <Skeleton className="h-14 w-full rounded-xl" />
-            <Skeleton className="h-14 w-full rounded-xl" />
-          </>
-        ) : !candidates || candidates.length === 0 ? (
-          <p className="p-6 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Поки немає жодного потенційного постачальника.</p>
-        ) : (
-          candidates.map((c) => <CandidateRow key={c.id} candidate={c} onClick={() => setSelectedCandidateId(c.id)} />)
+        {tab === 'candidates' && regions.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto">
+            <Chip active={!region} onClick={() => setRegion(undefined)}>
+              Всі
+            </Chip>
+            {regions.map((r) => (
+              <Chip key={r} active={region === r} onClick={() => setRegion(r)}>
+                {r}
+              </Chip>
+            ))}
+          </div>
         )}
       </div>
+
+      {tab === 'real' ? (
+        loadingReal ? (
+          <CardsSkeleton />
+        ) : !realSuppliers || realSuppliers.length === 0 ? (
+          <EmptyState icon={SupplierIcon} text="Постачальників ще немає" hint="Жоден постачальник не прив'язаний до товарів каталогу." />
+        ) : (
+          <>
+            {/* Each card carries its own nested product preview, so these
+                stay separate cards rather than one grouped list — see
+                supplier-card.tsx's own comment. */}
+            <div className="space-y-2.5 px-3">
+              {realSuppliers.map((s) => (
+                <SupplierCard key={s.id} supplier={s} onClick={() => setSelectedSupplierId(s.id)} />
+              ))}
+            </div>
+            <Pager page={page} hasMore={supplierPage.hasMore} total={supplierPage.total} pageSize={supplierPage.pageSize} onChange={setPage} />
+          </>
+        )
+      ) : loadingCandidates ? (
+        <CardsSkeleton />
+      ) : !candidates || candidates.length === 0 ? (
+        <EmptyState
+          icon={SupplierIcon}
+          text="Немає можливих постачальників"
+          hint={region ? `У регіоні «${region}» поки нікого.` : 'Додайте того, з ким плануєте почати роботу.'}
+        />
+      ) : (
+        <Section footer={`${candidates.length} у роботі`}>
+          {candidates.map((c) => (
+            <CandidateRow key={c.id} candidate={c} onClick={() => setSelectedCandidateId(c.id)} />
+          ))}
+        </Section>
+      )}
+
+      {/* Moved BELOW the list (2026-12-08): it used to sit between the tabs
+          and the content, pushing the actual list down on every visit for a
+          button only admins can use and only occasionally need. */}
+      {tab === 'candidates' && me?.isAdmin && (
+        <div className="px-3 pt-4">
+          <button
+            type="button"
+            onClick={() => setShowAddCandidate(true)}
+            className="sa-subhead sa-press flex w-full items-center justify-center gap-1.5 rounded-[var(--sa-radius)] py-3 font-medium"
+            style={{ background: 'var(--sa-surface)', color: 'var(--tg-link)' }}
+          >
+            <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden />
+            Додати постачальника
+          </button>
+        </div>
+      )}
 
       <CandidateSheet candidateId={selectedCandidateId} onClose={() => setSelectedCandidateId(null)} />
       <AddCandidateSheet open={showAddCandidate} onClose={() => setShowAddCandidate(false)} />
@@ -109,6 +132,15 @@ export default function SuppliersPage() {
         canPropose={Boolean(me?.isAdmin)}
       />
       <ProductSheet productId={selectedProductId} onClose={() => setSelectedProductId(null)} onOpenCandidate={(candidateId) => setSelectedCandidateId(candidateId)} />
+    </div>
+  );
+}
+
+function CardsSkeleton() {
+  return (
+    <div className="space-y-2.5 px-3">
+      <Skeleton className="h-[148px] w-full rounded-[var(--sa-radius)]" />
+      <Skeleton className="h-[148px] w-full rounded-[var(--sa-radius)]" />
     </div>
   );
 }

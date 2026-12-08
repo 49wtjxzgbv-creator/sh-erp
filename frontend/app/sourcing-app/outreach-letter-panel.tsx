@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { Mail, MessageSquare, Download, Eye, RefreshCw, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DocumentPreview } from './document-preview';
+import { ICON_STROKE } from './icons';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useGenerateOutreachLetter, useSendOutreachLetterEmail } from './use-sourcing-app';
 import type { OutreachLetter } from './sourcing-app-client';
@@ -107,10 +109,10 @@ export function OutreachLetterPanel({ candidateId }: { candidateId: string }) {
 
   return (
     <section>
-      <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Запит на прорахунок</p>
+      <p className="sa-section-title px-0">Запит на прорахунок</p>
 
       {/* "поле від кого ... зроби щоб це можна було вносити вручну перед генеруванням пдф" (2026-11-11) — editable before generating (and before any "Згенерувати заново" too, so an edit here is never lost on a regenerate). Blank falls back to the company's own name. */}
-      <label htmlFor={fromNameFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Від кого</label>
+      <label htmlFor={fromNameFieldId} className="sa-footnote mb-1 block" style={{ color: 'var(--tg-hint)' }}>Від кого</label>
       <Input
         id={fromNameFieldId}
         value={fromName}
@@ -120,8 +122,9 @@ export function OutreachLetterPanel({ candidateId }: { candidateId: string }) {
       />
 
       {!letter ? (
-        <Button variant="outline" className="w-full" onClick={handleGenerate} loading={generate.isPending}>
-          ✉️ Сформувати лист
+        <Button variant="outline" className="w-full gap-2" onClick={handleGenerate} loading={generate.isPending}>
+          <Mail className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+          Сформувати лист
         </Button>
       ) : (
         <div className="space-y-2">
@@ -131,38 +134,51 @@ export function OutreachLetterPanel({ candidateId }: { candidateId: string }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={6}
-            className="w-full resize-none rounded-lg p-2.5 text-sm outline-none"
-            style={{ background: 'var(--tg-secondary-bg)', color: 'var(--tg-text)' }}
+            className="sa-subhead w-full resize-none rounded-[var(--sa-radius)] p-3 outline-none"
+            style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
           />
 
           <div className="flex gap-2">
             {/* "неможливо скачати" (2026-11-11) — the primary action opens the real presigned URL in the system browser, which can actually save/share a file; the in-app preview below is a quick-look option, not a replacement for this. */}
-            <Button size="sm" className="flex-1" onClick={openPdfExternally}>
-              ⬇️ PDF — {letter.productCount} товар{letter.productCount === 1 ? '' : letter.productCount < 5 ? 'и' : 'ів'}
+            <Button size="sm" className="flex-1 gap-1.5" onClick={openPdfExternally}>
+              <Download className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+              PDF — {letter.productCount} товар{letter.productCount === 1 ? '' : letter.productCount < 5 ? 'и' : 'ів'}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)}>
-              👁
+            <Button size="sm" variant="outline" onClick={() => setPreviewOpen(true)} aria-label="Переглянути PDF">
+              <Eye className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
             </Button>
           </div>
 
-          <Button variant="outline" size="sm" onClick={handleGenerate} loading={generate.isPending}>
-            🔄 Згенерувати заново
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={handleGenerate} loading={generate.isPending}>
+            <RefreshCw className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+            Згенерувати заново
           </Button>
 
-          <p className="pt-1 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Надіслати</p>
+          <p className="sa-section-title px-0 pt-1">Надіслати</p>
           <div className="flex flex-wrap gap-2">
             {letter.candidateEmail && (
-              <Button size="sm" onClick={handleSendEmail} loading={sendEmail.isPending}>
-                {emailSent ? '✅ Надіслано' : `📧 ${letter.candidateEmail}`}
+              <Button size="sm" className="gap-1.5" onClick={handleSendEmail} loading={sendEmail.isPending}>
+                {emailSent ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2.5} aria-hidden />
+                    Надіслано
+                  </>
+                ) : (
+                  <>
+                    <Mail className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+                    {letter.candidateEmail}
+                  </>
+                )}
               </Button>
             )}
             {letter.candidatePhone && (
-              <Button size="sm" variant="outline" onClick={openWhatsapp}>
-                💬 WhatsApp
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={openWhatsapp}>
+                <MessageSquare className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+                WhatsApp
               </Button>
             )}
             {!letter.candidateEmail && !letter.candidatePhone && (
-              <p className="text-xs" style={{ color: 'var(--tg-hint)' }}>У постачальника не вказано ні email, ні телефону — скопіюйте текст і PDF вручну.</p>
+              <p className="sa-footnote" style={{ color: 'var(--tg-hint)' }}>У постачальника не вказано ні email, ні телефону — скопіюйте текст і PDF вручну.</p>
             )}
           </div>
         </div>

@@ -32,8 +32,14 @@ const CSS_VAR_BY_KEY: Record<keyof TelegramThemeParams, string> = {
   destructive_text_color: '--tg-destructive-text',
 };
 
-function applyTheme(theme: TelegramThemeParams) {
+function applyTheme(theme: TelegramThemeParams, colorScheme: 'light' | 'dark') {
   const root = document.documentElement;
+  // ios-design.css flips the card/page contrast on this attribute: which of
+  // --tg-bg / --tg-secondary-bg is the darker one differs between Telegram
+  // themes, so the real scheme — not a guess from the colours — is what
+  // decides whether cards sit above or below the page (see that file's own
+  // header comment).
+  root.dataset.tgScheme = colorScheme;
   for (const [key, cssVar] of Object.entries(CSS_VAR_BY_KEY) as Array<[keyof TelegramThemeParams, string]>) {
     root.style.setProperty(cssVar, theme[key] ?? FALLBACK_THEME[key]);
   }
@@ -57,11 +63,11 @@ export function useTelegramTheme(sdkReady: boolean) {
   useEffect(() => {
     const webApp = getTelegramWebApp();
     if (!webApp) {
-      applyTheme(FALLBACK_THEME);
+      applyTheme(FALLBACK_THEME, 'light');
       return;
     }
-    applyTheme(webApp.themeParams);
-    const handler = () => applyTheme(webApp.themeParams);
+    applyTheme(webApp.themeParams, webApp.colorScheme);
+    const handler = () => applyTheme(webApp.themeParams, webApp.colorScheme);
     webApp.onEvent('themeChanged', handler);
     return () => webApp.offEvent('themeChanged', handler);
   }, [sdkReady]);

@@ -2,16 +2,17 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import type { LucideIcon } from 'lucide-react';
 import { getTelegramWebApp } from './telegram-webapp';
+import { ICON_STROKE, CategoriesIcon, SearchIcon, SupplierIcon, AssistantIcon, StatusIcon } from './icons';
 
-const TABS = [
-  { href: '/sourcing-app', label: 'Категорії', icon: '📂' },
-  { href: '/sourcing-app/search', label: 'Пошук', icon: '🔎' },
-  { href: '/sourcing-app/suppliers', label: 'Постач.', icon: '🏭' },
-  // "вший себе у вебзастосунок" (2026-12-07)
-  { href: '/sourcing-app/assistant', label: 'Помічник', icon: '💬' },
-  { href: '/sourcing-app/status', label: 'Статус', icon: '📊' },
+const TABS: Array<{ href: string; label: string; icon: LucideIcon }> = [
+  { href: '/sourcing-app', label: 'Каталог', icon: CategoriesIcon },
+  { href: '/sourcing-app/search', label: 'Пошук', icon: SearchIcon },
+  // Abbreviated: at 10px, five full labels in one row truncate mid-word, which looks like a bug rather than a tab bar.
+  { href: '/sourcing-app/suppliers', label: 'Постач.', icon: SupplierIcon },
+  { href: '/sourcing-app/assistant', label: 'Помічник', icon: AssistantIcon },
+  { href: '/sourcing-app/status', label: 'Статус', icon: StatusIcon },
 ];
 
 /**
@@ -25,6 +26,11 @@ const TABS = [
  * `shrink-0` as a normal flex sibling of `<main>` in the shell's flex
  * column instead: flexbox reserves this bar's EXACT real height
  * automatically, so there is no guess to get wrong, ever.
+ *
+ * 2026-12-08: translucent material instead of a painted bar, and stroked
+ * icons instead of emoji (see icons.tsx for why). Labels are 10px because
+ * that is what iOS uses here — a tab label is a hint for an icon that
+ * already carries the meaning, not a piece of running text.
  */
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -34,21 +40,21 @@ export function BottomTabBar() {
   }
 
   return (
-    <nav className="flex shrink-0 border-t bg-[var(--tg-secondary-bg)] pb-[env(safe-area-inset-bottom)]" style={{ borderColor: 'color-mix(in srgb, var(--tg-hint) 25%, transparent)' }}>
+    <nav className="sa-material sa-hairline-top flex shrink-0 pb-[env(safe-area-inset-bottom)]">
       {TABS.map((tab) => {
         const active = tab.href === '/sourcing-app' ? pathname === tab.href : pathname.startsWith(tab.href);
+        const Icon = tab.icon;
         return (
           <Link
             key={tab.href}
             href={tab.href}
             onClick={handleTap}
-            className={cn(
-              'flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition-colors',
-              active ? 'text-[var(--tg-link)]' : 'text-[var(--tg-hint)]',
-            )}
+            aria-current={active ? 'page' : undefined}
+            className="sa-press flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 text-[10px] font-medium leading-tight"
+            style={{ color: active ? 'var(--tg-link)' : 'var(--tg-hint)' }}
           >
-            <span className="text-lg leading-none">{tab.icon}</span>
-            {tab.label}
+            <Icon className="h-[23px] w-[23px]" strokeWidth={active ? 2.1 : ICON_STROKE} aria-hidden />
+            <span className="max-w-full truncate px-0.5">{tab.label}</span>
           </Link>
         );
       })}

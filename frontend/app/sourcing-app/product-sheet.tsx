@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Box, Plus, Copy, Check, Languages, FileText, DraftingCompass } from 'lucide-react';
 import { MobileSheet } from './mobile-sheet';
 import { PriceChips } from './price-chips';
 import { StatusPill } from './status-pill';
@@ -13,13 +14,11 @@ import { RealSupplierRow } from './real-supplier-row';
 import { formatWeightKg } from './format-weight';
 import { PhotoLightbox } from './photo-lightbox';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useProductDetail, useMe, useTranslateName } from './use-sourcing-app';
-
-function documentIcon(name: string): string {
-  return /\.pdf$/i.test(name) ? '📕' : '📐';
-}
+import { Section, Row } from './inset-list';
+import { Thumb } from './thumb';
+import { ICON_STROKE, ProductIcon, AssemblyIcon, WeightIcon } from './icons';
 
 export function ProductSheet({
   productId,
@@ -81,126 +80,129 @@ export function ProductSheet({
   }
 
   return (
-    <MobileSheet open={Boolean(productId)} onOpenChange={(open) => !open && onClose()} title={product ? `${product.article}` : 'Товар'}>
+    <MobileSheet open={Boolean(productId)} onOpenChange={(open) => !open && onClose()} title={product ? product.article : 'Товар'}>
       {isLoading || !product ? (
-        <div className="space-y-3 py-2">
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-6 w-2/3" />
-          <Skeleton className="h-6 w-1/2" />
+        <div className="space-y-3 px-4">
+          <Skeleton className="h-52 w-full rounded-[var(--sa-radius)]" />
+          <Skeleton className="h-6 w-2/3 rounded-lg" />
+          <Skeleton className="h-6 w-1/2 rounded-lg" />
         </div>
       ) : (
-        <div className="space-y-4 pb-4">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => product.photoUrls.length > 0 && setLightboxIndex(0)}
-              className="flex h-44 w-full items-center justify-center overflow-hidden rounded-xl"
-              style={{ background: 'var(--tg-secondary-bg)' }}
-              disabled={product.photoUrls.length === 0}
-            >
-              {product.photoUrls.length > 0 ? (
-                // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL
-                <img src={product.photoUrls[0]} alt={product.name} className="h-full w-full object-contain" />
-              ) : (
-                <span className="text-5xl">📦</span>
-              )}
-            </button>
-            {product.modelUrl && (
+        <div className="space-y-5">
+          <div className="px-4">
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => setShow3d(true)}
-                className="absolute right-2 top-2 flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold shadow-md"
-                style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)' }}
+                onClick={() => product.photoUrls.length > 0 && setLightboxIndex(0)}
+                className="sa-press flex h-52 w-full items-center justify-center overflow-hidden rounded-[var(--sa-radius)]"
+                style={{ background: 'var(--sa-surface)', color: 'var(--tg-hint)' }}
+                disabled={product.photoUrls.length === 0}
+                aria-label={product.photoUrls.length > 0 ? 'Відкрити фото' : undefined}
               >
-                🧊 3D
+                {product.photoUrls.length > 0 ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL
+                  <img src={product.photoUrls[0]} alt={product.name} className="h-full w-full object-contain" />
+                ) : (
+                  <ProductIcon className="h-12 w-12" strokeWidth={ICON_STROKE} aria-hidden />
+                )}
               </button>
-            )}
-          </div>
-
-          {product.photoUrls.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto">
-              {product.photoUrls.map((url, i) => (
+              {product.modelUrl && (
                 <button
-                  key={url}
                   type="button"
-                  onClick={() => setLightboxIndex(i)}
-                  className="h-14 w-14 shrink-0 overflow-hidden rounded-lg"
-                  style={{ background: 'var(--tg-secondary-bg)', ...(i === lightboxIndex ? { boxShadow: '0 0 0 2px var(--tg-link)' } : {}) }}
+                  onClick={() => setShow3d(true)}
+                  className="sa-footnote sa-press absolute right-2.5 top-2.5 flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold"
+                  style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)', boxShadow: '0 2px 10px rgba(0,0,0,0.22)' }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL thumbnail */}
-                  <img src={url} alt="" className="h-full w-full object-contain" />
+                  <Box className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+                  3D
                 </button>
-              ))}
+              )}
             </div>
-          )}
 
-          <div>
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-base font-semibold">{product.name}</p>
+            {product.photoUrls.length > 1 && (
+              <div className="mt-2.5 flex gap-2 overflow-x-auto">
+                {product.photoUrls.map((url, i) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => setLightboxIndex(i)}
+                    className="h-14 w-14 shrink-0 overflow-hidden rounded-[10px]"
+                    style={{ background: 'var(--sa-surface)', ...(i === lightboxIndex ? { boxShadow: '0 0 0 2px var(--tg-link)' } : {}) }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL thumbnail */}
+                    <img src={url} alt="" className="h-full w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-3.5 flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="sa-title3">{product.name}</p>
+                {translation && (
+                  <p className="sa-subhead mt-1" style={{ color: 'var(--tg-link)' }}>
+                    {translation.translated}
+                  </p>
+                )}
+                {/* "натискаю і нічого не відбувається" (2026-11-10) — a failed translate call used to fail silently; now surfaced so a provider/key issue is visible instead of looking like a dead button. */}
+                {translateError && (
+                  <p className="sa-subhead mt-1" style={{ color: '#FF3B30' }}>
+                    {translateError instanceof Error ? translateError.message : 'Переклад не вдався.'}
+                  </p>
+                )}
+                <p className="sa-footnote mt-1.5 flex items-center gap-2" style={{ color: 'var(--tg-hint)' }}>
+                  <span className="sa-num">{product.article}</span>
+                  {product.weightKg !== null && (
+                    <span className="flex items-center gap-1">
+                      <WeightIcon className="h-3.5 w-3.5" strokeWidth={ICON_STROKE} aria-hidden />
+                      <span className="sa-num">{formatWeightKg(product.weightKg)}</span>
+                    </span>
+                  )}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => translate()}
                 disabled={isTranslating}
-                className="shrink-0 rounded-full px-2 py-1 text-xs font-medium disabled:opacity-50"
-                style={{ background: 'var(--tg-secondary-bg)' }}
+                className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+                style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
                 aria-label="Перекласти назву українською"
               >
-                {isTranslating ? '…' : '🇺🇦'}
+                <Languages className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE} aria-hidden />
               </button>
             </div>
-            {translation && <p className="mt-0.5 text-sm" style={{ color: 'var(--tg-link)' }}>{translation.translated}</p>}
-            {/* "натискаю і нічого не відбувається" (2026-11-10) — a failed translate call used to fail silently; now surfaced so a provider/key issue is visible instead of looking like a dead button. */}
-            {translateError && <p className="mt-0.5 text-sm text-red-500">{translateError instanceof Error ? translateError.message : 'Переклад не вдався.'}</p>}
-            <p className="text-xs" style={{ color: 'var(--tg-hint)' }}>
-              {product.article}
-              {product.weightKg !== null && ` · ⚖️ ${formatWeightKg(product.weightKg)}`}
-            </p>
+
+            <div className="mt-3">
+              <PriceChips prices={product.prices} />
+            </div>
           </div>
 
-          <NoteEditor entityType="Product" entityId={product.id} note={product.note} />
+          <div className="px-4">
+            <NoteEditor entityType="Product" entityId={product.id} note={product.note} />
+          </div>
 
           {/* "в описі також має писати до якого виробу специфікації він
               належить" (2026-11-10) */}
           {product.usedInAssemblies.length > 0 && (
-            <section>
-              <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Входить до виробу</p>
-              <div className="space-y-1.5">
-                {product.usedInAssemblies.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    onClick={() => openAssembly(a.id)}
-                    className="flex w-full items-center gap-2.5 rounded-lg p-2.5 text-left text-sm active:opacity-70"
-                    style={{ background: 'var(--tg-secondary-bg)' }}
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md" style={{ background: 'var(--tg-bg)' }}>
-                      {a.photoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL thumbnail
-                        <img src={a.photoUrl} alt="" className="h-full w-full object-contain" />
-                      ) : (
-                        '🏭'
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {a.article && <span style={{ color: 'var(--tg-hint)' }}>{a.article} — </span>}
-                      {a.name}
-                    </span>
-                    <span style={{ color: 'var(--tg-hint)' }}>›</span>
-                  </button>
-                ))}
-              </div>
-            </section>
+            <Section title="Входить до виробу">
+              {product.usedInAssemblies.map((a) => (
+                <Row
+                  key={a.id}
+                  onClick={() => openAssembly(a.id)}
+                  media={
+                    <Thumb src={a.photoUrl} alt={a.name} fallback={<AssemblyIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />} />
+                  }
+                  title={a.name}
+                  subtitle={a.article ?? undefined}
+                />
+              ))}
+            </Section>
           )}
 
-          <section>
-            <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Наші ціни</p>
-            <PriceChips prices={product.prices} />
-          </section>
-
           {product.realSuppliers.length > 0 && (
-            <section>
-              <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Наявні постачальники</p>
-              <div className="space-y-2">
+            <div>
+              <h2 className="sa-section-title">Наявні постачальники</h2>
+              <div className="space-y-2.5 px-3">
                 {product.realSuppliers.map((s) => (
                   <RealSupplierRow
                     key={s.id}
@@ -213,60 +215,70 @@ export function ProductSheet({
                   />
                 ))}
               </div>
-            </section>
+            </div>
           )}
 
+          {/* "щоб у картку товару підтягувався пдф файл і dxf якщо вони є" (2026-11-10) */}
           {product.documents.length > 0 && (
-            <section>
-              {/* "щоб у картку товару підтягувався пдф файл і dxf якщо вони є" (2026-11-10) */}
-              <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Документи</p>
-              <div className="space-y-1.5">
-                {product.documents.map((doc) => (
-                  <button
+            <Section title="Документи">
+              {product.documents.map((doc) => {
+                const isPdf = /\.pdf$/i.test(doc.name);
+                const DocIcon = isPdf ? FileText : DraftingCompass;
+                return (
+                  <Row
                     key={doc.id}
-                    type="button"
                     onClick={() => setPreviewDoc(doc)}
-                    className="flex w-full items-center gap-2 rounded-lg p-2.5 text-left text-sm active:opacity-70"
-                    style={{ background: 'var(--tg-secondary-bg)' }}
-                  >
-                    <span>{documentIcon(doc.name)}</span>
-                    <span className="truncate">{doc.name}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
+                    title={
+                      <span className="flex items-center gap-2.5">
+                        <DocIcon className="h-[18px] w-[18px] shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-link)' }} aria-hidden />
+                        <span className="truncate">{doc.name}</span>
+                      </span>
+                    }
+                  />
+                );
+              })}
+            </Section>
           )}
 
           {(product.candidateSuppliers.length > 0 || (me?.isAdmin && product.category)) && (
-            <section>
-              <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Можливі постачальники</p>
-              <div className="space-y-2">
-                {product.candidateSuppliers.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => onOpenCandidate(c.id)}
-                    className="flex w-full items-center justify-between rounded-lg p-2.5 text-left text-sm active:opacity-70"
-                    style={{ background: 'var(--tg-secondary-bg)' }}
-                  >
-                    <span className="font-medium">🆕 {c.name}</span>
-                    <StatusPill status={c.status} label={c.statusLabel} />
-                  </button>
-                ))}
-                {/* "дододай щоб також можливого постачальника можна було додати у картці товару" (2026-11-10) — locked to this product's own category, see AddCandidateSheet's own comment. */}
-                {me?.isAdmin && product.category && (
-                  <Button size="sm" variant="outline" className="w-full" onClick={() => setShowAddCandidate(true)}>
-                    ➕ Додати постачальника
-                  </Button>
-                )}
-              </div>
-            </section>
+            <Section title="Можливі постачальники">
+              {product.candidateSuppliers.map((c) => (
+                <Row
+                  key={c.id}
+                  chevron={false}
+                  onClick={() => onOpenCandidate(c.id)}
+                  title={c.name}
+                  trailing={<StatusPill status={c.status} label={c.statusLabel} />}
+                />
+              ))}
+              {/* "дододай щоб також можливого постачальника можна було додати у картці товару" (2026-11-10) — locked to this product's own category, see AddCandidateSheet's own comment. */}
+              {me?.isAdmin && product.category && (
+                <Row
+                  chevron={false}
+                  onClick={() => setShowAddCandidate(true)}
+                  title={
+                    <span className="flex items-center gap-2" style={{ color: 'var(--tg-link)' }}>
+                      <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2.25} aria-hidden />
+                      Додати постачальника
+                    </span>
+                  }
+                />
+              )}
+            </Section>
           )}
 
           {product.category && (
-            <Button className="w-full" variant="outline" onClick={copyRfq}>
-              {copied ? '✅ Скопійовано' : '📋 Скопіювати текст запиту'}
-            </Button>
+            <div className="px-4">
+              <button
+                type="button"
+                onClick={copyRfq}
+                className="sa-body sa-press flex w-full items-center justify-center gap-2 rounded-[var(--sa-radius)] py-3 font-medium"
+                style={{ background: 'var(--sa-surface)', color: copied ? '#34C759' : 'var(--tg-link)' }}
+              >
+                {copied ? <Check className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden /> : <Copy className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE} aria-hidden />}
+                {copied ? 'Скопійовано' : 'Скопіювати текст запиту'}
+              </button>
+            </div>
           )}
         </div>
       )}

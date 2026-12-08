@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { Pencil, Clock, TrendingDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatEur } from '@/lib/utils';
+import { ICON_STROKE, SupplierIcon } from './icons';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useCreatePriceProposal } from './use-sourcing-app';
 import type { RealSupplierPrice } from './sourcing-app-client';
@@ -26,8 +28,8 @@ function GermanMarginLine({ label, percent }: { label: string; percent: number |
   if (percent === null) return null;
   const rounded = Math.round(percent);
   return (
-    <p className="text-xs" style={{ color: rounded >= 0 ? 'var(--tg-hint)' : '#dc2626' }}>
-      🇩🇪 {label}: {rounded >= 0 ? `маржа ${rounded}%` : `дорожче на ${Math.abs(rounded)}%`}
+    <p className="sa-footnote" style={{ color: rounded >= 0 ? 'var(--tg-hint)' : '#FF3B30' }}>
+      <span aria-hidden>🇩🇪</span> {label}: <span className="sa-num">{rounded >= 0 ? `маржа ${rounded}%` : `дорожче на ${Math.abs(rounded)}%`}</span>
     </p>
   );
 }
@@ -70,37 +72,68 @@ export function RealSupplierRow({
   }
 
   return (
-    <div className="rounded-lg p-2.5 text-sm" style={{ background: 'var(--tg-secondary-bg)' }}>
+    <div className="rounded-[var(--sa-radius)] p-3" style={{ background: 'var(--sa-surface)' }}>
       <div className="flex items-center justify-between gap-2">
-        <p className="font-medium">🏭 {supplier.name}</p>
+        <p className="sa-subhead flex min-w-0 items-center gap-2 font-semibold">
+          <SupplierIcon className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-hint)' }} aria-hidden />
+          <span className="truncate">{supplier.name}</span>
+        </p>
         {canPropose && !proposing && !supplier.pendingProposal && (
-          <button type="button" onClick={() => setProposing(true)} className="shrink-0 text-xs" style={{ color: 'var(--tg-link)' }}>
-            ✏️ Запропонувати ціну
+          <button
+            type="button"
+            onClick={() => setProposing(true)}
+            className="sa-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+            style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+            aria-label="Запропонувати ціну"
+          >
+            <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         )}
       </div>
-      <p className="text-xs" style={{ color: 'var(--tg-hint)' }}>
-        {supplier.ourPrice !== null && `наша: ${formatEur(supplier.ourPrice)}`}
-        {supplier.ourPrice !== null && supplier.supplierOfferedPrice !== null && ' · '}
-        {supplier.supplierOfferedPrice !== null && `постачальник: ${formatEur(supplier.supplierOfferedPrice)}`}
-      </p>
+
+      {/* The two prices are what this row exists for, so they are set at
+          body size in tabular figures rather than as 12px grey metadata
+          below the name (2026-12-08). */}
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+        {supplier.ourPrice !== null && (
+          <span className="sa-body">
+            <span className="sa-footnote mr-1" style={{ color: 'var(--tg-hint)' }}>наша</span>
+            <span className="sa-num font-semibold">{formatEur(supplier.ourPrice)}</span>
+          </span>
+        )}
+        {supplier.supplierOfferedPrice !== null && (
+          <span className="sa-subhead">
+            <span className="sa-footnote mr-1" style={{ color: 'var(--tg-hint)' }}>постачальник</span>
+            <span className="sa-num">{formatEur(supplier.supplierOfferedPrice)}</span>
+          </span>
+        )}
+      </div>
+
       {supplier.ourPrice !== null && cheapestOurPrice !== null && cheapestOurPrice !== undefined && (
         supplier.ourPrice <= cheapestOurPrice ? (
-          <p className="mt-0.5 text-xs font-medium" style={{ color: 'var(--tg-link)' }}>💚 найдешевша</p>
+          <p className="sa-footnote mt-1 flex items-center gap-1 font-semibold" style={{ color: '#34C759' }}>
+            <TrendingDown className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+            найдешевша
+          </p>
         ) : (
-          <p className="mt-0.5 text-xs font-medium" style={{ color: '#d97706' }}>
-            +{Math.round(((supplier.ourPrice - cheapestOurPrice) / cheapestOurPrice) * 100)}% від найдешевшої
+          <p className="sa-footnote mt-1 font-semibold" style={{ color: '#FF9500' }}>
+            <span className="sa-num">+{Math.round(((supplier.ourPrice - cheapestOurPrice) / cheapestOurPrice) * 100)}%</span> від найдешевшої
           </p>
         )
       )}
 
-      <GermanMarginLine label="без ПДВ" percent={marginVsBenchmark(supplier.ourPrice, germanPriceExclVat)} />
-      <GermanMarginLine label="з ПДВ" percent={marginVsBenchmark(supplier.ourPrice, germanPriceInclVat)} />
+      <div className="mt-0.5">
+        <GermanMarginLine label="без ПДВ" percent={marginVsBenchmark(supplier.ourPrice, germanPriceExclVat)} />
+        <GermanMarginLine label="з ПДВ" percent={marginVsBenchmark(supplier.ourPrice, germanPriceInclVat)} />
+      </div>
 
       {supplier.pendingProposal && (
-        <p className="mt-1 text-xs" style={{ color: 'var(--tg-link)' }}>
-          ⏳ Запропоновано {formatEur(supplier.pendingProposal.proposedPriceEur)} — очікує підтвердження в ERP
-          {supplier.pendingProposal.note && ` (${supplier.pendingProposal.note})`}
+        <p className="sa-footnote mt-2 flex items-start gap-1.5 rounded-[10px] p-2" style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}>
+          <Clock className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden />
+          <span>
+            Запропоновано <span className="sa-num font-semibold">{formatEur(supplier.pendingProposal.proposedPriceEur)}</span> — очікує підтвердження в ERP
+            {supplier.pendingProposal.note && ` (${supplier.pendingProposal.note})`}
+          </span>
         </p>
       )}
 

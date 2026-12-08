@@ -4,19 +4,24 @@ import { useEffect, useId, useState } from 'react';
 import { MobileSheet } from './mobile-sheet';
 import { StatusPill } from './status-pill';
 import { ContactLinks } from './contact-links';
+import { MapPin, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
+import { Section, Row } from './inset-list';
+import { Thumb } from './thumb';
+import { Pager } from './pager';
+import { ICON_STROKE, ProductIcon } from './icons';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useCandidates, useCategoryProducts, useMe, useUpdateOutreach } from './use-sourcing-app';
 import { OutreachLetterPanel } from './outreach-letter-panel';
 import type { OutreachStatus } from './sourcing-app-client';
 
+/** The four transitions people actually make from this sheet. Emoji dropped 2026-12-08 — the selected option is marked by a tinted, accent-ringed cell, so a glyph per label was decoration competing with the one real signal. */
 const STATUS_OPTIONS: Array<{ status: OutreachStatus; label: string }> = [
-  { status: 'CONTACTED', label: '✅ Написав' },
-  { status: 'RESPONDED', label: '📩 Відповіли' },
-  { status: 'REJECTED', label: '❌ Відмовили' },
-  { status: 'WON', label: '🏆 Домовились' },
+  { status: 'CONTACTED', label: 'Написав' },
+  { status: 'RESPONDED', label: 'Відповіли' },
+  { status: 'REJECTED', label: 'Відмовили' },
+  { status: 'WON', label: 'Домовились' },
 ];
 
 /**
@@ -101,100 +106,121 @@ export function CandidateSheet({ candidateId, onClose }: { candidateId: string |
   return (
     <MobileSheet open={Boolean(candidateId)} onOpenChange={(open) => !open && onClose()} title={candidate?.name ?? 'Постачальник'}>
       {!candidate ? null : (
-        <div className="space-y-4 pb-4">
-          {candidate.category && (
-            <p className="text-xs" style={{ color: 'var(--tg-hint)' }}>{candidate.category.name}</p>
-          )}
-          {(candidate.region || candidate.location) && (
-            <p className="text-sm">📍 {[candidate.region, candidate.location].filter(Boolean).join(', ')}</p>
-          )}
-          {candidate.whatTheyDo && <p className="text-sm" style={{ color: 'var(--tg-hint)' }}>{candidate.whatTheyDo}</p>}
-          <ContactLinks phone={candidate.phone} email={candidate.email} website={candidate.website} />
-
-          {candidate.category && (
-            <section>
-              <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>
-                Можливі деталі{candidateProducts ? ` (${candidateProducts.total})` : ''}
-              </p>
-              {productsLoading ? (
-                <p className="text-sm" style={{ color: 'var(--tg-hint)' }}>Завантаження…</p>
-              ) : !candidateProducts || candidateProducts.items.length === 0 ? (
-                <p className="text-sm" style={{ color: 'var(--tg-hint)' }}>У категорії «{candidate.category.name}» ще немає товарів.</p>
-              ) : (
-                <>
-                  <div className="space-y-1.5">
-                    {candidateProducts.items.map((product) => (
-                      <div key={product.id} className="flex items-center gap-2.5 rounded-lg p-1.5" style={{ background: 'var(--tg-secondary-bg)' }}>
-                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md" style={{ background: 'var(--tg-bg)' }}>
-                          {product.photoUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL, not an optimizable local/static asset
-                            <img src={product.photoUrl} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-sm">📦</div>
-                          )}
-                        </div>
-                        <p className="min-w-0 flex-1 truncate text-xs">{product.article} — {product.name}</p>
-                      </div>
-                    ))}
-                  </div>
-                  {(productsPage > 0 || candidateProducts.hasMore) && (
-                    <div className="mt-2 flex items-center justify-center gap-2">
-                      {productsPage > 0 && (
-                        <Button variant="outline" size="sm" onClick={() => setProductsPage((p) => p - 1)}>⬅️ Попередні</Button>
-                      )}
-                      {candidateProducts.hasMore && (
-                        <Button variant="outline" size="sm" onClick={() => setProductsPage((p) => p + 1)}>Наступні ➡️</Button>
-                      )}
-                    </div>
-                  )}
-                </>
+        <div className="space-y-5">
+          <div className="px-4">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <StatusPill status={candidate.status} label={candidate.statusLabel} />
+              {candidate.category && (
+                <span className="sa-footnote" style={{ color: 'var(--tg-hint)' }}>{candidate.category.name}</span>
               )}
-            </section>
+            </div>
+            {(candidate.region || candidate.location) && (
+              <p className="sa-subhead mt-2 flex items-center gap-1.5">
+                <MapPin className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-hint)' }} aria-hidden />
+                {[candidate.region, candidate.location].filter(Boolean).join(', ')}
+              </p>
+            )}
+            {candidate.whatTheyDo && (
+              <p className="sa-subhead mt-1.5" style={{ color: 'var(--tg-hint)' }}>{candidate.whatTheyDo}</p>
+            )}
+            <ContactLinks phone={candidate.phone} email={candidate.email} website={candidate.website} />
+          </div>
+
+          {candidate.category && (
+            productsLoading ? (
+              <p className="sa-subhead px-4" style={{ color: 'var(--tg-hint)' }}>Завантаження…</p>
+            ) : !candidateProducts || candidateProducts.items.length === 0 ? (
+              <p className="sa-subhead px-4" style={{ color: 'var(--tg-hint)' }}>У категорії «{candidate.category.name}» ще немає товарів.</p>
+            ) : (
+              <>
+                <Section title={`Можливі деталі (${candidateProducts.total})`}>
+                  {candidateProducts.items.map((product) => (
+                    <Row
+                      key={product.id}
+                      chevron={false}
+                      media={
+                        <Thumb
+                          src={product.photoUrl}
+                          alt={product.name}
+                          fallback={<ProductIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />}
+                        />
+                      }
+                      title={
+                        <>
+                          <span className="sa-num font-semibold">{product.article}</span>
+                          <span className="ml-1.5 font-normal">{product.name}</span>
+                        </>
+                      }
+                    />
+                  ))}
+                </Section>
+                <Pager
+                  page={productsPage}
+                  hasMore={candidateProducts.hasMore}
+                  total={candidateProducts.total}
+                  pageSize={candidateProducts.pageSize}
+                  onChange={setProductsPage}
+                />
+              </>
+            )
           )}
 
-          <section>
-            <p className="mb-1.5 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Статус</p>
-            <StatusPill status={candidate.status} label={candidate.statusLabel} />
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {STATUS_OPTIONS.map((opt) => (
-                <button
-                  key={opt.status}
-                  type="button"
-                  disabled={updateOutreach.isPending}
-                  onClick={() => setStatus(opt.status)}
-                  aria-pressed={candidate.status === opt.status}
-                  className={cn('rounded-lg px-3 py-2 text-sm font-medium transition-colors active:opacity-70 disabled:opacity-50')}
-                  style={{ background: 'var(--tg-secondary-bg)', ...(candidate.status === opt.status ? { boxShadow: `0 0 0 2px var(--tg-link)` } : {}) }}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          <div>
+            <h2 className="sa-section-title">Змінити статус</h2>
+            <div className="grid grid-cols-2 gap-2 px-3">
+              {STATUS_OPTIONS.map((opt) => {
+                const active = candidate.status === opt.status;
+                return (
+                  <button
+                    key={opt.status}
+                    type="button"
+                    disabled={updateOutreach.isPending}
+                    onClick={() => setStatus(opt.status)}
+                    aria-pressed={active}
+                    className="sa-subhead sa-press flex items-center justify-center gap-1.5 rounded-[var(--sa-radius)] px-3 py-2.5 font-medium disabled:opacity-50"
+                    style={
+                      active
+                        ? { background: 'color-mix(in srgb, var(--tg-link) 14%, transparent)', color: 'var(--tg-link)', boxShadow: 'inset 0 0 0 1.5px var(--tg-link)' }
+                        : { background: 'var(--sa-surface)', color: 'var(--tg-text)' }
+                    }
+                  >
+                    {active && <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} aria-hidden />}
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
-          </section>
+          </div>
 
-          <section>
-            <label htmlFor={noteFieldId} className="mb-1.5 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Нотатка</label>
-            <textarea
-              id={noteFieldId}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              rows={3}
-              className="w-full resize-none rounded-lg border p-2.5 text-sm"
-              style={{ background: 'var(--tg-secondary-bg)', borderColor: 'transparent', color: 'var(--tg-text)' }}
-              placeholder="напр. «подзвонили, думають до п'ятниці»"
-            />
-          </section>
+          <div className="space-y-4 px-4">
+            <div>
+              <label htmlFor={noteFieldId} className="sa-section-title block px-0">Нотатка</label>
+              <textarea
+                id={noteFieldId}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={3}
+                className="sa-subhead w-full resize-none rounded-[var(--sa-radius)] p-3 outline-none"
+                style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
+                placeholder="напр. «подзвонили, думають до п'ятниці»"
+              />
+            </div>
 
-          <section>
-            <label htmlFor={priceFieldId} className="mb-1.5 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Названа ціна (€)</label>
-            <Input id={priceFieldId} value={quotedPrice} onChange={(e) => setQuotedPrice(e.target.value)} placeholder="напр. 150.50" inputMode="decimal" />
-          </section>
+            <div>
+              <label htmlFor={priceFieldId} className="sa-section-title block px-0">Названа ціна (€)</label>
+              <Input id={priceFieldId} value={quotedPrice} onChange={(e) => setQuotedPrice(e.target.value)} placeholder="напр. 150.50" inputMode="decimal" />
+            </div>
 
-          <Button className="w-full" onClick={saveNoteAndQuote} loading={updateOutreach.isPending}>
-            {saved ? '✅ Збережено' : 'Зберегти'}
-          </Button>
+            <Button className="w-full" onClick={saveNoteAndQuote} loading={updateOutreach.isPending}>
+              {saved ? 'Збережено' : 'Зберегти'}
+            </Button>
+          </div>
 
-          {me?.isAdmin && <OutreachLetterPanel candidateId={candidate.id} />}
+          {me?.isAdmin && (
+            <div className="px-4">
+              <OutreachLetterPanel candidateId={candidate.id} />
+            </div>
+          )}
         </div>
       )}
     </MobileSheet>

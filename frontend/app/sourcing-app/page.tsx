@@ -5,7 +5,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCategories, useAssemblies, useMe } from './use-sourcing-app';
 import { CategoryCard } from './category-card';
 import { AssemblyCard } from './assembly-card';
-import { SegmentButton } from './pill-controls';
+import { SegmentButton, SegmentTrack } from './pill-controls';
+import { Section } from './inset-list';
+import { EmptyState } from './empty-state';
+import { ICON_STROKE, CategoriesIcon, AssemblyIcon } from './icons';
 import { ALL_CATEGORIES_ID } from './sourcing-app-client';
 
 type Mode = 'categories' | 'assemblies';
@@ -35,62 +38,79 @@ export default function SourcingAppHomePage() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-10 flex gap-2 p-3" style={{ background: 'var(--tg-bg)' }}>
-        {/* "пошук товарів не по категоріям а по виробах" (2026-11-10) — a segmented toggle rather than a 5th bottom tab, same pattern the Постачальники tab already uses for Наші/Можливі. */}
-        <SegmentButton active={mode === 'categories'} onClick={() => setMode('categories')}>📂 Категорії</SegmentButton>
-        <SegmentButton active={mode === 'assemblies'} onClick={() => setMode('assemblies')}>🏭 Виробами</SegmentButton>
+    <div className="pb-4">
+      {/* "пошук товарів не по категоріям а по виробах" (2026-11-10) — a segmented toggle rather than a 5th bottom tab, same pattern the Постачальники tab already uses for Наші/Можливі. */}
+      <div className="px-3 pb-3">
+        <SegmentTrack>
+          <SegmentButton active={mode === 'assemblies'} onClick={() => setMode('assemblies')}>
+            <AssemblyIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+            Вироби
+          </SegmentButton>
+          <SegmentButton active={mode === 'categories'} onClick={() => setMode('categories')}>
+            <CategoriesIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+            Категорії
+          </SegmentButton>
+        </SegmentTrack>
       </div>
 
-      <div className="flex-1 space-y-2 overflow-y-auto p-3 pt-0">
-        {mode === 'categories' ? (
-          loadingCategories ? (
-            <>
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
-            </>
-          ) : !categories || categories.length === 0 ? (
-            <p className="p-4 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Поки немає жодної категорії.</p>
-          ) : (
-            <>
-              {/* "в категоріях має бути категорія всі щоб просто гортати всі товари" (2026-11-10) — a synthetic entry, not a real SourcingCategory, so it's prepended here rather than coming back from the categories endpoint. */}
+      {mode === 'categories' ? (
+        loadingCategories ? (
+          <ListSkeleton />
+        ) : !categories || categories.length === 0 ? (
+          <EmptyState text="Поки немає жодної категорії." />
+        ) : (
+          <>
+            {/* "в категоріях має бути категорія всі щоб просто гортати всі товари" (2026-11-10) — a synthetic entry, not a real SourcingCategory, so it's its own single-row group rather than being mixed into the real ones. */}
+            <Section className="pb-4">
               <CategoryCard
-                category={{ id: ALL_CATEGORIES_ID, code: 'ALL', name: '📚 Всі товари', productCount: totalProductCount }}
+                category={{ id: ALL_CATEGORIES_ID, code: 'ALL', name: 'Всі товари', productCount: totalProductCount }}
                 onClick={() => router.push(`/sourcing-app/categories/${ALL_CATEGORIES_ID}`)}
               />
+            </Section>
+            <Section title="Категорії">
               {categories.map((category) => (
                 <CategoryCard key={category.id} category={category} onClick={() => router.push(`/sourcing-app/categories/${category.id}`)} />
               ))}
-            </>
-          )
-        ) : loadingAssemblies ? (
-          <>
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <Skeleton className="h-16 w-full rounded-xl" />
+            </Section>
           </>
-        ) : !assemblies || assemblies.length === 0 ? (
-          <p className="p-4 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Поки немає жодного виробу.</p>
-        ) : (
-          assemblies.map((assembly) => (
+        )
+      ) : loadingAssemblies ? (
+        <ListSkeleton />
+      ) : !assemblies || assemblies.length === 0 ? (
+        <EmptyState text="Поки немає жодного виробу." />
+      ) : (
+        <Section footer={`${assemblies.length} ${assemblies.length === 1 ? 'виріб' : 'виробів'} у специфікаціях`}>
+          {assemblies.map((assembly) => (
             <AssemblyCard key={assembly.id} assembly={assembly} onClick={() => router.push(`/sourcing-app/assemblies/${assembly.id}`)} />
-          ))
-        )}
-        {/* TEMPORARY (2026-12-07): entry point for the camera diagnostic, see
-            camera-check/page.tsx. Admin-only and deliberately plain so it
-            reads as a tool, not a feature — delete together with that route
-            once we know whether Telegram's iOS WebView gives us live video. */}
-        {me?.isAdmin && (
+          ))}
+        </Section>
+      )}
+
+      {/* TEMPORARY (2026-12-07): entry point for the camera diagnostic, see
+          camera-check/page.tsx. Admin-only and deliberately plain so it
+          reads as a tool, not a feature — delete together with that route
+          once we know whether Telegram's iOS WebView gives us live video. */}
+      {me?.isAdmin && (
+        <div className="px-3 pt-6">
           <button
             type="button"
             onClick={() => router.push('/sourcing-app/camera-check')}
-            className="mt-4 w-full rounded-lg border border-dashed py-2 text-xs"
-            style={{ borderColor: 'color-mix(in srgb, var(--tg-hint) 40%, transparent)', color: 'var(--tg-hint)' }}
+            className="sa-footnote sa-press w-full rounded-[var(--sa-radius)] border border-dashed py-2.5"
+            style={{ borderColor: 'var(--sa-separator)', color: 'var(--tg-hint)' }}
           >
-            🎥 Перевірка камери (тимчасово)
+            Перевірка камери (тимчасово)
           </button>
-        )}
-      </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-3 px-3">
+      <Skeleton className="h-[136px] w-full rounded-[var(--sa-radius)]" />
+      <Skeleton className="h-[136px] w-full rounded-[var(--sa-radius)]" />
     </div>
   );
 }

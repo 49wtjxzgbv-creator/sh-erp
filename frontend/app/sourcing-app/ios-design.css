@@ -1,0 +1,305 @@
+/**
+ * The Mini App's own design layer (2026-12-08 — "зроби дизайн вебзастосунку
+ * телеграм преміальним та у стилі епл").
+ *
+ * Scoped to `[data-sourcing-app]` so none of it leaks into the ERP's own
+ * route tree, which has a completely different density and brand.
+ *
+ * Two rules this layer is built on:
+ *
+ *  1. Telegram's own palette stays the SOURCE of colour (`--tg-*`, written
+ *     by use-telegram-theme.ts). We never hard-code a background, because
+ *     the app has to look native in whatever theme the user picked — a
+ *     fixed white card in a dark Telegram reads as a bug, not a style.
+ *  2. But `--tg-bg`/`--tg-secondary-bg` alone cannot express an iOS grouped
+ *     list, because which of the two is darker DEPENDS on the theme: some
+ *     Telegram themes ship a lighter secondary, some a darker one. So the
+ *     card/page contrast is DERIVED here with color-mix, in a direction
+ *     chosen by the real colour scheme (`:root[data-tg-scheme]`), which
+ *     guarantees cards read as raised in light AND dark.
+ */
+
+[data-sourcing-app] {
+  /* On iOS (which is where this app actually lives) -apple-system resolves
+     to the real SF Pro — the single biggest reason the old build read as a
+     web page rather than an app. Everything else is a graceful fallback. */
+  --sa-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+
+  /* Light scheme: the page recedes, cards stay at the theme's own bg. */
+  --sa-grouped: color-mix(in srgb, var(--tg-bg) 94%, #000 6%);
+  --sa-surface: var(--tg-bg);
+  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 97%, #000 3%);
+  --sa-separator: color-mix(in srgb, var(--tg-hint) 26%, transparent);
+  --sa-fill: color-mix(in srgb, var(--tg-hint) 12%, transparent);
+  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 22%, transparent);
+
+  --sa-radius: 14px;
+  --sa-radius-lg: 18px;
+  --sa-gutter: 16px;
+
+  font-family: var(--sa-font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Dark scheme: inverted direction — the page IS the theme bg and cards lift
+   above it, which is how iOS grouped lists behave in dark mode. */
+:root[data-tg-scheme='dark'] [data-sourcing-app] {
+  --sa-grouped: var(--tg-bg);
+  --sa-surface: color-mix(in srgb, var(--tg-bg) 91%, #fff 9%);
+  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 84%, #fff 16%);
+  --sa-separator: color-mix(in srgb, var(--tg-hint) 34%, transparent);
+  --sa-fill: color-mix(in srgb, var(--tg-hint) 18%, transparent);
+  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 30%, transparent);
+}
+
+/* ---------------------------------------------------------------- type --
+   The iOS text styles, by name, at their real sizes. Negative tracking on
+   the big ones is what makes a large heading look set rather than scaled. */
+
+.sa-large-title {
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.42px;
+  text-wrap: balance;
+}
+
+.sa-title3 {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 650;
+  letter-spacing: -0.26px;
+}
+
+.sa-headline {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.26px;
+}
+
+.sa-body {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.26px;
+}
+
+.sa-subhead {
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.17px;
+}
+
+.sa-footnote {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: -0.04px;
+}
+
+.sa-caption {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/** Group header above an inset list — iOS sets these small, uppercase and quiet, so the card below it reads as the content. */
+.sa-section-title {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tg-hint);
+  padding: 0 var(--sa-gutter) 7px;
+}
+
+/** Any column of figures that should line up — prices, counts, quantities. */
+.sa-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* -------------------------------------------------------------- groups -- */
+
+/** The inset card an iOS list lives in. `overflow:hidden` is what clips the first/last row's press highlight to the rounded corner. */
+.sa-group {
+  background: var(--sa-surface);
+  border-radius: var(--sa-radius);
+  overflow: hidden;
+}
+
+.sa-row {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 44px; /* Apple's own minimum touch target. */
+  align-items: center;
+  gap: 12px;
+  padding: 11px var(--sa-gutter);
+  text-align: left;
+  background: transparent;
+  transition: background-color 120ms ease-out;
+}
+
+/**
+ * Hairline between rows, drawn as a pseudo-element rather than a border so
+ * it can be INSET from the left — a separator that runs the full width
+ * reads as a table; one that starts at the text is what iOS does.
+ * `scaleY(.5)` gets a true hairline on a 2x/3x screen, where a 1px border
+ * renders chunky.
+ */
+.sa-row + .sa-row::before,
+.sa-row + .sa-row-static::before,
+.sa-row-static + .sa-row::before,
+.sa-row-static + .sa-row-static::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--sa-gutter);
+  right: 0;
+  height: 1px;
+  background: var(--sa-separator);
+  transform: scaleY(0.5);
+  transform-origin: top;
+}
+
+/** Same row, but not interactive (no press highlight) — e.g. a detail line inside a sheet. */
+.sa-row-static {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 11px var(--sa-gutter);
+  text-align: left;
+}
+
+/** Rows that lead with a 48px thumbnail: the hairline starts after it, aligned to the text. */
+.sa-row--media + .sa-row--media::before {
+  left: calc(var(--sa-gutter) + 48px + 12px);
+}
+
+button.sa-row:active {
+  background: var(--sa-fill);
+}
+
+/** Standalone cards and buttons get the press SCALE instead of a fill — a list row that shrinks looks broken, a card that doesn't looks dead. */
+.sa-press {
+  transition: transform 160ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 160ms ease-out;
+}
+
+.sa-press:active {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+
+/* ------------------------------------------------------------- status -- */
+
+/**
+ * Semantic status pill. The hue comes in as `--sa-status` (set per status
+ * by status-pill.tsx); the tint and the text colour are DERIVED from it
+ * here, differently per scheme, because a single hard-coded pair cannot be
+ * legible on both grounds — the original pills were fixed Tailwind greys
+ * and pastels, which turned into bright patches on a dark card.
+ */
+.sa-status {
+  background: color-mix(in srgb, var(--sa-status) 15%, transparent);
+  color: color-mix(in srgb, var(--sa-status) 88%, #000 12%);
+}
+
+:root[data-tg-scheme='dark'] .sa-status {
+  background: color-mix(in srgb, var(--sa-status) 24%, transparent);
+  color: color-mix(in srgb, var(--sa-status) 72%, #fff 28%);
+}
+
+/** The one terminal-success status is filled rather than tinted, so "домовились" is visibly the end of the ladder and not just another colour. */
+.sa-status--solid,
+:root[data-tg-scheme='dark'] .sa-status--solid {
+  background: var(--sa-status);
+  color: #fff;
+}
+
+/* ----------------------------------------------------------- materials -- */
+
+/**
+ * The translucent blur under the header and tab bar. Content scrolling
+ * beneath it stays faintly visible, which is the single cue that reads as
+ * "native iOS chrome" rather than a painted bar. Falls back to an opaque
+ * surface where backdrop-filter is unsupported, so text never sits on
+ * semi-transparent nothing.
+ */
+.sa-material {
+  background: var(--sa-grouped);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sa-material {
+    background: color-mix(in srgb, var(--sa-grouped) 72%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+}
+
+/** Hairline under the header / above the tab bar — same half-pixel trick as the row separator. */
+.sa-hairline-bottom {
+  box-shadow: inset 0 -0.5px 0 0 var(--sa-separator);
+}
+
+.sa-hairline-top {
+  box-shadow: inset 0 0.5px 0 0 var(--sa-separator);
+}
+
+/* ------------------------------------------------------------ typing -- */
+
+/** The assistant's "thinking" indicator — three dots breathing in sequence, the messenger convention, instead of the word "Шукаю…". */
+.sa-typing-dot {
+  animation: sa-typing 1.1s ease-in-out infinite;
+}
+
+@keyframes sa-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-2.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-typing-dot {
+    animation: none;
+    opacity: 0.55;
+  }
+}
+
+/* ---------------------------------------------------------- behaviours -- */
+
+/** Momentum scrolling inside the Mini App's own scroll container. */
+[data-sourcing-app] .sa-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+[data-sourcing-app] button:focus-visible,
+[data-sourcing-app] a:focus-visible,
+[data-sourcing-app] input:focus-visible,
+[data-sourcing-app] textarea:focus-visible {
+  outline: 2px solid var(--tg-link);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sourcing-app] .sa-press,
+  [data-sourcing-app] .sa-row {
+    transition: none;
+  }
+
+  [data-sourcing-app] .sa-press:active {
+    transform: none;
+  }
+}

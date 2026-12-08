@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { ArrowUp, AlertCircle } from 'lucide-react';
 import { ApiError } from '@/lib/api-client/types';
 import { useAskAssistant } from '../use-sourcing-app';
 import { getTelegramWebApp } from '../telegram-webapp';
+import { ICON_STROKE, AssistantIcon } from '../icons';
 
 /**
  * The in-app assistant (2026-12-07 — "вший себе у вебзастосунок"), for
@@ -87,20 +88,24 @@ export default function SourcingAppAssistantPage() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex-1 space-y-4 p-3">
+      <div className="flex-1 space-y-4 px-3 pb-3">
         {turns.length === 0 && (
-          <div className="space-y-3 pt-2">
-            <p className="text-sm" style={{ color: 'var(--tg-hint)' }}>
-              Запитайте про каталог, ціни, постачальників або склад виробів — відповідь будується лише з даних цього застосунку.
-            </p>
+          <div className="pt-1">
+            <div className="flex flex-col items-center px-6 pb-6 text-center">
+              <AssistantIcon className="mb-3 h-11 w-11" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-link)', opacity: 0.5 }} aria-hidden />
+              <p className="sa-subhead max-w-[32ch]" style={{ color: 'var(--tg-hint)' }}>
+                Запитайте про каталог, ціни, постачальників або склад виробів. Відповідь будується лише з даних цього застосунку.
+              </p>
+            </div>
+            {/* Tappable suggestions as cards rather than dashed outlines: these ARE the primary action on an empty chat, so they should look substantial. */}
             <div className="space-y-2">
               {EXAMPLES.map((example) => (
                 <button
                   key={example}
                   type="button"
                   onClick={() => submit(example)}
-                  className="w-full rounded-xl border px-3 py-2.5 text-left text-sm"
-                  style={{ borderColor: 'color-mix(in srgb, var(--tg-hint) 30%, transparent)', color: 'var(--tg-text)' }}
+                  className="sa-subhead sa-press w-full rounded-[var(--sa-radius)] px-3.5 py-3 text-left"
+                  style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
                 >
                   {example}
                 </button>
@@ -113,7 +118,7 @@ export default function SourcingAppAssistantPage() {
           <div key={i} className="space-y-2">
             <div className="flex justify-end">
               <p
-                className="max-w-[85%] rounded-2xl rounded-br-sm px-3 py-2 text-sm"
+                className="sa-subhead max-w-[85%] rounded-[20px] rounded-br-[6px] px-3.5 py-2"
                 style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)' }}
               >
                 {turn.question}
@@ -122,21 +127,32 @@ export default function SourcingAppAssistantPage() {
 
             <div className="flex justify-start">
               {turn.error ? (
-                <p className="max-w-[85%] rounded-2xl rounded-bl-sm px-3 py-2 text-sm" style={{ background: 'color-mix(in srgb, #ef4444 18%, var(--tg-secondary-bg))' }}>
+                <p
+                  className="sa-subhead flex max-w-[85%] items-start gap-2 rounded-[20px] rounded-bl-[6px] px-3.5 py-2.5"
+                  style={{ background: 'color-mix(in srgb, #FF3B30 14%, transparent)', color: 'color-mix(in srgb, #FF3B30 85%, var(--tg-text))' }}
+                >
+                  <AlertCircle className="mt-[3px] h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden />
                   {turn.error}
                 </p>
               ) : turn.answer === null ? (
-                <p className="rounded-2xl rounded-bl-sm px-3 py-2 text-sm" style={{ background: 'var(--tg-secondary-bg)', color: 'var(--tg-hint)' }}>
-                  Шукаю…
-                </p>
+                /* Three pulsing dots, not the word "Шукаю…" — a typing indicator is the convention of the app this runs inside. */
+                <div className="flex items-center gap-1 rounded-[20px] rounded-bl-[6px] px-4 py-3.5" style={{ background: 'var(--sa-surface)' }}>
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className="sa-typing-dot h-[7px] w-[7px] rounded-full"
+                      style={{ background: 'var(--tg-hint)', animationDelay: `${i * 160}ms` }}
+                    />
+                  ))}
+                </div>
               ) : (
-                <div className="max-w-[85%] space-y-1">
-                  <p className="whitespace-pre-wrap rounded-2xl rounded-bl-sm px-3 py-2 text-sm" style={{ background: 'var(--tg-secondary-bg)' }}>
+                <div className="max-w-[88%] space-y-1">
+                  <p className="sa-subhead whitespace-pre-wrap rounded-[20px] rounded-bl-[6px] px-3.5 py-2.5" style={{ background: 'var(--sa-surface)' }}>
                     {turn.answer}
                   </p>
                   {/* What the answer was actually built from — an answer you can check beats one you have to trust. */}
                   {turn.usedTools.length > 0 && (
-                    <p className="px-3 text-[11px]" style={{ color: 'var(--tg-hint)' }}>
+                    <p className="sa-caption px-3.5" style={{ color: 'var(--tg-hint)' }}>
                       Дані: {[...new Set(turn.usedTools)].map((t) => TOOL_LABELS[t] ?? t).join(', ')}
                     </p>
                   )}
@@ -148,10 +164,7 @@ export default function SourcingAppAssistantPage() {
         <div ref={bottomRef} />
       </div>
 
-      <div
-        className="sticky bottom-0 flex items-end gap-2 border-t p-2"
-        style={{ background: 'var(--tg-bg)', borderColor: 'color-mix(in srgb, var(--tg-hint) 20%, transparent)' }}
-      >
+      <div className="sa-material sa-hairline-top sticky bottom-0 flex items-end gap-2 p-2">
         <label className="flex-1">
           <span className="sr-only">Питання до помічника</span>
           <textarea
@@ -175,13 +188,17 @@ export default function SourcingAppAssistantPage() {
             }}
           />
         </label>
-        <Button
-          className="h-11 shrink-0 rounded-2xl px-4"
+        {/* A round send button, the messenger idiom — a 'Надіслати' word button took a quarter of the composer's width. */}
+        <button
+          type="button"
+          className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-35"
+          style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)' }}
           disabled={question.trim().length === 0 || ask.isPending}
           onClick={() => void submit(question)}
+          aria-label="Надіслати"
         >
-          {ask.isPending ? '…' : 'Надіслати'}
-        </Button>
+          <ArrowUp className="h-[19px] w-[19px]" strokeWidth={2.5} aria-hidden />
+        </button>
       </div>
     </div>
   );

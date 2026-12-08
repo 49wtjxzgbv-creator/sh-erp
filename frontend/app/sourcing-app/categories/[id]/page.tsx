@@ -2,15 +2,21 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCategoryProducts, useBulkTranslate, type ProductFilter } from '../../use-sourcing-app';
+import { useCategories, useCategoryProducts, useBulkTranslate, type ProductFilter } from '../../use-sourcing-app';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { useScreenTitle } from '../../screen-title';
 import { ProductRow } from '../../product-row';
 import { ProductSheet } from '../../product-sheet';
 import { CandidateSheet } from '../../candidate-sheet';
 import { ProductFilterChips } from '../../product-filter-chips';
+import { SearchField, StickyToolbar } from '../../search-field';
+import { TranslateAllButton } from '../../translate-all-button';
+import { Section } from '../../inset-list';
+import { EmptyState } from '../../empty-state';
+import { Pager } from '../../pager';
+import { SearchIcon } from '../../icons';
+import { ALL_CATEGORIES_ID } from '../../sourcing-app-client';
 
 export default function CategoryProductsPage() {
   const params = useParams<{ id: string }>();
@@ -28,6 +34,13 @@ export default function CategoryProductsPage() {
   // tab was actually active, not always the default one.
   useTelegramBackButton(() => router.back());
 
+  // The category's real name in the nav bar (2026-12-08). Read from the
+  // already-cached categories list rather than a new request — this screen
+  // is only ever reached from that list, so it is always warm.
+  const { data: categories } = useCategories();
+  const categoryName = params.id === ALL_CATEGORIES_ID ? 'Всі товари' : categories?.find((c) => c.id === params.id)?.name;
+  useScreenTitle(categoryName);
+
   const { data, isLoading } = useCategoryProducts(params.id, search, page, filter);
   const { translateAll, progress } = useBulkTranslate();
 
@@ -41,67 +54,48 @@ export default function CategoryProductsPage() {
   }, [page]);
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="sticky top-0 z-10" style={{ background: 'var(--tg-bg)' }}>
-        <div className="p-3 pb-2">
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            placeholder="Пошук за артикулом або назвою…"
-          />
-        </div>
-        <div className="flex items-center gap-2 px-3 pb-2">
-          <div className="flex-1 overflow-x-auto">
-            <ProductFilterChips value={filter} onChange={(next) => { setFilter(next); setPage(0); }} />
+    <div className="pb-4">
+      <StickyToolbar>
+        <SearchField
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPage(0);
+          }}
+          placeholder="Артикул або назва"
+        />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ProductFilterChips
+              value={filter}
+              onChange={(next) => {
+                setFilter(next);
+                setPage(0);
+              }}
+            />
           </div>
           {data && data.items.length > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0"
-              disabled={Boolean(progress)}
-              onClick={() => translateAll(data.items.map((p) => p.name))}
-            >
-              {progress ? `… ${progress.done}/${progress.total}` : '🇺🇦 Перекласти всі'}
-            </Button>
+            <TranslateAllButton progress={progress} onClick={() => translateAll(data.items.map((p) => p.name))} />
           )}
         </div>
-      </div>
+      </StickyToolbar>
 
-      <div className="flex-1">
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : !data || data.items.length === 0 ? (
-          <p className="p-6 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Нічого не знайдено.</p>
-        ) : (
-          <>
+      {isLoading ? (
+        <div className="px-3">
+          <Skeleton className="h-[222px] w-full rounded-[var(--sa-radius)]" />
+        </div>
+      ) : !data || data.items.length === 0 ? (
+        <EmptyState icon={SearchIcon} text="Нічого не знайдено" hint={search ? `За запитом «${search}» у цій категорії немає позицій.` : 'За цим фільтром тут немає позицій.'} />
+      ) : (
+        <>
+          <Section footer={`${data.total} ${data.total === 1 ? 'позиція' : 'позицій'} у категорії`}>
             {data.items.map((product) => (
               <ProductRow key={product.id} product={product} onClick={() => setSelectedProductId(product.id)} />
             ))}
-            {(page > 0 || data.hasMore) && (
-              <div className="flex items-center justify-center gap-2 p-3">
-                {page > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p - 1)}>
-                    ⬅️ Попередні
-                  </Button>
-                )}
-                {data.hasMore && (
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)}>
-                    Наступні ➡️
-                  </Button>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+          </Section>
+          <Pager page={page} hasMore={data.hasMore} total={data.total} pageSize={data.pageSize} onChange={setPage} />
+        </>
+      )}
 
       <ProductSheet
         productId={selectedProductId}

@@ -4,9 +4,12 @@ import { useState } from 'react';
 import { MobileSheet } from './mobile-sheet';
 import { ContactLinks } from './contact-links';
 import { NoteEditor } from './note-editor';
+import { Pencil, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatEur } from '@/lib/utils';
+import { Thumb } from './thumb';
+import { ICON_STROKE, ProductIcon } from './icons';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useCreatePriceProposal } from './use-sourcing-app';
 import type { RealSupplier } from './sourcing-app-client';
@@ -32,19 +35,21 @@ export function SupplierSheet({
   return (
     <MobileSheet open={Boolean(supplier)} onOpenChange={(open) => !open && onClose()} title={supplier ? supplier.name : 'Постачальник'}>
       {supplier && (
-        <div className="space-y-3 pb-4">
-          <ContactLinks phone={supplier.phone} email={supplier.email} website={null} />
+        <div className="space-y-4">
+          <div className="px-4">
+            <ContactLinks phone={supplier.phone} email={supplier.email} website={null} />
+            <div className="mt-3">
+              <NoteEditor entityType="Supplier" entityId={supplier.id} note={supplier.note} />
+            </div>
+          </div>
 
-          <NoteEditor entityType="Supplier" entityId={supplier.id} note={supplier.note} />
-
-          <p className="text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>
-            {supplier.products.length} товар{supplier.products.length === 1 ? '' : supplier.products.length < 5 ? 'и' : 'ів'}
-          </p>
-
-          <div className="space-y-1.5">
-            {supplier.products.map((p) => (
-              <SupplierProductRow key={p.id} supplierId={supplier.id} product={p} canPropose={canPropose} onOpenProduct={onOpenProduct} />
-            ))}
+          <div>
+            <h2 className="sa-section-title">Постачає {supplier.products.length}</h2>
+            <div className="space-y-2 px-3">
+              {supplier.products.map((p) => (
+                <SupplierProductRow key={p.id} supplierId={supplier.id} product={p} canPropose={canPropose} onOpenProduct={onOpenProduct} />
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -95,37 +100,40 @@ function SupplierProductRow({
   }
 
   return (
-    <div className="rounded-lg p-2.5 text-sm" style={{ background: 'var(--tg-secondary-bg)' }}>
-      <div className="flex items-center gap-2.5">
+    <div className="rounded-[var(--sa-radius)] p-2.5" style={{ background: 'var(--sa-surface)' }}>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => onOpenProduct(product.id)}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left active:opacity-70"
+          className="sa-press flex min-w-0 flex-1 items-center gap-3 text-left"
         >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md" style={{ background: 'var(--tg-bg)' }}>
-            {product.photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL thumbnail
-              <img src={product.photoUrl} alt="" className="h-full w-full object-contain" />
-            ) : (
-              '📦'
-            )}
+          <Thumb src={product.photoUrl} alt={product.name} fallback={<ProductIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />} />
+          <span className="sa-subhead min-w-0 flex-1 truncate">
+            <span className="sa-num font-semibold">{product.article}</span>
+            <span className="ml-1.5">{product.name}</span>
           </span>
-          <span className="min-w-0 flex-1 truncate">
-            <span style={{ color: 'var(--tg-hint)' }}>{product.article}</span> — {product.name}
-          </span>
-          {product.ourPrice !== null && <span className="shrink-0 font-medium">{formatEur(product.ourPrice)}</span>}
+          {product.ourPrice !== null && <span className="sa-subhead sa-num shrink-0 font-semibold">{formatEur(product.ourPrice)}</span>}
         </button>
         {canPropose && !proposing && !product.pendingProposal && (
-          <button type="button" onClick={() => setProposing(true)} className="shrink-0 px-1 text-xs" style={{ color: 'var(--tg-link)' }}>
-            ✏️
+          <button
+            type="button"
+            onClick={() => setProposing(true)}
+            className="sa-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+            style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+            aria-label="Запропонувати ціну"
+          >
+            <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
           </button>
         )}
       </div>
 
       {product.pendingProposal && (
-        <p className="mt-1 text-xs" style={{ color: 'var(--tg-link)' }}>
-          ⏳ Запропоновано {formatEur(product.pendingProposal.proposedPriceEur)} — очікує підтвердження в ERP
-          {product.pendingProposal.note && ` (${product.pendingProposal.note})`}
+        <p className="sa-footnote mt-2 flex items-start gap-1.5 rounded-[10px] p-2" style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}>
+          <Clock className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden />
+          <span>
+            Запропоновано <span className="sa-num font-semibold">{formatEur(product.pendingProposal.proposedPriceEur)}</span> — очікує підтвердження в ERP
+            {product.pendingProposal.note && ` (${product.pendingProposal.note})`}
+          </span>
         </p>
       )}
 

@@ -1,25 +1,19 @@
 'use client';
 
 import { StatusPill } from './status-pill';
+import { Row } from './inset-list';
 import type { CandidateSupplier } from './sourcing-app-client';
 
+/** One possible supplier, as an inset-list row (2026-12-08 restyle). The status pill is the trailing slot, so a column of candidates reads as a column of statuses — which is how this screen is actually used. */
 export function CandidateRow({ candidate, onClick }: { candidate: CandidateSupplier; onClick: () => void }) {
+  const meta = [candidate.category?.name, candidate.region].filter(Boolean).join(' · ');
   return (
-    <button
-      type="button"
+    <Row
       onClick={onClick}
-      className="flex w-full items-center justify-between gap-2 rounded-xl p-3 text-left active:opacity-70"
-      style={{ background: 'var(--tg-section-bg)' }}
-    >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{candidate.name}</p>
-        {(candidate.category || candidate.region) && (
-          <p className="truncate text-xs" style={{ color: 'var(--tg-hint)' }}>
-            {[candidate.category?.name, candidate.region].filter(Boolean).join(' · ')}
-          </p>
-        )}
-      </div>
-      <StatusPill status={candidate.status} label={candidate.statusLabel} />
-    </button>
+      chevron={false}
+      title={candidate.name}
+      subtitle={meta || undefined}
+      trailing={<StatusPill status={candidate.status} label={candidate.statusLabel} />}
+    />
   );
 }

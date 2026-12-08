@@ -1,30 +1,24 @@
 'use client';
 
+import { ICON_STROKE, AssemblyIcon } from './icons';
+import { Row } from './inset-list';
+import { Thumb } from './thumb';
 import type { AssemblySummary } from './sourcing-app-client';
 
+/** One виріб, as an inset-list row (2026-12-08 restyle — same reasoning as category-card.tsx). */
 export function AssemblyCard({ assembly, onClick }: { assembly: AssemblySummary; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <Row
       onClick={onClick}
-      className="flex items-center gap-3 rounded-xl p-3 text-left active:opacity-70"
-      style={{ background: 'var(--tg-section-bg)' }}
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xl" style={{ background: 'var(--tg-secondary-bg)' }}>
-        {assembly.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL
-          <img src={assembly.photoUrl} alt={assembly.name} className="h-full w-full object-contain" />
-        ) : (
-          '🏭'
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{assembly.name}</p>
-        <p className="text-xs" style={{ color: 'var(--tg-hint)' }}>
-          {assembly.article ? `${assembly.article} · ` : ''}{assembly.componentCount} компонентів
-        </p>
-      </div>
-      <span style={{ color: 'var(--tg-hint)' }}>›</span>
-    </button>
+      media={
+        <Thumb
+          src={assembly.photoUrl}
+          alt={assembly.name}
+          fallback={<AssemblyIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />}
+        />
+      }
+      title={assembly.name}
+      subtitle={`${assembly.article ? `${assembly.article} · ` : ''}${assembly.componentCount} компонентів`}
+    />
   );
 }

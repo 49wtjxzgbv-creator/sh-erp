@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useState } from 'react';
 import { MobileSheet } from './mobile-sheet';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Section, FieldRow, FIELD_INPUT_CLASS } from './inset-list';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useCategories, useCreateCandidate } from './use-sourcing-app';
 
@@ -94,80 +94,72 @@ export function AddCandidateSheet({
     }
   }
 
-  const fieldStyle = { background: 'var(--tg-secondary-bg)', borderColor: 'transparent', color: 'var(--tg-text)' };
-
   return (
     <MobileSheet open={open} onOpenChange={(o) => !o && onClose()} title="Додати постачальника">
-      <div className="space-y-3 pb-4">
-        {fixedCategory ? (
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Категорія</p>
-            <p className="rounded-lg p-2.5 text-sm" style={fieldStyle}>{fixedCategory.name}</p>
-          </div>
-        ) : (
-          <div>
-            <label htmlFor={categoryFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Категорія *</label>
-            <select
-              id={categoryFieldId}
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-lg border p-2.5 text-sm"
-              style={fieldStyle}
-            >
-              <option value="">— Оберіть категорію —</option>
-              {categories?.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
+      <div className="space-y-5">
+        <Section title="Основне">
+          {fixedCategory ? (
+            <FieldRow label="Категорія">
+              <p className="sa-subhead text-right">{fixedCategory.name}</p>
+            </FieldRow>
+          ) : (
+            <FieldRow label="Категорія *" htmlFor={categoryFieldId}>
+              <select
+                id={categoryFieldId}
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className={FIELD_INPUT_CLASS}
+                style={{ color: categoryId ? 'var(--tg-text)' : 'var(--tg-hint)' }}
+              >
+                <option value="">Оберіть</option>
+                {categories?.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </FieldRow>
+          )}
+          <FieldRow label="Назва *" htmlFor={nameFieldId}>
+            <input id={nameFieldId} value={name} onChange={(e) => setName(e.target.value)} placeholder="ТОВ «Метиз Капітал»" className={FIELD_INPUT_CLASS} />
+          </FieldRow>
+        </Section>
 
-        <div>
-          <label htmlFor={nameFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Назва *</label>
-          <Input id={nameFieldId} value={name} onChange={(e) => setName(e.target.value)} placeholder="напр. ТОВ «Метиз Капітал»" />
-        </div>
+        <Section title="Контакти">
+          <FieldRow label="Область" htmlFor={regionFieldId}>
+            <input id={regionFieldId} value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Хмельницька обл." className={FIELD_INPUT_CLASS} />
+          </FieldRow>
+          <FieldRow label="Місто" htmlFor={locationFieldId}>
+            <input id={locationFieldId} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="м. Хмельницький" className={FIELD_INPUT_CLASS} />
+          </FieldRow>
+          <FieldRow label="Телефон" htmlFor={phoneFieldId}>
+            <input id={phoneFieldId} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380…" inputMode="tel" className={`${FIELD_INPUT_CLASS} sa-num`} />
+          </FieldRow>
+          <FieldRow label="Email" htmlFor={emailFieldId}>
+            <input id={emailFieldId} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="info@…" inputMode="email" className={FIELD_INPUT_CLASS} />
+          </FieldRow>
+          <FieldRow label="Сайт" htmlFor={websiteFieldId}>
+            <input id={websiteFieldId} value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="example.com" className={FIELD_INPUT_CLASS} />
+          </FieldRow>
+        </Section>
 
-        <div>
-          <label htmlFor={regionFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Область</label>
-          <Input id={regionFieldId} value={region} onChange={(e) => setRegion(e.target.value)} placeholder="напр. Хмельницька обл." />
-        </div>
-
-        <div>
-          <label htmlFor={locationFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Місто/адреса</label>
-          <Input id={locationFieldId} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="напр. м. Хмельницький, вул. ..." />
-        </div>
-
-        <div>
-          <label htmlFor={phoneFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Телефон</label>
-          <Input id={phoneFieldId} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380..." inputMode="tel" />
-        </div>
-
-        <div>
-          <label htmlFor={emailFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Email</label>
-          <Input id={emailFieldId} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="info@..." inputMode="email" />
-        </div>
-
-        <div>
-          <label htmlFor={websiteFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Сайт</label>
-          <Input id={websiteFieldId} value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="example.com" />
-        </div>
-
-        <div>
-          <label htmlFor={whatTheyDoFieldId} className="mb-1 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Що роблять</label>
+        {/* Free text gets its own full-width block rather than a right-aligned row — a sentence does not belong in a value slot. */}
+        <div className="px-4">
+          <label htmlFor={whatTheyDoFieldId} className="sa-section-title block px-0">Що роблять</label>
           <textarea
             id={whatTheyDoFieldId}
             value={whatTheyDo}
             onChange={(e) => setWhatTheyDo(e.target.value)}
             rows={2}
-            className="w-full resize-none rounded-lg border p-2.5 text-sm"
-            style={fieldStyle}
+            className="sa-subhead w-full resize-none rounded-[var(--sa-radius)] p-3 outline-none"
+            style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
             placeholder="напр. виробництво стандартних метизів"
           />
         </div>
 
-        <Button className="w-full" onClick={handleSubmit} loading={createCandidate.isPending} disabled={!categoryId || !name.trim()}>
-          Додати
-        </Button>
+        <div className="px-4">
+          <Button className="w-full" onClick={handleSubmit} loading={createCandidate.isPending} disabled={!categoryId || !name.trim()}>
+            Додати
+          </Button>
+        </div>
       </div>
     </MobileSheet>
   );

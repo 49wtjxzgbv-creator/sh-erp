@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { Pencil, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ICON_STROKE } from './icons';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useUpsertNote } from './use-sourcing-app';
 
@@ -43,7 +45,7 @@ export function NoteEditor({ entityType, entityId, note }: { entityType: 'Produc
   if (editing) {
     return (
       <section>
-        <label htmlFor={fieldId} className="mb-1.5 block text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Нотатка команди</label>
+        <label htmlFor={fieldId} className="sa-section-title block px-0">Нотатка команди</label>
         <textarea
           id={fieldId}
           autoFocus
@@ -51,8 +53,8 @@ export function NoteEditor({ entityType, entityId, note }: { entityType: 'Produc
           onChange={(e) => setValue(e.target.value)}
           rows={3}
           maxLength={2000}
-          className="w-full rounded-lg p-2.5 text-sm outline-none"
-          style={{ background: 'var(--tg-secondary-bg)', color: 'var(--tg-text)' }}
+          className="sa-subhead w-full rounded-[var(--sa-radius)] p-3 outline-none"
+          style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
           placeholder="Коротка нотатка, видима всій команді…"
         />
         <div className="mt-1.5 flex gap-2">
@@ -65,20 +67,34 @@ export function NoteEditor({ entityType, entityId, note }: { entityType: 'Produc
 
   if (!note) {
     return (
-      <button type="button" onClick={() => setEditing(true)} className="text-xs" style={{ color: 'var(--tg-link)' }}>
-        ➕ Додати нотатку
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="sa-footnote sa-press flex items-center gap-1.5 font-medium"
+        style={{ color: 'var(--tg-link)' }}
+      >
+        <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+        Додати нотатку
       </button>
     );
   }
 
   return (
     <section>
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase" style={{ color: 'var(--tg-hint)' }}>Нотатка команди</p>
-        {/* "-m-2 p-2" keeps the ✏️ glyph visually unchanged while widening the actual tap target toward the ~44px convention every other icon-only button in this app uses (DocumentPreview/Model3DViewer close buttons). */}
-        <button type="button" onClick={() => setEditing(true)} aria-label="Редагувати нотатку" className="-m-2 rounded-full p-2">✏️</button>
+      <div className="flex items-center justify-between gap-2">
+        <p className="sa-section-title px-0 pb-0">Нотатка команди</p>
+        {/* Tap target stays ~32px (the icon alone would be 16) — the same floor every other icon-only button in this app uses. */}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label="Редагувати нотатку"
+          className="sa-press -mr-1 flex h-8 w-8 items-center justify-center rounded-full"
+          style={{ color: 'var(--tg-link)' }}
+        >
+          <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+        </button>
       </div>
-      <p className="whitespace-pre-wrap rounded-lg p-2.5 text-sm" style={{ background: 'var(--tg-secondary-bg)' }}>{note}</p>
+      <p className="sa-subhead mt-1.5 whitespace-pre-wrap rounded-[var(--sa-radius)] p-3" style={{ background: 'var(--sa-surface)' }}>{note}</p>
     </section>
   );
 }

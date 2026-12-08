@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { Box } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PhotoLightbox } from '../../photo-lightbox';
 import { useAssembly, useAssemblyProducts, useBulkTranslate, type ProductFilter } from '../../use-sourcing-app';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { useScreenTitle } from '../../screen-title';
 import { ProductRow } from '../../product-row';
 import { ProductSheet } from '../../product-sheet';
 import { CandidateSheet } from '../../candidate-sheet';
 import { ProductFilterChips } from '../../product-filter-chips';
+import { SearchField, StickyToolbar } from '../../search-field';
+import { TranslateAllButton } from '../../translate-all-button';
+import { Section } from '../../inset-list';
+import { EmptyState } from '../../empty-state';
+import { Pager } from '../../pager';
 import { Model3DViewer } from '../../model-3d-viewer';
+import { ICON_STROKE, AssemblyIcon, SearchIcon } from '../../icons';
 
 /** "пошук товарів не по категоріям а по виробах... відкриваємо [специфікацію] і у нас весь список товарів які в неї входять" (2026-11-10) — same list/sheet shape as categories/[id]/page.tsx, just backed by a flattened BOM instead of a sourcing category. */
 export default function AssemblyProductsPage() {
@@ -35,47 +41,67 @@ export default function AssemblyProductsPage() {
   const { data, isLoading } = useAssemblyProducts(params.id, search, page, filter);
   const { translateAll, progress } = useBulkTranslate();
 
+  useScreenTitle(assembly?.name);
+
   // Scroll-to-top on page change — see categories/[id]/page.tsx's own comment.
   useEffect(() => {
     document.getElementById('sourcing-app-scroll')?.scrollTo({ top: 0 });
   }, [page]);
 
   return (
-    <div className="flex h-full flex-col">
-      {/* "вгорі фото виробу артикул назва і написано що цей виріб складається з таких компонентів" (2026-11-25) — dropping straight into the flat parts list with no context for which виріб this even is. NOT part of the sticky bar below — this scrolls away normally, same as any page header. */}
+    <div className="pb-4">
+      {/*
+        "вгорі фото виробу артикул назва і написано що цей виріб складається
+        з таких компонентів" (2026-11-25) — dropping straight into the flat
+        parts list with no context for which виріб this even is. NOT part of
+        the sticky bar below — this scrolls away normally.
+
+        2026-12-08: a proper hero. The photo went 64px → 96px and the name
+        is set at title size, because this header answers "which виріб am I
+        looking at" and it was previously the same 14px as every row under
+        it.
+      */}
       {assembly && (
-        <div className="flex items-center gap-3 border-b p-4" style={{ borderColor: 'color-mix(in srgb, var(--tg-hint) 15%, transparent)' }}>
-          {/* "також щоб можна було відкрити фото виробу та 3д модель" (2026-11-25) — same tap-to-zoom / "🧊 3D" badge pattern as product-sheet.tsx's own photo. */}
-          <div className="relative h-16 w-16 shrink-0">
+        <div className="flex items-start gap-3.5 px-4 pb-4">
+          <div className="relative h-24 w-24 shrink-0">
             <button
               type="button"
               onClick={() => assembly.photoUrl && setShowAssemblyPhoto(true)}
-              className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg"
-              style={{ background: 'var(--tg-secondary-bg)' }}
+              className="sa-press flex h-24 w-24 items-center justify-center overflow-hidden rounded-[var(--sa-radius)]"
+              style={{ background: 'var(--sa-surface)', color: 'var(--tg-hint)' }}
               disabled={!assembly.photoUrl}
+              aria-label={assembly.photoUrl ? 'Відкрити фото виробу' : undefined}
             >
               {assembly.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL
                 <img src={assembly.photoUrl} alt={assembly.name} className="h-full w-full object-contain" />
               ) : (
-                <span className="text-2xl">🏭</span>
+                <AssemblyIcon className="h-8 w-8" strokeWidth={ICON_STROKE} aria-hidden />
               )}
             </button>
+            {/* "також щоб можна було відкрити фото виробу та 3д модель" (2026-11-25) — a real labelled badge now, not a 🧊 emoji: a tappable control should say what it does. */}
             {assembly.modelUrl && (
               <button
                 type="button"
                 onClick={() => setShowAssembly3d(true)}
-                className="absolute -right-1.5 -top-1.5 flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold shadow-md"
-                style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)' }}
-                aria-label="3D"
+                className="sa-press absolute -bottom-1.5 -right-1.5 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold"
+                style={{ background: 'var(--tg-button)', color: 'var(--tg-button-text)', boxShadow: '0 2px 8px rgba(0,0,0,0.25)' }}
               >
-                🧊
+                <Box className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                3D
               </button>
             )}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{assembly.article ? `${assembly.article} — ` : ''}{assembly.name}</p>
-            <p className="mt-0.5 text-xs" style={{ color: 'var(--tg-hint)' }}>Цей виріб складається з таких компонентів:</p>
+          <div className="min-w-0 flex-1 pt-0.5">
+            {assembly.article && (
+              <p className="sa-footnote sa-num font-semibold" style={{ color: 'var(--tg-hint)' }}>
+                {assembly.article}
+              </p>
+            )}
+            <p className="sa-title3">{assembly.name}</p>
+            <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
+              {data ? `${data.total} ${data.total === 1 ? 'компонент' : 'компонентів'} у специфікації` : 'Складається з компонентів:'}
+            </p>
           </div>
         </div>
       )}
@@ -86,66 +112,47 @@ export default function AssemblyProductsPage() {
         <Model3DViewer src={assembly.modelUrl} onClose={() => setShowAssembly3d(false)} adaptiveFraming />
       )}
 
-      <div className="sticky top-0 z-10" style={{ background: 'var(--tg-bg)' }}>
-        <div className="p-3 pb-2">
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(0);
-            }}
-            placeholder="Пошук за артикулом або назвою…"
-          />
-        </div>
-        <div className="flex items-center gap-2 px-3 pb-2">
-          <div className="flex-1 overflow-x-auto">
-            <ProductFilterChips value={filter} onChange={(next) => { setFilter(next); setPage(0); }} />
+      <StickyToolbar>
+        <SearchField
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPage(0);
+          }}
+          placeholder="Артикул або назва"
+        />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ProductFilterChips
+              value={filter}
+              onChange={(next) => {
+                setFilter(next);
+                setPage(0);
+              }}
+            />
           </div>
           {data && data.items.length > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0"
-              disabled={Boolean(progress)}
-              onClick={() => translateAll(data.items.map((p) => p.name))}
-            >
-              {progress ? `… ${progress.done}/${progress.total}` : '🇺🇦 Перекласти всі'}
-            </Button>
+            <TranslateAllButton progress={progress} onClick={() => translateAll(data.items.map((p) => p.name))} />
           )}
         </div>
-      </div>
+      </StickyToolbar>
 
-      <div className="flex-1">
-        {isLoading ? (
-          <div className="space-y-2 p-3">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-16 w-full" />
-          </div>
-        ) : !data || data.items.length === 0 ? (
-          <p className="p-6 text-center text-sm" style={{ color: 'var(--tg-hint)' }}>Нічого не знайдено.</p>
-        ) : (
-          <>
+      {isLoading ? (
+        <div className="px-3">
+          <Skeleton className="h-[222px] w-full rounded-[var(--sa-radius)]" />
+        </div>
+      ) : !data || data.items.length === 0 ? (
+        <EmptyState icon={SearchIcon} text="Нічого не знайдено" hint={search ? `За запитом «${search}» у цьому виробі немає компонентів.` : 'За цим фільтром тут немає компонентів.'} />
+      ) : (
+        <>
+          <Section>
             {data.items.map((product) => (
               <ProductRow key={product.id} product={product} onClick={() => setSelectedProductId(product.id)} />
             ))}
-            {(page > 0 || data.hasMore) && (
-              <div className="flex items-center justify-center gap-2 p-3">
-                {page > 0 && (
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p - 1)}>
-                    ⬅️ Попередні
-                  </Button>
-                )}
-                {data.hasMore && (
-                  <Button variant="outline" size="sm" onClick={() => setPage((p) => p + 1)}>
-                    Наступні ➡️
-                  </Button>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+          </Section>
+          <Pager page={page} hasMore={data.hasMore} total={data.total} pageSize={data.pageSize} onChange={setPage} />
+        </>
+      )}
 
       <ProductSheet
         productId={selectedProductId}
