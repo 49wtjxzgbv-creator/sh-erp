@@ -20,9 +20,17 @@ import { AiContentPart, AiGenerateResult, AiMessage, AiProviderException, AiProv
  *    standing instructions as something the user just said.
  *  - Tool results are `tool_result` blocks keyed by `tool_use_id`. The port
  *    has no id concept (Gemini pairs functionCall/functionResponse by
- *    position), so ids are synthesised deterministically per conversion and
- *    matched back the same way DeepSeekAdapter synthesises OpenAI's
- *    `tool_call_id`.
+ *    position), so ids are synthesised here and matched back the same way
+ *    DeepSeekAdapter synthesises OpenAI's `tool_call_id`: by REMEMBERING
+ *    the ids emitted for the preceding assistant turn and consuming them,
+ *    in order, for the responses that follow.
+ *
+ *    The first version paired by part index instead — `call_<turn>_<part>`
+ *    on both sides — which silently desynchronised the moment a model turn
+ *    opened with text, because then the calls sit at part 1..n while the
+ *    responses start at part 0. Anthropic returns text before tool_use
+ *    almost every time, so that was wrong in the common case rather than
+ *    an edge case; caught 2026-12-08 by replaying the real shape.
  */
 @Injectable()
 export class ClaudeAdapter implements AiProviderPort {
@@ -41,11 +49,6 @@ export class ClaudeAdapter implements AiProviderPort {
     return Number(process.env.AI_CLAUDE_MAX_TOKENS || 2048);
   }
 
-  /** Stable per-position id, so a `tool_result` can be matched to its `tool_use` without the port carrying ids. */
-  private toolUseId(turnIndex: number, partIndex: number): string {
-    return `call_${turnIndex}_${partIndex}`;
-  }
-
   private toAnthropic(contents: AiMessage[]): { system?: string; messages: Array<Record<string, unknown>> } {
     const working = [...contents];
     let system: string | undefined;
@@ -60,9 +63,16 @@ export class ClaudeAdapter implements AiProviderPort {
     }
 
     const messages: Array<Record<string, unknown>> = [];
-    working.forEach((message, turnIndex) => {
+    // Ids emitted by the most recent assistant turn, waiting to be claimed
+    // by the tool results that answer them.
+    let pendingToolUseIds: string[] = [];
+    let idCounter = 0;
+
+    working.forEach((message) => {
+      let responseIndex = 0;
       const blocks: Array<Record<string, unknown>> = [];
-      message.parts.forEach((part, partIndex) => {
+      const turnToolUseIds: string[] = [];
+      message.parts.forEach((part) => {
         if (part.text) blocks.push({ type: 'text', text: part.text });
         if (part.inlineData) {
           // Gemini takes any attachment as inline bytes; Anthropic splits
@@ -77,19 +87,24 @@ export class ClaudeAdapter implements AiProviderPort {
           });
         }
         if (part.functionCall) {
+          const id = `call_${idCounter++}`;
+          turnToolUseIds.push(id);
           blocks.push({
             type: 'tool_use',
-            id: this.toolUseId(turnIndex, partIndex),
+            id,
             name: part.functionCall.name,
             input: part.functionCall.args ?? {},
           });
         }
         if (part.functionResponse) {
-          // The matching tool_use sits in the PREVIOUS turn at the same part
-          // index — the positional pairing the port relies on throughout.
+          // Claims the next unanswered call from the preceding assistant
+          // turn. Falls back to a fresh id only if a caller sends a
+          // response with no call before it — malformed input that
+          // Anthropic will reject anyway, but which must not crash here.
+          const id = pendingToolUseIds[responseIndex++] ?? `call_${idCounter++}`;
           blocks.push({
             type: 'tool_result',
-            tool_use_id: this.toolUseId(turnIndex - 1, partIndex),
+            tool_use_id: id,
             content: JSON.stringify(part.functionResponse.response ?? {}),
           });
         }
@@ -97,6 +112,10 @@ export class ClaudeAdapter implements AiProviderPort {
       if (blocks.length > 0) {
         messages.push({ role: message.role === 'model' ? 'assistant' : 'user', content: blocks });
       }
+      // A turn that made calls hands its ids to the next turn; a turn that
+      // answered them clears the slate.
+      if (turnToolUseIds.length > 0) pendingToolUseIds = turnToolUseIds;
+      else if (responseIndex > 0) pendingToolUseIds = [];
     });
 
     return { system, messages };

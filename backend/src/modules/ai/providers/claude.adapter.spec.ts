@@ -97,6 +97,67 @@ describe('ClaudeAdapter (2026-12-07)', () => {
    * synthesised ids MUST line up across the two turns, which is the one
    * thing that can silently break the whole tool loop.
    */
+  /**
+   * The shape Anthropic actually returns: a sentence, THEN the calls. The
+   * first version of this adapter keyed ids on the part index, so the
+   * leading text pushed every call one slot right while the responses
+   * still started at slot 0 — every id off by one, and Anthropic rejects
+   * the whole request. Found 2026-12-08 by replaying this exact shape.
+   */
+  it('pairs results to calls when the model turn opens with text', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent(
+      [
+        { role: 'user', parts: [{ text: 'системний' }] },
+        { role: 'user', parts: [{ text: 'питання' }] },
+        {
+          role: 'model',
+          parts: [
+            { text: 'Шукаю…' },
+            { functionCall: { name: 'searchProducts', args: {} } },
+            { functionCall: { name: 'listSuppliers', args: {} } },
+          ],
+        },
+        {
+          role: 'user',
+          parts: [
+            { functionResponse: { name: 'searchProducts', response: {} } },
+            { functionResponse: { name: 'listSuppliers', response: {} } },
+          ],
+        },
+      ],
+      'k',
+    );
+
+    const blocks = JSON.parse(fetchMock.mock.calls[0][1].body).messages.flatMap((m: any) => m.content);
+    const useIds = blocks.filter((b: any) => b.type === 'tool_use').map((b: any) => b.id);
+    const resultIds = blocks.filter((b: any) => b.type === 'tool_result').map((b: any) => b.tool_use_id);
+    expect(useIds).toHaveLength(2);
+    expect(resultIds).toEqual(useIds);
+  });
+
+  /** Two rounds of tool use in one conversation must not reuse ids across rounds. */
+  it('keeps ids distinct across successive tool rounds', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
+    await adapter.generateContent(
+      [
+        { role: 'user', parts: [{ text: 'системний' }] },
+        { role: 'user', parts: [{ text: 'питання' }] },
+        { role: 'model', parts: [{ functionCall: { name: 'a', args: {} } }] },
+        { role: 'user', parts: [{ functionResponse: { name: 'a', response: {} } }] },
+        { role: 'model', parts: [{ functionCall: { name: 'b', args: {} } }] },
+        { role: 'user', parts: [{ functionResponse: { name: 'b', response: {} } }] },
+      ],
+      'k',
+    );
+
+    const blocks = JSON.parse(fetchMock.mock.calls[0][1].body).messages.flatMap((m: any) => m.content);
+    const useIds = blocks.filter((b: any) => b.type === 'tool_use').map((b: any) => b.id);
+    const resultIds = blocks.filter((b: any) => b.type === 'tool_result').map((b: any) => b.tool_use_id);
+    expect(new Set(useIds).size).toBe(2);
+    expect(resultIds).toEqual(useIds);
+  });
+
   it('pairs a functionResponse back to the tool_use id of the previous turn', async () => {
     fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ok' }] }));
     await adapter.generateContent(

@@ -88,6 +88,41 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
     expect(secondMessages[3].parts[0].functionResponse.name).toBe('searchProducts');
   });
 
+  /**
+   * Found in production (2026-12-08), not by review: DeepSeek rejected a
+   * real question with "tool_call_ids did not have response messages:
+   * call_2". Its adapter claims the ids of an assistant turn's calls on
+   * the FIRST message carrying responses, so one-response-per-message
+   * left every call after the first unanswered. The guard that matters is
+   * that N results arrive as ONE message of N parts, in call order.
+   */
+  it('returns every tool result in a single message, in call order', async () => {
+    adapter.generateContent
+      .mockResolvedValueOnce({
+        message: {
+          role: 'model',
+          parts: [
+            { text: 'Дивлюсь…' },
+            { functionCall: { name: 'searchProducts', args: { query: '0013' } } },
+            { functionCall: { name: 'listSuppliers', args: {} } },
+            { functionCall: { name: 'getOutreachStatus', args: {} } },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({ message: { role: 'model', parts: [{ text: 'Готово.' }] } });
+
+    await service.ask(identity, 'Дай зведення');
+
+    const secondCall = adapter.generateContent.mock.calls[1][0];
+    const responseMessages = secondCall.filter((m: any) => m.parts.some((p: any) => p.functionResponse));
+    expect(responseMessages).toHaveLength(1);
+    expect(responseMessages[0].parts.map((p: any) => p.functionResponse.name)).toEqual([
+      'searchProducts',
+      'listSuppliers',
+      'getOutreachStatus',
+    ]);
+  });
+
   /** A broken tool must degrade into "I could not look that up", not a 500 for the whole question. */
   it('reports a failing tool back to the model instead of throwing', async () => {
     sourcingAppService.getStatusOverview.mockRejectedValue(new Error('db down'));

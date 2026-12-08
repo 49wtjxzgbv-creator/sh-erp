@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CodedBadRequestException } from '../../common/api-exceptions';
-import { AiMessage, AiToolDeclaration } from '../ai/providers/ai-provider.port';
+import { AiContentPart, AiMessage, AiToolDeclaration } from '../ai/providers/ai-provider.port';
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { SourcingAppService } from './sourcing-app.service';
 
@@ -216,6 +216,23 @@ export class SourcingAssistantService {
       // thoughtSignature (see AiContentPart's own comment).
       messages.push({ role: 'model', parts: result.message.parts ?? [] });
 
+      /*
+       * ALL tool results go back in ONE message, in call order.
+       *
+       * Found in production (2026-12-08): DeepSeek rejected a real
+       * question with "tool_call_ids did not have response messages:
+       * call_2". Its adapter remembers the ids of the calls in the
+       * assistant turn and consumes them on the FIRST message that
+       * carries responses, so sending one response per message left
+       * every call after the first unanswered. OpenAI-shaped APIs
+       * reject that outright, and Gemini's own shape is one turn
+       * carrying every response anyway — so this is simply the correct
+       * shape, not a DeepSeek workaround.
+       *
+       * Order matters and is preserved: every adapter pairs these
+       * positionally.
+       */
+      const responses: AiContentPart[] = [];
       for (const part of calls) {
         const call = part.functionCall!;
         const tool = byName.get(call.name);
@@ -229,9 +246,10 @@ export class SourcingAssistantService {
           this.logger.warn(`Tool ${call.name} failed: ${err instanceof Error ? err.message : err}`);
           response = { error: 'Не вдалося отримати ці дані.' };
         }
-        // Tool results go back as role 'user' — see AiMessage's own comment.
-        messages.push({ role: 'user', parts: [{ functionResponse: { name: call.name, response } }] });
+        responses.push({ functionResponse: { name: call.name, response } });
       }
+      // Tool results go back as role 'user' — see AiMessage's own comment.
+      messages.push({ role: 'user', parts: responses });
     }
 
     return { answer: 'Забагато кроків пошуку — спробуйте сформулювати питання конкретніше.', usedTools };
