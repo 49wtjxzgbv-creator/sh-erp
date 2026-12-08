@@ -49,3 +49,35 @@ export function describeCadName(nodeName: string): string {
   }
   return withoutArticle;
 }
+
+/**
+ * A CAD name that identifies nothing: a placeholder the modelling tool
+ * wrote because nobody named the solid. "Твердое тело1", "Solid3",
+ * "config0", "Компонент1".
+ *
+ * This is NOT cosmetic. Measured on the live 3.7 m conveyor model: the
+ * twelve largest meshes in it — the main frame at 10 004 vertices
+ * included — are ALL "Твердое тело1". They are the easiest things to hit
+ * with a finger, so even though such parts are only 8% of the model's
+ * meshes, most taps land on one. Treating them as ordinary names sent
+ * them to the catalogue matcher, which of course found nothing, and the
+ * screen answered "Твердое тело1 — немає в каталозі" over and over.
+ *
+ * TWO WRONG VERSIONS PRECEDED THIS ONE, both written without a test:
+ *
+ *  - `тверд[ео]\s*т[іе]л[оа]` — built for Ukrainian "тверде тіло" and
+ *    silently missed the Russian "Твердое тело", which is what the files
+ *    actually contain: after "твердо" comes another "е".
+ *  - `тверд\w*` — in JavaScript `\w` is ASCII-only, even under the `u`
+ *    flag, so it matches no Cyrillic at all.
+ *
+ * Hence `\p{L}` and the `u` flag, and hence the test file beside this
+ * one listing every real placeholder observed in the production models.
+ */
+const PLACEHOLDER_NAME = /^(solid|body|part|mesh|node|config|sheet|component|компонент|тв[её]рд\p{L}*\s*т[іеё]л\p{L}*)[\s_.-]*\d*$/iu;
+
+/** True when a CAD name actually says which part this is, rather than being a placeholder or empty. */
+export function identifiesAPart(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length > 0 && !PLACEHOLDER_NAME.test(trimmed);
+}

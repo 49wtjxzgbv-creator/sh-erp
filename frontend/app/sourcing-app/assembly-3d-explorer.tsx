@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getTelegramWebApp } from './telegram-webapp';
-import { describeCadName } from './cad-part-name';
+import { describeCadName, identifiesAPart } from './cad-part-name';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
 
@@ -63,28 +63,6 @@ const EXPLODE_SPREAD = 4;
 
 /** Degenerate extents (a perfectly flat assembly) must not divide by zero or send a part to infinity. */
 const MIN_EXTENT = 1e-6;
-
-/**
- * A CAD name that identifies nothing — "Твердое тело1", "Solid3",
- * "config0", or simply empty.
- *
- * These exist because not every model here came from STEP. A STEP file
- * carries an assembly tree with real component names, and
- * `step-convert-child.js` passes them into the GLB. A `.glb` exported
- * straight out of some CAD tools carries none: measured across this
- * company's twelve assembly models, eleven are 0–11% unnamed, and one —
- * a directly-uploaded .glb — is 1332 of 1332, i.e. 100%.
- *
- * Worth detecting rather than ignoring, because on such a model every
- * single tap reports "not in the catalogue", which reads as the feature
- * being broken rather than as the file carrying no names.
- */
-const GENERIC_NAME = /^(solid|body|part|mesh|node|config|sheet|компонент|тверд[ео]\s*т[іе]л[оа])[\s_-]*\d*$/i;
-
-function identifiesAPart(name: string): boolean {
-  const trimmed = name.trim();
-  return trimmed.length > 0 && !GENERIC_NAME.test(trimmed);
-}
 
 /** Below this share of identifiable names the model is treated as nameless as a whole — there is no point offering tap-to-identify when almost nothing can answer. */
 const USABLE_NAME_SHARE = 0.3;
@@ -460,7 +438,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
                       </span>
                     </div>
                   </>
-                ) : (
+                ) : identifiesAPart(selected.nodeName) ? (
                   <>
                     {/* An honest dead end. The name is still shown — it is
                         what the designer called the part, and it is enough
@@ -472,6 +450,24 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
                       Ця деталь із CAD не зіставилась із жодною позицією каталогу.
                       {' '}
                       <span className="sa-num">{selected.count}</span> шт у моделі.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    {/* The part carries a placeholder like "Твердое тело1"
+                        — the modelling tool's own default, not a name.
+                        Echoing it back reads as a bug; saying what is
+                        actually true does not. Measured on the live
+                        conveyor: the twelve BIGGEST parts are all
+                        placeholders, so this is the branch a finger lands
+                        on most often. */}
+                    <div className="sa-micro">деталь без назви</div>
+                    <p className="text-[16px] font-semibold leading-[21px] tracking-[-0.2px]">Назву не задано в CAD</p>
+                    <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
+                      Конструктор не назвав цю деталь у моделі — там стоїть службова заглушка
+                      («{selected.nodeName.trim() || '—'}»), тож упізнати її за моделлю неможливо.
+                      {' '}
+                      <span className="sa-num">{selected.count}</span> шт у виробі.
                     </p>
                   </>
                 )}
