@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X, Loader2, RotateCcw } from 'lucide-react';
+import { X, Loader2, RotateCcw, Eye } from 'lucide-react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -184,10 +184,16 @@ export function Assembly3DExplorer({
   const [focusMissing, setFocusMissing] = useState(false);
   /** CAD names of the parts touching the picked one — the outlined ones, listed below the card so "what do I bolt this to" has an answer in words too. */
   const [neighbourNames, setNeighbourNames] = useState<string[]>([]);
+  /** "лише вузол": everything that is not the picked part or its neighbours is hidden outright. */
+  const [isolated, setIsolated] = useState(false);
   /** Assigned inside the scene effect, because highlighting and moving the camera both need objects that only exist in that closure. */
   const focusPartRef = useRef<((part: ScenePart) => void) | null>(null);
   /** Restores the opening view — see its assignment in the load handler. */
   const resetViewRef = useRef<(() => void) | null>(null);
+  /** Highlights a part WITHOUT flying the camera — see its assignment in the load handler. */
+  const selectPartRef = useRef<((part: ScenePart) => void) | null>(null);
+  /** Hides or restores everything that is not the picked part or its neighbours. */
+  const isolateRef = useRef<((on: boolean) => void) | null>(null);
   /** The whole model's centre, so deselecting can hand the pivot back to it. */
   const modelCentreRef = useRef<THREE.Vector3 | null>(null);
 
@@ -199,6 +205,21 @@ export function Assembly3DExplorer({
   // when a stale fixture answered this route with `{}` and the optional
   // chain stopped one level too early.
   const product = selected ? matched?.items?.find((m) => m.rawName === selected.nodeName)?.product ?? null : null;
+  /**
+   * Tapping a neighbour chip moves the SELECTION, not the screen. Opening
+   * the product card from here was the first attempt and the user threw
+   * it out: the card closes the viewer, so every tap cost the camera
+   * angle, the zoom and the explode. Now a chip walks you across the
+   * joint and the card stays one deliberate tap away on the part itself.
+   */
+  const selectByNodeName = useCallback((nodeName: string) => {
+    const part = partsRef.current.find((p) => p.nodeName === nodeName);
+    if (!part) return;
+    selectPartRef.current?.(part);
+    setSelected(part);
+    getTelegramWebApp()?.HapticFeedback.impactOccurred('light');
+  }, []);
+
   /** The outlined neighbours resolved to catalogue rows, capped so the list stays a glance rather than a second specification. */
   const neighbours = neighbourNames
     .slice(0, MAX_NEIGHBOUR_ROWS)
@@ -228,13 +249,27 @@ export function Assembly3DExplorer({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     mount.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const key = new THREE.DirectionalLight(0xffffff, 1.1);
+    /*
+     * Three lights and filmic tone mapping instead of two flat ones. A
+     * CAD model has no textures and no shadows — everything it reads as
+     * comes from shading alone, and with a key and a fill the faces
+     * pointing away from both went uniformly dark, which is where parts
+     * started merging into one silhouette. The rim light separates them;
+     * ACES tone mapping keeps the bright faces from clipping to white now
+     * that the parts carry colour.
+     */
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const key = new THREE.DirectionalLight(0xffffff, 1.05);
     key.position.set(1, 2, 1.5);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.4);
     fill.position.set(-1, -0.5, -1);
     scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+    rim.position.set(-0.6, 0.8, -1.4);
+    scene.add(rim);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -279,6 +314,14 @@ export function Assembly3DExplorer({
     const ghosted = new Set<THREE.Mesh>();
     /** Silhouettes drawn over the neighbours — parented to their mesh, so they follow the explode, and thrown away on the next pick. */
     const outlines: THREE.LineSegments[] = [];
+    /** The meshes touching the picked part. Kept so "лише вибране" can hide everything else outright rather than merely fading it. */
+    const neighbourMeshes = new Set<THREE.Mesh>();
+    /** Whether far parts are hidden entirely. Lives here, not in React state, because the render loop and `highlight` both read it. */
+    let isolating = false;
+
+    function applyIsolation() {
+      for (const mesh of ghosted) mesh.visible = !isolating || neighbourMeshes.has(mesh);
+    }
 
     function clearOutlines() {
       for (const outline of outlines) {
@@ -340,8 +383,13 @@ export function Assembly3DExplorer({
       setNeighbourNames([]);
       for (const mesh of highlighted) restore(mesh);
       highlighted.clear();
-      for (const mesh of ghosted) restore(mesh);
+      for (const mesh of ghosted) {
+        restore(mesh);
+        // Nothing stays hidden once there is no selection to isolate.
+        mesh.visible = true;
+      }
       ghosted.clear();
+      neighbourMeshes.clear();
     }
 
     /**
@@ -370,6 +418,7 @@ export function Assembly3DExplorer({
           ghosted.add(mesh);
           // Deduped by NAME: two bolts of the same kind against the same
           // bracket are one line in the list, not two.
+          if (adjacent) neighbourMeshes.add(mesh);
           if (adjacent && identifiesAPart(other.nodeName)) neighbours.add(other.nodeName);
           if (adjacent && outlined < MAX_NEIGHBOUR_OUTLINES) {
             const outline = new THREE.LineSegments(
@@ -389,6 +438,7 @@ export function Assembly3DExplorer({
         highlighted.add(mesh);
       }
       setNeighbourNames([...neighbours]);
+      applyIsolation();
       highlightedAt = performance.now();
     }
 
@@ -522,6 +572,30 @@ export function Assembly3DExplorer({
           controls.update();
         };
 
+        /*
+         * "не треба щоб картка деталі відкривалась при натисканні, а треба
+         * щоб підсвічувалось у 3д моделі, бо відкривається картка товару і
+         * весь 3д перегляд збивається" (2026-12-09). Picking a neighbour
+         * keeps the camera exactly where it is — same angle, same zoom —
+         * and only moves the pivot onto the new part. That is what makes
+         * it possible to walk an assembly joint by joint instead of
+         * leaving the viewer and coming back to a reset view.
+         */
+        selectPartRef.current = (part) => {
+          const anchor = part.meshes.reduce<{ mesh: THREE.Mesh; distance: number } | null>((best, mesh) => {
+            const distance = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()).distanceTo(controls.target);
+            return !best || distance < best.distance ? { mesh, distance } : best;
+          }, null);
+          if (!anchor) return;
+          highlight(part, anchor.mesh);
+          orbitAround(new THREE.Box3().setFromObject(anchor.mesh).getCenter(new THREE.Vector3()));
+        };
+
+        isolateRef.current = (on) => {
+          isolating = on;
+          applyIsolation();
+        };
+
         focusPartRef.current = (part) => {
           cancelPivot();
           /*
@@ -599,6 +673,7 @@ export function Assembly3DExplorer({
       if (!hit) {
         clearHighlight();
         setSelected(null);
+        setIsolated(false);
         // Nothing picked means nothing to spin around — back to the виріб
         // as a whole, so the pivot never strands itself on a part the user
         // has already dismissed.
@@ -667,6 +742,8 @@ export function Assembly3DExplorer({
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
       focusPartRef.current = null;
+      selectPartRef.current = null;
+      isolateRef.current = null;
       resetViewRef.current = null;
       // Geometries and materials are not garbage-collected with the scene —
       // they hold GPU buffers. A Mini App that opens several models in one
@@ -739,9 +816,38 @@ export function Assembly3DExplorer({
             <p className="sa-micro">{nameless ? 'Модель без назв деталей' : 'Торкніться деталі'}</p>
             <div className="flex items-center gap-2">
               {/* The way back from any view, however the fingers got there — including the part-focused one, which is deliberately not the opening shot. */}
+              {/*
+                A buried part stays buried even behind ghosts: on a dense
+                assembly the faint layers still pile up into fog. One tap
+                takes everything but the part and what it touches off the
+                screen entirely — the view a fitter wants.
+              */}
+              {selected && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !isolated;
+                    setIsolated(next);
+                    isolateRef.current?.(next);
+                    getTelegramWebApp()?.HapticFeedback.impactOccurred('light');
+                  }}
+                  aria-pressed={isolated}
+                  className="sa-press flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold"
+                  style={
+                    isolated
+                      ? { background: 'var(--tg-button)', color: 'var(--tg-button-text)' }
+                      : { background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }
+                  }
+                >
+                  <Eye className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                  Лише вузол
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
+                  setIsolated(false);
+                  isolateRef.current?.(false);
                   resetViewRef.current?.();
                   setSelected(null);
                   setFocusMissing(false);
@@ -940,9 +1046,8 @@ export function Assembly3DExplorer({
                   <button
                     key={nodeName}
                     type="button"
-                    disabled={!neighbour || !onOpenProduct}
-                    onClick={() => neighbour && onOpenProduct?.(neighbour.id)}
-                    className="sa-press shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
+                    onClick={() => selectByNodeName(nodeName)}
+                    className="sa-press shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold"
                     style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-text)' }}
                   >
                     <span className="sa-num">{neighbour ? neighbour.article : describeCadName(nodeName).slice(0, 14)}</span>
