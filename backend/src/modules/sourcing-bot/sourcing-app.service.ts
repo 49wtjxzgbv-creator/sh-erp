@@ -209,7 +209,7 @@ export class SourcingAppService {
     identity: ResolvedSourcingIdentity,
     entityType: 'Product' | 'Assembly',
     entityId: string,
-  ): Promise<{ modelUrl: string | null; documents: Array<{ id: string; name: string; url: string }> }> {
+  ): Promise<{ modelUrl: string | null; arModelUrl: string | null; documents: Array<{ id: string; name: string; url: string }> }> {
     const byEntityId = await this.filesService.listForEntities(
       { userId: identity.userId, companyId: identity.companyId },
       entityType,
@@ -222,7 +222,14 @@ export class SourcingAppService {
       const url = file.optimizedDownloadUrl ?? file.mobileOptimizedDownloadUrl ?? file.convertedDownloadUrl ?? (/\.glb$/i.test(file.originalName) ? file.downloadUrl : undefined);
       // `convertedDownloadUrl` is set by StepConversionService and nothing
       // else, so it is exactly the "this GLB came from a STEP" flag.
-      return url ? [{ id: file.id, url, fromStep: Boolean(file.convertedDownloadUrl) }] : [];
+      //
+      // AR gets its OWN variant, and must: `optimizedDownloadUrl` carries
+      // EXT_mesh_gpu_instancing, which model-viewer's bundled USDZExporter
+      // silently flattens to a single copy of each repeated part — an
+      // assembly missing every duplicate bolt in iOS Quick Look. See
+      // GlbOptimizationService's header for the full finding. Falls back to
+      // the ordinary model only when no AR variant was generated.
+      return url ? [{ id: file.id, url, arUrl: file.arOptimizedDownloadUrl ?? file.convertedDownloadUrl ?? url, fromStep: Boolean(file.convertedDownloadUrl) }] : [];
     });
     // A STEP-derived model outranks a directly-uploaded .glb no matter which
     // was uploaded later. MEASURED over all 60 production assembly models
@@ -235,13 +242,14 @@ export class SourcingAppService {
     // winner was whichever file happened to be uploaded last.
     const model = models.find((m) => m.fromStep) ?? models[0];
     const modelUrl = model?.url ?? null;
+    const arModelUrl = model?.arUrl ?? null;
     const modelFileId = model?.id ?? null;
 
     const documents = files
       .filter((f) => f.id !== modelFileId && /\.(pdf|dxf)$/i.test(f.originalName))
       .map((f) => ({ id: f.id, name: f.originalName, url: f.downloadUrl }));
 
-    return { modelUrl, documents };
+    return { modelUrl, arModelUrl, documents };
   }
 
   private toPriceList(product: Record<string, unknown>): ProductRow['prices'] {
@@ -391,7 +399,7 @@ export class SourcingAppService {
       if (!assembly || assembly.deletedAt) throw new CodedNotFoundException('SOURCING_ASSEMBLY_NOT_FOUND', 'Assembly not found.');
       const photoUrlByAssemblyId = await this.photoUrlsByEntityId(tx, identity, 'Assembly', 'ASSEMBLY_PHOTO', [assembly.id]);
       // "також щоб можна було відкрити фото виробу та 3д модель" (2026-11-25)
-      const { modelUrl } = await this.findModelAndDocuments(identity, 'Assembly', assembly.id);
+      const { modelUrl, arModelUrl } = await this.findModelAndDocuments(identity, 'Assembly', assembly.id);
       return {
         id: assembly.id,
         name: assembly.name,
@@ -399,6 +407,7 @@ export class SourcingAppService {
         componentCount: assembly._count.components,
         photoUrl: photoUrlByAssemblyId.get(assembly.id) ?? null,
         modelUrl,
+        arModelUrl,
       };
     });
   }
@@ -613,7 +622,7 @@ export class SourcingAppService {
       const pendingProposalBySupplierId = new Map(pendingProposals.map((p) => [p.supplierId, p]));
 
       const photoUrls = await this.allPhotoUrlsForProduct(tx, identity, product.id);
-      const { modelUrl, documents } = await this.findModelAndDocuments(identity, 'Product', product.id);
+      const { modelUrl, arModelUrl, documents } = await this.findModelAndDocuments(identity, 'Product', product.id);
 
       const candidates = product.sourcingCategoryId
         ? await tx.sourcingCandidateSupplier.findMany({
@@ -643,11 +652,11 @@ export class SourcingAppService {
       // "нотатки до товару/постачальника... видимий усій команді" (2026-11-10)
       const noteByProductId = await this.notesByEntityId(tx, 'Product', [product.id]);
 
-      return { product, supplierLinks, photoUrls, modelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId };
+      return { product, supplierLinks, photoUrls, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId };
     });
 
     if (!result) throw new CodedNotFoundException('SOURCING_PRODUCT_NOT_FOUND', 'Product not found.');
-    const { product, supplierLinks, photoUrls, modelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId } = result;
+    const { product, supplierLinks, photoUrls, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId } = result;
 
     return {
       id: product.id,
@@ -656,6 +665,7 @@ export class SourcingAppService {
       nameUk: product.nameUk,
       photoUrls,
       modelUrl,
+      arModelUrl,
       documents,
       prices: this.toPriceList(product),
       weightKg: priceNumber(product.weightPerUnitKg),

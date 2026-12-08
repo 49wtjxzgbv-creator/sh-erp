@@ -87,7 +87,29 @@ interface ScenePart {
   count: number;
 }
 
-export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: string; onClose: () => void; onOpenProduct?: (productId: string) => void }) {
+/**
+ * How far the model opens up when a part is focused FROM the parts list
+ * (2026-12-09 — the reverse of tap-a-part-learn-its-name). A part sitting
+ * inside the frame cannot be seen highlighted while the assembly is shut,
+ * so focusing it opens the machine part-way first.
+ */
+const FOCUS_EXPLODE = 0.35;
+
+/** Focus frames a sphere this many times the part's own radius, so the part arrives centred but still surrounded by what it bolts to. Framing it alone would answer "what does it look like" — the question here is "where does it sit". */
+const FOCUS_CONTEXT = 3;
+
+export function Assembly3DExplorer({
+  src,
+  onClose,
+  onOpenProduct,
+  focusProductId,
+}: {
+  src: string;
+  onClose: () => void;
+  onOpenProduct?: (productId: string) => void;
+  /** "показати цю деталь у виробі" — a catalogue product id to find, highlight and fly to as soon as the scene and the name matching are both ready. */
+  focusProductId?: string | null;
+}) {
   /*
    * The canvas host is held in STATE via a callback ref, not a plain ref
    * (2026-12-08, found by opening this on a real model and watching the
@@ -108,6 +130,12 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
   const [partNames, setPartNames] = useState<string[]>([]);
   /** True when the loaded model carries no usable part names at all — see GENERIC_NAME. */
   const [nameless, setNameless] = useState(false);
+  /** Set once the scene is built; `partsRef` is a ref, so nothing else would tell the focus effect below that there is anything to search. */
+  const [sceneReady, setSceneReady] = useState(false);
+  /** The requested part was asked for but is not in this model — said out loud rather than leaving the viewer looking like it ignored the tap. */
+  const [focusMissing, setFocusMissing] = useState(false);
+  /** Assigned inside the scene effect, because highlighting and moving the camera both need objects that only exist in that closure. */
+  const focusPartRef = useRef<((part: ScenePart) => void) | null>(null);
 
   // Resolved once the scene is parsed: every part name in the model,
   // matched in ONE request rather than one per tap.
@@ -130,6 +158,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
 
   useEffect(() => {
     if (!mount) return;
+    setSceneReady(false);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, mount.clientWidth / mount.clientHeight, 0.1, 10000);
@@ -295,7 +324,41 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
         camera.updateProjectionMatrix();
         controls.target.copy(centre);
         controls.update();
+
+        focusPartRef.current = (part) => {
+          highlight(part);
+          /*
+           * Frame ONE copy, not the union of all of them — caught by
+           * running this on the real conveyor before shipping it. A part
+           * repeated along a 3.7 m machine (the drive gear sits at both
+           * ends; the carrying roller appears 18 times) has a combined
+           * bounding box the size of the whole viріб, so "frame the part"
+           * framed the entire model and the focus did nothing visible.
+           * The copy nearest to where the user is already looking is the
+           * one that moves the camera least.
+           */
+          const nearest = part.meshes.reduce<{ mesh: THREE.Mesh; distance: number } | null>((best, mesh) => {
+            const distance = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()).distanceTo(controls.target);
+            return !best || distance < best.distance ? { mesh, distance } : best;
+          }, null);
+          if (!nearest) return;
+          const bounds = new THREE.Box3().setFromObject(nearest.mesh);
+          const partCentre = bounds.getCenter(new THREE.Vector3());
+          const partRadius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, MIN_EXTENT);
+          const framing = cameraFraming(partRadius * FOCUS_CONTEXT, camera.fov, camera.aspect);
+          // Keep whatever direction the user is already looking from —
+          // flying to a fixed angle would throw away their orientation.
+          const heading = camera.position.clone().sub(controls.target).normalize();
+          camera.position.copy(partCentre).addScaledVector(heading, framing.distance);
+          camera.near = framing.near;
+          camera.far = framing.far;
+          camera.updateProjectionMatrix();
+          controls.target.copy(partCentre);
+          controls.update();
+        };
+
         setLoading(false);
+        setSceneReady(true);
       },
       undefined,
       () => {
@@ -361,6 +424,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       controls.dispose();
+      focusPartRef.current = null;
       // Geometries and materials are not garbage-collected with the scene —
       // they hold GPU buffers. A Mini App that opens several models in one
       // session leaks a model's worth of VRAM per open without this.
@@ -386,6 +450,33 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
   useEffect(() => {
     applyExplode(explode);
   }, [explode, applyExplode]);
+
+  /*
+   * "показати цю деталь у виробі" (2026-12-09). Runs when the scene AND
+   * the catalogue matching are both in — the matching is a network round
+   * trip, so on a cold open this effect fires twice: once with nothing to
+   * match against, once for real. That is also why `focusMissing` is only
+   * raised after `matched` has actually arrived; raising it on the first
+   * pass would flash "not in this model" at every single focus.
+   */
+  useEffect(() => {
+    if (!focusProductId || !sceneReady) return;
+    const names = matched?.items?.filter((item) => item.product?.id === focusProductId).map((item) => item.rawName) ?? [];
+    const part = names.length > 0 ? partsRef.current.find((p) => names.includes(p.nodeName)) : undefined;
+    if (!part) {
+      if (matched) setFocusMissing(true);
+      return;
+    }
+    setFocusMissing(false);
+    // Applied directly as well as through state: the explode effect above
+    // runs on the NEXT commit, and focusing must measure a part that has
+    // already moved to its exploded position.
+    applyExplode(FOCUS_EXPLODE);
+    setExplode(FOCUS_EXPLODE);
+    setSelected(part);
+    focusPartRef.current?.(part);
+    getTelegramWebApp()?.HapticFeedback.impactOccurred('light');
+  }, [focusProductId, sceneReady, matched, applyExplode]);
 
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
@@ -446,6 +537,21 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
               behind this one already shows is the real answer to "з чого
               складений виріб".
             */}
+            {/*
+              Asked to show a part that this model does not contain —
+              normal, not an error: the ERP specification is maintained by
+              hand and can list a part the CAD model never had (or the
+              model is an older revision). Saying which is impossible, so
+              it says only what is certain.
+            */}
+            {focusMissing && !selected && (
+              <div className="sa-card p-3.5">
+                <p className="sa-subhead font-semibold">Цієї деталі немає в моделі</p>
+                <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
+                  У специфікації вона є, а в 3D-файлі — ні. Таке буває, коли модель старішої редакції, ніж специфікація.
+                </p>
+              </div>
+            )}
             {nameless ? (
               <div className="sa-card p-3.5">
                 <p className="sa-subhead font-semibold">Ця модель збережена без назв деталей</p>

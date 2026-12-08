@@ -110,6 +110,8 @@ export interface AssemblySummary {
 /** The parts-list screen's own richer header fetch (`useAssembly`, 2026-11-25) — same fields as `AssemblySummary` plus a 3D model URL, which the list view never needs (no per-row "🧊 3D" badge — see AssemblyCard). */
 export interface AssemblyDetail extends AssemblySummary {
   modelUrl: string | null;
+  /** The AR-specific variant of the same file (2026-12-09 — "поставити виріб у цеху в натуральну величину"): de-instanced, because model-viewer's USDZ exporter drops every repeated part of an instanced GLB. Null only when the виріб has no model at all. */
+  arModelUrl: string | null;
 }
 
 export interface ProductListResponse {
@@ -156,6 +158,8 @@ export interface ProductDetail {
   photoUrls: string[];
   /** Presigned .glb URL if this product has a usable 3D model among its PRODUCT_DOCUMENT files (2026-11-10 — "і 3д") — null when none exists. */
   modelUrl: string | null;
+  /** The AR-specific variant of that same file — see AssemblyDetail.arModelUrl. */
+  arModelUrl: string | null;
   /** PDF/DXF files among this product's PRODUCT_DOCUMENT files (2026-11-10 — "щоб у картку товару підтягувався пдф файл і dxf якщо вони є"), excluding whichever file `modelUrl` itself came from. */
   documents: Array<{ id: string; name: string; url: string }>;
   prices: PriceEntry[];

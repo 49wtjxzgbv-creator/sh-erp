@@ -7,6 +7,7 @@ import { MobileSheet } from './mobile-sheet';
 import { PriceChips } from './price-chips';
 import { StatusPill } from './status-pill';
 import { Model3DViewer } from './model-3d-viewer';
+import { ArViewButton } from './ar-view-button';
 import { DocumentPreview } from './document-preview';
 import { AddCandidateSheet } from './add-candidate-sheet';
 import { NoteEditor } from './note-editor';
@@ -24,10 +25,13 @@ export function ProductSheet({
   productId,
   onClose,
   onOpenCandidate,
+  onShowInAssembly,
 }: {
   productId: string | null;
   onClose: () => void;
   onOpenCandidate: (candidateId: string) => void;
+  /** Only passed from a виріб's own parts list (2026-12-09): opens that виріб's 3D model with THIS part highlighted. Undefined everywhere else — a category or search result has no виріб to show it inside. */
+  onShowInAssembly?: () => void;
 }) {
   const router = useRouter();
   const { data: product, isLoading } = useProductDetail(productId);
@@ -118,6 +122,29 @@ export function ProductSheet({
                 </button>
               )}
             </div>
+
+            {/*
+              "при натисканні на деталь щоб показувало зі складу виробу"
+              worked one way round only — tap a part in 3D, get its card.
+              This is the other direction, which is the question actually
+              asked on a parts list: where does this thing sit?
+            */}
+            {(onShowInAssembly || product.arModelUrl) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                {onShowInAssembly && (
+                  <button
+                    type="button"
+                    onClick={onShowInAssembly}
+                    className="sa-press flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-text)' }}
+                  >
+                    <Box className="h-3 w-3" strokeWidth={2.25} aria-hidden />
+                    Показати у виробі
+                  </button>
+                )}
+                {product.arModelUrl && <ArViewButton src={product.arModelUrl} label="AR 1:1" />}
+              </div>
+            )}
 
             {product.photoUrls.length > 1 && (
               <div className="mt-2.5 flex gap-2 overflow-x-auto">

@@ -229,6 +229,43 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.documents).toEqual([]);
     });
 
+    /**
+     * AR (2026-12-09) gets the de-instanced variant, never the ordinary
+     * optimized one. `optimizedDownloadUrl` carries EXT_mesh_gpu_instancing,
+     * which model-viewer's USDZ exporter flattens to ONE copy of each
+     * repeated part — iOS Quick Look would show an assembly missing every
+     * duplicate bolt (the 2026-10-10 "440158 відображається в ар
+     * неправильно" finding; see GlbOptimizationService).
+     */
+    it('serves the de-instanced variant for AR and the optimized one for the viewer', async () => {
+      tx.product.findUnique.mockResolvedValue({ id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null, germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null });
+      filesService.listForEntities.mockResolvedValue({
+        p1: [{
+          id: 'f1',
+          originalName: 'part.glb',
+          downloadUrl: 'https://example.test/part.glb',
+          optimizedDownloadUrl: 'https://example.test/part-optimized.glb',
+          arOptimizedDownloadUrl: 'https://example.test/part-ar.glb',
+        }],
+      });
+
+      const result = await service.getProductDetail(identity as any, 'p1');
+
+      expect(result.modelUrl).toBe('https://example.test/part-optimized.glb');
+      expect(result.arModelUrl).toBe('https://example.test/part-ar.glb');
+    });
+
+    it('falls back to the ordinary model for AR when no de-instanced variant was generated', async () => {
+      tx.product.findUnique.mockResolvedValue({ id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null, germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null });
+      filesService.listForEntities.mockResolvedValue({
+        p1: [{ id: 'f1', originalName: 'part.glb', downloadUrl: 'https://example.test/part.glb' }],
+      });
+
+      const result = await service.getProductDetail(identity as any, 'p1');
+
+      expect(result.arModelUrl).toBe('https://example.test/part.glb');
+    });
+
     it('pulls in PDF/DXF documents (2026-11-10 — "щоб у картку товару підтягувався пдф файл і dxf") without listing the model file again as a document', async () => {
       tx.product.findUnique.mockResolvedValue({ id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null, germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null });
       filesService.listForEntities.mockResolvedValue({
@@ -330,7 +367,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       const result = await service.getAssembly(identity as any, 'asm1');
 
       expect(tx.assembly.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'asm1' } }));
-      expect(result).toEqual({ id: 'asm1', name: 'Моноблок А', article: 'M-A', componentCount: 7, photoUrl: 'https://example.test/photo.jpg', modelUrl: null });
+      expect(result).toEqual({ id: 'asm1', name: 'Моноблок А', article: 'M-A', componentCount: 7, photoUrl: 'https://example.test/photo.jpg', modelUrl: null, arModelUrl: null });
     });
 
     it('resolves a 3D model URL when the assembly has a usable ASSEMBLY_DOCUMENT .glb — "також щоб можна було відкрити фото виробу та 3д модель" (2026-11-25)', async () => {

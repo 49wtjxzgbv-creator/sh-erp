@@ -18,6 +18,7 @@ import { Section } from '../../inset-list';
 import { EmptyState } from '../../empty-state';
 import { Pager } from '../../pager';
 import { Assembly3DExplorer } from '../../assembly-3d-explorer';
+import { ArViewButton } from '../../ar-view-button';
 import { ICON_STROKE, AssemblyIcon, SearchIcon } from '../../icons';
 
 /** "пошук товарів не по категоріям а по виробах... відкриваємо [специфікацію] і у нас весь список товарів які в неї входять" (2026-11-10) — same list/sheet shape as categories/[id]/page.tsx, just backed by a flattened BOM instead of a sourcing category. */
@@ -32,6 +33,8 @@ export default function AssemblyProductsPage() {
   // "також щоб можна було відкрити фото виробу та 3д модель" (2026-11-25)
   const [showAssemblyPhoto, setShowAssemblyPhoto] = useState(false);
   const [showAssembly3d, setShowAssembly3d] = useState(false);
+  /** Set when the explorer is opened FROM a part's card, so it knows which part to fly to (2026-12-09). Cleared on close so reopening the viewer by itself starts neutral. */
+  const [focusProductId, setFocusProductId] = useState<string | null>(null);
 
   // "натискаємо повернутись назад то має повертатися у попереднє меню а не
   // на головне" (2026-11-10) — see categories/[id]/page.tsx's own comment.
@@ -102,6 +105,18 @@ export default function AssemblyProductsPage() {
             <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
               {data ? `${data.total} ${data.total === 1 ? 'компонент' : 'компонентів'} у специфікації` : 'Складається з компонентів:'}
             </p>
+            {/*
+              "поставити виріб у цеху в натуральну величину" (2026-12-09).
+              Next to the виріб's own identity rather than on the photo:
+              the photo already carries the 3D badge, and two overlapping
+              pills on a 96px thumbnail is a worse target than one clear
+              row here. Hidden on desktop by the button itself.
+            */}
+            {assembly.arModelUrl && (
+              <div className="mt-2 flex">
+                <ArViewButton src={assembly.arModelUrl} label="Показати в цеху (AR)" />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -116,9 +131,14 @@ export default function AssemblyProductsPage() {
       {assembly?.modelUrl && showAssembly3d && (
         <Assembly3DExplorer
           src={assembly.modelUrl}
-          onClose={() => setShowAssembly3d(false)}
+          focusProductId={focusProductId}
+          onClose={() => {
+            setShowAssembly3d(false);
+            setFocusProductId(null);
+          }}
           onOpenProduct={(productId) => {
             setShowAssembly3d(false);
+            setFocusProductId(null);
             setSelectedProductId(productId);
           }}
         />
@@ -170,6 +190,15 @@ export default function AssemblyProductsPage() {
         productId={selectedProductId}
         onClose={() => setSelectedProductId(null)}
         onOpenCandidate={(candidateId) => setSelectedCandidateId(candidateId)}
+        onShowInAssembly={
+          assembly?.modelUrl && selectedProductId
+            ? () => {
+                setFocusProductId(selectedProductId);
+                setSelectedProductId(null);
+                setShowAssembly3d(true);
+              }
+            : undefined
+        }
       />
       <CandidateSheet candidateId={selectedCandidateId} onClose={() => setSelectedCandidateId(null)} />
     </div>
