@@ -101,8 +101,8 @@ const NEIGHBOUR_REACH = 0.4;
  */
 const NEIGHBOUR_MIN_REACH = 0.015;
 
-/** Ceiling on neighbour rows listed under the card. The outlines can carry more than a reader can take in; eight is a glance. */
-const MAX_NEIGHBOUR_ROWS = 8;
+/** Ceiling on neighbour chips. They scroll sideways in one line, so this is about how far a thumb should have to swipe, not about height. */
+const MAX_NEIGHBOUR_ROWS = 10;
 
 /** Ceiling on outlined neighbours. Edge extraction is per-geometry work; a pathological model where everything touches everything must not stall the frame. */
 const MAX_NEIGHBOUR_OUTLINES = 40;
@@ -921,30 +921,31 @@ export function Assembly3DExplorer({
               list costs no extra request.
             */}
             {selected && neighbours.length > 0 && (
-              <div className="sa-card overflow-hidden">
-                <p className="sa-micro px-3.5 pb-1.5 pt-3">Поруч у виробі</p>
+              /*
+               * ONE LINE, scrolling sideways — not a list.
+               *
+               * The first version was eight stacked rows, and the user
+               * threw it straight out: "займає дуже багато місця і 3д
+               * модель майже не видно... це не на компютері і екрани не
+               * великі". Correct — the model is the screen's whole point
+               * and the panel under it was eating ~300 px of a phone for
+               * context nobody asked to read in full. A chip carries the
+               * article, which is the orderable identity, and opens the
+               * full card on tap; the rest stays in the outlines, where it
+               * costs no height at all.
+               */
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5" style={{ scrollbarWidth: 'none' }}>
+                <span className="sa-micro shrink-0">Поруч</span>
                 {neighbours.map(({ nodeName, product: neighbour }) => (
                   <button
                     key={nodeName}
                     type="button"
                     disabled={!neighbour || !onOpenProduct}
                     onClick={() => neighbour && onOpenProduct?.(neighbour.id)}
-                    className="sa-press flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left disabled:cursor-default"
-                    style={{ borderTop: '1px solid var(--sa-separator)' }}
+                    className="sa-press shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold disabled:opacity-60"
+                    style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-text)' }}
                   >
-                    <span className="min-w-0">
-                      {neighbour ? (
-                        <>
-                          <span className="sa-micro sa-num">{neighbour.article}</span>
-                          <span className="sa-footnote block truncate">{neighbour.nameUk || neighbour.name}</span>
-                        </>
-                      ) : (
-                        <span className="sa-footnote block truncate" style={{ color: 'var(--tg-hint)' }}>{describeCadName(nodeName)}</span>
-                      )}
-                    </span>
-                    {neighbour?.weightKg != null && (
-                      <span className="sa-micro sa-num shrink-0" style={{ color: 'var(--tg-hint)' }}>{formatWeightKg(neighbour.weightKg)}</span>
-                    )}
+                    <span className="sa-num">{neighbour ? neighbour.article : describeCadName(nodeName).slice(0, 14)}</span>
                   </button>
                 ))}
               </div>
