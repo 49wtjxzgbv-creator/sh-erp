@@ -25,12 +25,26 @@ import { getTelegramWebApp } from './telegram-webapp';
  * iOS gets AR Quick Look (model-viewer converts the .glb to .usdz in the
  * browser), Android gets Scene Viewer through an `intent://` handoff.
  *
- * UNVERIFIED ON A REAL PHONE AT THE TIME OF WRITING: whether Telegram's
- * in-app webview permits that handoff at all. It is a native hand-off out
- * of the webview, and Telegram may simply swallow it. Hence the explicit
- * failure path below — if `activateAR()` throws or does nothing, the user
- * gets told, rather than a dead button.
+ * IT DOES NOT WORK INSIDE TELEGRAM — reported on a real phone the day
+ * this shipped ("нічого не відбувається після натискання показати в
+ * цеху"), and the silence is the giveaway: nothing threw, nothing opened.
+ * Two ways that happens, and neither raises an error:
+ *
+ *  - `activateAR()` is a no-op whenever `canActivateAR` is false, which
+ *    is how model-viewer reports "this browser cannot do AR";
+ *  - the handoff itself is a jump OUT of the webview into a system app
+ *    (Scene Viewer through `intent://`, or AR Quick Look), which an
+ *    embedded browser is free to swallow.
+ *
+ * So the button no longer trusts it. It checks `canActivateAR` first, and
+ * after calling `activateAR()` it checks whether this page actually went
+ * away — if AR really launched, the document stops being visible. When
+ * neither holds, it offers /ar, which Telegram's `openLink` opens in the
+ * device's real browser, where the same handoff just works.
  */
+
+/** How long to wait before concluding that AR never launched. Generous: Scene Viewer takes a moment to come up on a mid-range phone, and a false "did not work" is worse than a slow one. */
+const HANDOFF_GRACE_MS = 2500;
 
 /** Bounds the wait even if NEITHER `load` nor `error` ever fires — the ERP button hit exactly that with a stalled fetch. */
 const LOAD_TIMEOUT_MS = 25_000;
@@ -47,7 +61,7 @@ function ensureModelViewerRegistered(): Promise<void> {
   return modelViewerReady;
 }
 
-export function ArViewButton({ src, label = 'AR' }: { src: string; label?: string }) {
+export function ArViewButton({ src, label = 'AR', title }: { src: string; label?: string; title?: string }) {
   const ref = useRef<ModelViewerElement | null>(null);
   const loadedSrcRef = useRef<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -95,15 +109,38 @@ export function ArViewButton({ src, label = 'AR' }: { src: string; label?: strin
         }
       }
 
+      if (!element.canActivateAR) {
+        openInBrowser();
+        return;
+      }
+
       await element.activateAR();
       telegram?.HapticFeedback.impactOccurred('medium');
+
+      // AR launching means this page goes to the background. Still being
+      // the visible document after the grace period means the handoff was
+      // swallowed — Telegram's webview does exactly that.
+      await new Promise((resolve) => setTimeout(resolve, HANDOFF_GRACE_MS));
+      if (document.visibilityState === 'visible') openInBrowser();
     } catch {
-      // A device with no ARCore/ARKit, or a webview that refuses the
-      // handoff. Saying so beats a button that silently does nothing.
-      telegram?.showAlert('Цей телефон або Telegram не відкриває AR. Спробуйте відкрити застосунок у браузері.');
+      openInBrowser();
     } finally {
       setPreparing(false);
     }
+  }
+
+  /** Telegram's `openLink` leaves the Mini App for the system browser, which is the one place this reliably works. */
+  function openInBrowser() {
+    const telegram = getTelegramWebApp();
+    const target = `${window.location.origin}/ar?src=${encodeURIComponent(src)}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
+    const ask = 'Telegram не відкриває доповнену реальність у собі. Відкрити модель у браузері телефона?';
+    if (telegram?.showConfirm) {
+      telegram.showConfirm(ask, (confirmed) => {
+        if (confirmed) telegram.openLink(target);
+      });
+      return;
+    }
+    window.open(target, '_blank', 'noopener');
   }
 
   return (

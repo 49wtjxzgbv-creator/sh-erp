@@ -142,7 +142,7 @@ export function ProductSheet({
                     Показати у виробі
                   </button>
                 )}
-                {product.arModelUrl && <ArViewButton src={product.arModelUrl} label="AR 1:1" />}
+                {product.arModelUrl && <ArViewButton src={product.arModelUrl} label="AR 1:1" title={product.name} />}
               </div>
             )}
 

@@ -114,7 +114,7 @@ export default function AssemblyProductsPage() {
             */}
             {assembly.arModelUrl && (
               <div className="mt-2 flex">
-                <ArViewButton src={assembly.arModelUrl} label="Показати в цеху (AR)" />
+                <ArViewButton src={assembly.arModelUrl} label="Показати в цеху (AR)" title={assembly.name} />
               </div>
             )}
           </div>
