@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Script from 'next/script';
 import { usePathname } from 'next/navigation';
 import { getTelegramWebApp, isLargeScreenDevice } from './telegram-webapp';
@@ -9,6 +9,7 @@ import { useTelegramSafeArea } from './use-telegram-safe-area';
 import { useMe, isNotPairedError } from './use-sourcing-app';
 import { NotPairedScreen } from './not-paired-screen';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Logo } from '@/components/domain/shell/logo';
 import { BottomTabBar } from './bottom-tab-bar';
 import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
 
@@ -44,8 +45,14 @@ function routeTitle(pathname: string): string {
 /** Only the four tab roots get the big title; a detail screen is reached FROM one, so it keeps the compact bar — same as iOS, where a pushed screen never shows a large title. */
 const LARGE_TITLE_ROUTES = new Set(['/sourcing-app', '/sourcing-app/search', '/sourcing-app/suppliers', '/sourcing-app/status', '/sourcing-app/assistant']);
 
-/** Past this many pixels of scroll the large title has left the viewport, so the compact one takes over. Matches the large block's own height. */
-const COLLAPSE_AT = 34;
+/**
+ * Past this many pixels of scroll the large title has left the viewport, so
+ * the compact one takes over. Tracks the large block's real height, which
+ * grew when the greeting came back as its eyebrow (2026-12-08): ~56px
+ * without a greeting, ~74 with one. 48 hands over just as the title starts
+ * leaving, which is also when iOS does it.
+ */
+const COLLAPSE_AT = 48;
 
 /**
  * iOS's large-title bar, in two states.
@@ -69,16 +76,27 @@ function NavBar({ collapsed }: { collapsed: boolean }) {
       }}
     >
       {/*
-        Title only. The first pass also carried "Вітаємо, <name>" and a
-        logo lockup up here; both were dropped in the second pass
-        (2026-12-08). The greeting told the user something they already
-        knew, the logo mark was the one saturated colour on every screen,
-        and together they made the top of the app look like a web page
-        header rather than a title bar. A bar that holds one thing reads
-        as deliberate.
+        Brand left, screen title centred — the layout a real app's header
+        uses, and the reason the brand can come back here after the second
+        pass dropped it ("а як же без лого і привітання", 2026-12-08). The
+        problem was never that the logo existed; it was that a 17px mark
+        plus a bold wordmark floated alone on the right of a bar that was
+        otherwise empty, which reads as a web page's top-right lockup.
+        Anchored left at 15px, against a centred title, it reads as an app
+        identifying itself.
       */}
-      <div className="relative flex h-11 items-center justify-center px-14">
-        <span className="sa-headline truncate transition-opacity duration-200" style={{ opacity: collapsed ? 1 : 0 }}>
+      <div className="relative flex h-11 items-center px-4">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Logo size={15} className="rounded-[4px]" />
+          <span className="sa-micro" style={{ opacity: 0.9 }}>
+            SH ERP
+          </span>
+        </div>
+        {/* Absolutely positioned so the brand's own width can never pull the title off centre. */}
+        <span
+          className="sa-headline pointer-events-none absolute inset-x-24 truncate text-center transition-opacity duration-200"
+          style={{ opacity: collapsed ? 1 : 0 }}
+        >
           {title}
         </span>
       </div>
@@ -86,12 +104,33 @@ function NavBar({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function LargeTitle() {
+/**
+ * The big title at the top of a tab root, with the greeting as its
+ * eyebrow.
+ *
+ * The greeting is back (2026-12-08 — "а як же без лого і привітання") but
+ * as part of ONE lockup, not a second floating element: 13px, muted,
+ * tight under it, so eyebrow and title read as a single block the way a
+ * masthead does. Previously it sat in the nav bar, a bar away from the
+ * title it belonged to, which is what made it look tacked on.
+ *
+ * It shows only on tab roots, and only once the name has actually
+ * arrived — a greeting that pops in a beat late is worse than one that
+ * was never promised.
+ */
+function LargeTitle({ greeting }: { greeting: string | null }) {
   const title = useCurrentScreenTitle();
   return (
-    <h1 className="sa-large-title px-4 pb-2.5 pt-1" style={{ color: 'var(--tg-text)' }}>
-      {title}
-    </h1>
+    <div className="px-4 pb-3 pt-1">
+      {greeting && (
+        <p className="sa-footnote" style={{ color: 'var(--tg-hint)' }}>
+          {greeting}
+        </p>
+      )}
+      <h1 className="sa-large-title" style={{ color: 'var(--tg-text)' }}>
+        {title}
+      </h1>
+    </div>
   );
 }
 
@@ -99,7 +138,17 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
   const [sdkReady, setSdkReady] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
-  const scrollRef = useRef<HTMLElement>(null);
+  /*
+   * The scroll container is held in STATE, not a ref (fixed 2026-12-08,
+   * caught by scrolling the running app and seeing the compact title never
+   * arrive). On first mount this shell renders a loading skeleton and no
+   * `<main>` at all, so a ref was still null when the scroll effect ran —
+   * the effect bailed out, and nothing re-ran it once `<main>` finally
+   * mounted, so the listener was never attached and the large title never
+   * collapsed. A callback ref re-renders when the node appears, which is
+   * exactly the signal the effect needs.
+   */
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   useTelegramTheme(sdkReady);
   useTelegramSafeArea(sdkReady);
@@ -139,11 +188,11 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
   // there immediately rather than fading in after the first scroll.
   useEffect(() => {
     setCollapsed(!showLargeTitle);
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [pathname, showLargeTitle]);
+    scrollEl?.scrollTo({ top: 0 });
+  }, [pathname, showLargeTitle, scrollEl]);
 
   useEffect(() => {
-    const el = scrollRef.current;
+    const el = scrollEl;
     if (!el || !showLargeTitle) return;
     // Passive, and it only ever calls setState when the threshold is
     // actually crossed — a scroll handler that re-renders on every frame is
@@ -152,14 +201,15 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
       const next = el.scrollTop > COLLAPSE_AT;
       setCollapsed((prev) => (prev === next ? prev : next));
     };
+    // Sync once on attach: a screen restored mid-scroll (React Query
+    // serving a warm cache) must not start with a title state that
+    // contradicts where the list actually is.
+    onScroll();
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
-  }, [showLargeTitle]);
+  }, [showLargeTitle, scrollEl]);
 
-  // Still called for its gating side effects, not for a name: the nav bar
-  // stopped greeting the user in the 2026-12-08 pass, but this request is
-  // what decides between the skeleton, the not-paired screen and the app.
-  const { isLoading, error } = useMe(sdkReady);
+  const { data: me, isLoading, error } = useMe(sdkReady);
   const showLoading = !sdkReady || isLoading;
 
   return (
@@ -180,8 +230,8 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
         ) : (
           <ScreenTitleProvider fallback={routeTitle(pathname)}>
             <NavBar collapsed={collapsed} />
-            <main id="sourcing-app-scroll" ref={scrollRef} className="sa-scroll flex-1 overflow-y-auto">
-              {showLargeTitle && <LargeTitle />}
+            <main id="sourcing-app-scroll" ref={setScrollEl} className="sa-scroll flex-1 overflow-y-auto">
+              {showLargeTitle && <LargeTitle greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} />}
               {children}
             </main>
             <BottomTabBar />
