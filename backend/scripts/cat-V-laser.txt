@@ -1,0 +1,17 @@
+4a8a9104-400d-4230-87a1-ff8b037fabaf|264115|U-Blech 3x30x52x2250  m. Aussparung.-Laufr.leiste|Лазермен
+40bae33d-e715-48ed-80b6-e08bb8d7bb1f|264116|Befestigungswinkel  65x40x5x60|Лазермен
+6318f182-46a8-45fe-9414-945880653e8e|266579|Blechbiegeteil; Halter Fach , Höhe ü. Förderb. 24, Mitte  1,5_Standard_Wie bearbeitet_|Лазермен
+19ad2321-42fe-4a01-b85e-4862a6e9781b|279786|U-Blech-3x81x 98x2711|ТОВ "Сторожук"
+11a126fe-fe65-470d-94eb-531afae0b6a8|280572|Blechwinkel-EST  43x43x3x2600 links|Лазермен
+92d0b127-7892-405c-8249-a058093cd3e4|280573|Blechwinkel-EST  43x43x3x2600 rechts|Лазермен
+0f59f83f-be49-4fb5-a8fe-aebd791e8ece|280574|Winkelleiste  60x28x3x2800|Лазермен
+f9f800f7-d8d0-4c2b-b0f2-291ba6dfbf0e|281655|U-Blech; 3x98x173x3661 für Förderband|ТОВ "Сторожук"
+2c1a15d7-ec6b-477f-91d6-b7f15e8cfd8d|288452|U-Blech; 3x98x173x4191 für Förderband|ТОВ "Сторожук"
+63d2704f-4cce-4a52-beb2-2abc5c33a949|291120|U-Blech;  3x98x173x3291  für Förderband|ТОВ "Сторожук"
+eed84746-0feb-40d2-ad4c-f3a29f7437ab|297260|Blechbiegeteil  Bandführung GPK t=2 VA|без постачальника
+e32bd9c7-d519-4b49-9a89-ab2dada39b33|408975|Blechbiegeteil;  4 x 30 x 76 x 10,  2 x Ø8,1|Лазермен
+9a8d84dd-500a-4347-a741-b05c052398ff|409222|U-Blech  3x 81x 98x 2997  für Förderband Durchtr.|ТОВ "Сторожук"
+9b2e103b-031b-45f0-90ed-32770cf22f68|415188|Blechpratze  Befestigung Rollenleiste t=3|без постачальника
+8a2e63e1-17fb-4f24-aeac-b8af289d514f|452021|U-Blech; 3x98x173x4191 für Förderband|ТОВ "Сторожук"
+760aaaf3-03bd-4ef2-99ea-2d1015dde593|452086|Blechbiegeteil; Halter Fach, Höhe ü. Förderb: 15, Mitte: 1,5|Лазермен
+e7861575-12ab-4638-9f80-f9a4b97e4c3a|452405|Blechbiegeteil; 90x85x105x5|Лазермен

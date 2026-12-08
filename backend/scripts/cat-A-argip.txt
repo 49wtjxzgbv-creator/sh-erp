@@ -1,0 +1,110 @@
+c873a599-31a6-43bb-b504-4b926b90856d|002623|Washer 5zn ISO 7089
+2dcbcb75-cd82-449b-9ca4-6bbf9236e4c4|002624|Unterlegscheibe-6.4 zn DIN125_standard
+fd37ac3a-5c35-4bad-97f9-f36377bb5f50|002625|Плоска шайба 16x8,4(M 8)x1,6-200HV оц. DIN 125 A
+589daa99-fcf7-4e91-9491-035b484434bf|004400|SK Schraube M8x16 DIN933/ISO4017
+10ce98b9-4008-43d7-8fa9-3042c913c707|004604|004604-Unterlegscheibe-6.4 zn DIN7349_171
+a2698110-7b9e-4ca3-a102-71abc188412f|004825|004825_ISO 4017 - M8 x 45-Nzn_190
+47dfee35-bf6e-4906-8288-d724ba39e5d5|004923|M5x35 ISO 4762
+d5175eee-90a7-4830-ae3e-da4bfa93ad89|005157|SK Schraube M8x16 DIN933/ 8.4 Din7349
+ce81c753-d8ce-46f9-be2e-81cd9fc1a7a2|006121|M5 ISO 10511
+27132880-d309-40d0-b421-31ff7ac74f34|007386|007386-Passscheibe-8x14x0.5_007386_123
+daba5bd8-6621-416d-b511-bc69c9b4cece|007400|Cаморіз 4х32
+168a5f69-ae71-48e6-a8dc-c5666915f72b|007934|Шпонка А6х6х60
+24610566-cbdd-492a-9474-40c40efd6d5f|008801|008801_ISO 4017 - M12 x 120-Nzn_288
+4ab802c4-f7ea-4763-8964-35050e64a4fa|009033|009033_ISO 10511-M8-Nzn_189
+04ef3104-cd9e-4bf0-8f5e-219a5cc72cf9|009886|009886-Zylinderstift geh 8m6x28_241
+144ef589-d832-4708-9b3b-6c0eda53ef5a|010008|PassfederA6x6x60DIN6885
+e6de9a19-3fb8-4064-846f-ca42c7ee76cd|010541|шайба 3mm ISO4089
+c5ffe136-28ec-4584-b262-d711b8e6e79f|012836|012836_ISO 10511-M12-Nzn_115
+72153da5-6025-49a9-a5f0-41be3279fd02|013211|013211-Zylinderstift geh.;  8,0m 6 x 16_244
+45bc987d-57d5-45cb-9f0e-0fdf05348c21|015108|M3x10
+67713241-fef6-4650-9969-44e9098758ea|016153|Болт з шестигранною головкою M 8x18 8.8 оц. DIN 933
+6454e193-87a0-467f-9fe3-66311349e78b|018185|018185_DIN 7349-13-Stzn_83
+0542d82e-eeda-4397-8c18-d7138255ad38|106260| Шпилька M12x250
+a7191ddb-c012-4b33-82ec-781ec76ced8e|108806|Linsen-Flanschkopf-Schraube; M  8   x 40    ISO 7380  zn
+1e84ef08-6c77-486c-91fe-072305107f27|13211|Zylinderstift geh.;  8,0m 6 x 16
+b717faf9-e9a0-4421-bd83-4a0e23daebca|148946|6-контактний конектор
+d7385b41-934b-439a-8adb-9e30f90a5cd4|161230|161230-Gewindestab M20x245
+7996dc57-3256-4b22-ba5c-de1f0ccc6fe3|165244|Zylinderstift geh 8m 6 x 36_Parallel Pin ISO 8734 - 8 x 35 - A - St
+4b7bcd68-0c99-4508-b9f6-5b2591a6c9c3|204534|Болт  M 6x16-010.9 оц. ISO 7380-2
+11bda8c8-ad81-41c9-a393-438554d470bc|20527|Nutenstein_M8_f_Bosch‐Profil‐10
+dffb78de-1cec-4244-bfda-ce97dd5cc989|206220|NL 3
+14b032ea-3b67-4645-aebf-987d3f915e80|209066|Nordlock Sicherungsscheibe; M  5 zn
+eef7d111-9c75-4aef-9fc6-ac8010660836|209074|209074_Nordlock-NL6_(M 6)
+5ccd9ad8-4602-4d73-a82c-1e8999d6b4ec|21115|Nutenstein M6 einzel; für Bosch-Profil-8_021115
+b8250f88-0b6c-46f1-ba1d-9cf1c51b2892|216178|Linsen-Flanschk-Schr M8x16 ISO898
+97878b71-5594-43fd-8947-86d452353d44|216616|Nordlock Sicherungsscheibe M 8 zn
+08cd38e0-b3b5-4d12-930d-be61b39a10e8|216617|Nordlock Sicherungsscheibe M 10 zn
+ef8c42be-79de-446e-9eda-c6a72489cfa5|217409|217409_Nordlock-NL12_10
+c83a467f-13bb-497e-a0e8-b458f989bcd0|218338|218338_Nordlock-NL20_31
+be8588e2-4440-43a1-8f4d-f303d56f433d|219846|Fastener, Lock Washer, M6, Nord-Lock, Zinc Coated wide/ NL6sp
+dc8cbed3-b1af-4e2a-ac91-c4ed98d5d88b|220428|NL Nordlock Sicherungsscheibe M8sp zn
+cd9559dd-a7aa-46f0-9685-f7d161f439e2|220459|220459_Nordlock-NL10sp_59
+63aa5ec7-4120-4ae9-9ece-b7468ff72fbc|2624|Unterlegscheibe-6.4 zn DIN125_standard
+4cb70cae-2083-4f3f-b6e6-8538e42b25aa|2625|Flat washer M8 DIN125 A ISO 7089
+913529a0-73b2-43df-8a6a-98b1486a2311|266629|Zylinderstift mit Innengewinde 12m6x24 mit M6
+7e6d8563-26be-4bf0-86e3-a660ea0a2f8e|267739|267739_ISO 4017 - M20 x 130-Nzn_27
+1c3243fd-acd2-401c-a2c6-ba4556d6df07|273758|Linsen-Flanschkopf-Schraube; M  8   x 55    ISO 7380  zn
+76c8d7dc-7606-40a8-b3c2-e5a4ab8e5d0d|402034|Sechskantschraube_M12 x 120
+0d5de975-618b-4cff-a82b-7457d24e464b|445580|445580_ISO 7380 - M8 x 60 - 60Nzn_190
+67b151ff-f0fd-4966-a2c8-2fa52e90127b|455229|M8x45 ISO7380
+25812254-e9ae-4240-84c8-d286122a2ee6|455580|M8x60 ISO7380
+3ea1a041-950d-4979-aa97-dd1c0a64942b|4604|Unterlegscheibe-6.4 zn DIN7349
+c12f5a0e-dfce-441d-847d-cd976687aa36|5157|DIN 7349-8.4-Stzn
+aa0d0271-9467-41f9-a7f6-e180c219992e|5507|Sechskantmutter mit Klemmteil ISO 10511; M6 8 verzinkt
+a070dadd-187e-4287-bf8d-0d4421722ffa|7386|Passscheibe-8x14x0.5_007386
+e29ce836-dc65-4cda-b4dd-5c4703dd33e0|9033|SK Mutter selbstsichernd; M8 zn_SK Mutter selbstsichern M8 Zn
+2cf41d17-016a-4497-9dd7-9db6af0a8b89|9886|Zylinderstift geh 8m6x28
+f8e0354e-76ab-4e72-a77c-7bcf764a8b08|K00013|Болт з шестигранною головкою M 8x30-10.9 цинк платковий DIN 933
+e6437387-3e47-40fe-b497-cc18f1dd977a|K00014|SK Schraube_M  8 x 35 - 10.9 zn DIN   933
+01b4d1f3-2b62-46ac-b819-7ccb91058108|K00015|Болт з шестигранною головкою M 8x55-8.8 оц. DIN 933
+e4efc7ef-deeb-4478-a1ac-5943e97ae8cc|K00016|Болт з шестигранною головкою M 8x60 8.8 оц. DIN 933
+503bf5e9-21bd-49e6-a465-dbd5ebc643fe|K00017|Болт з шестигранною головкою M 8x65-8.8 оц. DIN 933
+f63a8d91-0dd9-4635-93b7-d35cc36c3ce3|K00019|K00019-Sechskantschraube_M10 x 20_65
+c1f78c81-8a5b-421f-93b0-ab60ca2501ee|K00023|SK Schraube_M  8 x 20 - 12.9 zn DIN   933
+b3070a7a-c3f2-4c10-b921-340906aac530|K00023.1|Zylinderschraube-M8x20_DIN912
+55465bd9-e5bd-4abb-8967-4b6697048b27|K00024|Болт з шестигранною головкою M 8x25 8.8 оц. DIN 933
+0f82e36c-7a24-4eff-b5af-f1fa53d8c2c8|K00025|SK-Schraube M8x40 DIN933
+f3e81615-5c50-4ddf-8b19-f64655432254|K00030|K00030_ISO 4017 - M10 x 25-Nzn_71
+6fd8e2c2-62ea-4e52-a2ed-d1194da6e5ef|K00031|Sechskantschraube_M10 x 30 10.9
+4080210a-550c-4f23-a6d3-8a8587a605db|K00035|K00035_ISO 4017 - M12 x 45-Nzn_84
+22c353f8-7adc-4614-8f85-b74eb0200be5|K00047|Hex screw; M10 x 70 кгDIN933 ISO 4017
+63183ae2-5e95-4360-b600-79cc46cdfce0|K00048|K00048_ISO 4017 - M12 x 55-Nzn_121
+c10bd493-0c05-43b6-a33f-70e351512594|K00052|M8x50
+6fb20fc3-17bb-4acf-a33d-09a34c609b6a|K00067|K00067-SK Schraube; M 12 x 40 - 12.9        zn_52
+8b2699e9-6a6d-44ab-b454-123558e4dc4b|K00071|Zylinderschraube-DIN912_M6 x 16-12.9  zn_standard
+399863b9-24b9-4e3e-8e4a-bec7e3f3dc4c|K00072|K00072_ISO 4762 M6 x 20 - 20Nzn_117
+9a93b187-66c3-4103-84a6-ec99a626fa73|K00087|Zylinderschraube-M8x20_DIN912
+ae628fb0-466d-4eba-af4e-90ad60668fcc|K00100|Zylinderschraube_M  8 x 25 - 12.9 dacromet DIN912
+9f3269bd-7c1c-4f68-b959-c7b2bb38714d|K00115|Болт з циліндричною головкою і внутрішнім шестигранником повна різьба M 5x12-8.8 оц. ISO 4762
+ab8be244-a554-4b52-87ea-4d06adb679fe|K00117|Zylinderschraube_M5x25-12.9 dacromet DIN912
+09770c17-4e30-4132-b791-d7d1c32af912|K00142|Zylinderschraube_M  5 x 10 - 12.9    dacromet
+38ba87c2-9ace-4a31-9d85-4021a8342dc2|K00149|Zylinderschraube_M8 x 12
+50c4cffb-9aaa-444e-a18e-c346ac55534b|K00200|Innen-Sicherungsring_42x1.75
+1576727d-653c-4ddb-a0da-5cd768c66b42|K00207|Außen-Sicherungsring 15x1
+4a7bd40c-87f2-4585-ba6f-23b2e6e2f803|K00224|Aussen-Sicherungsring 25x1.2_K00224
+299c75f2-118d-49f3-8573-fff9f0515be0|K00252|ISO - 4032 - M8 - D - Nzn
+0a097690-1354-4a19-912d-c9cdd29108ad|K00253|Nut; M 12 - 8 dacromet
+26f0025c-a9a8-485f-9dd9-959f344a30e7|K00254|SK_Mutter_M5 - 8
+2cafb667-1c6d-4f1d-a4ef-608874f977e1|K00262|Sechskantmutter-M20_DIN934
+3cef5738-acf5-4fc7-93a4-c602d0b4dcf7|K00266|M3 ISO4032
+51232c28-5e2c-49ef-828d-8640b0bbadb6|K00285|Linsen-Flanschkopf-Schraube; M  8   x 20    ISO 7380  zn
+e0104813-a116-44c1-ac47-69e205eafd15|K00527|Unterlegscheibe;    23,5x8,4x1,7 zn
+477f4fec-ca50-4179-b8ee-936f41035226|K00529|Flat washer M20 DIN125 A ISO 7089
+822d3447-bba3-485c-8527-f77c480721f6|K00604|K00604_Lock washer Schnorr S - 5sw_197
+4873c023-9a33-4b61-a7cf-eb020e1215b4|K00606|Schnorrscheibe_M8_Défaut
+5851a411-0ee9-40d4-a63b-97b75ccb4e1c|K00606_M5|Schnorrscheibe_M5_Défaut
+3c4b1973-5a7d-4c42-a129-d72792e8dd7e|M10x20|Śruba M10×20-10.9 fl Zn DIN 933
+a07316da-c48f-476a-811c-fccdeba067aa|M12x110|Sechskantschraube-M12x110_DIN933_Sechskantschraube M12x110 DIN933_7029
+5c965fe9-86ef-4144-b540-d8c582ef4381|M12x40_DIN933|Sechskantschraube-M12x40_DIN933
+b7749c99-f751-4b51-8543-b718dd2f9560|M6x12|M 6x12-10.9 без покриття DIN 933
+e70886df-46f9-4f63-b2b3-8eb48256a858|M6x16|Болт  M 6x16-010.9 оц. ISO 7380-2
+34d1e12f-8daf-40da-9c43-5210adbc134e|M8x20_DIN912|Zylinderschraube-M8x20_DIN912
+09442162-a199-4e3a-8571-4bcd71b18782|M 8x30-10.9|Болт з шестигранною головкою M 8x30-10.9 цинк платковий DIN 933
+1f1a4cac-e6bb-485b-8e82-9b4d8573847e|M 8x55-8.8|Болт з шестигранною головкою M 8x55-8.8 оц. DIN 933
+5815e51e-be51-40a3-8ef3-6379d32f4ba9|M 8x65-8.8|Болт з шестигранною головкою M 8x65-8.8 оц. DIN 933
+b641d1e9-0968-4985-a064-f56ba5a75acb|NL 6,5(M 6)|Шайба стопорна NL 6,5(M 6)
+1dcaa0ba-e35e-4bdf-9413-d7b03fb95f6d|Sechskantmutter|Sechskantmutter-M12_DIN934_74
+9978a46a-5415-457e-ba4a-a4b752a19a5a|Zylinderschraube|Zylinderschraube-M8x25_DIN912_6972
+092f321b-54ee-4b5c-8abb-8a0b736fc3e1|К00075|Болт з циліндричною головкою і внутрішнім шестигранником повна різьба M 8x30-8.8 оц. ISO 4762
+bd42b401-cdd4-4055-8d33-93a59fcdc7e9|К00200|Кільце стопорне пружинне J(W) 42x1,75 Фосфатування DIN 472

@@ -1,0 +1,46 @@
+2c7e8f2c-5ca5-4ff4-b57f-abffd3138063|10008|PassfederA6x6x60DIN6885
+53bb6c6e-6cfc-4209-917d-d3253075d8a9|148946|6-контактний конектор
+e6777d7e-db54-497b-ac7c-a4594a0bbff9|244920|Führungswinkel_50x11,5x5x100_Alu
+0e583981-f9f0-4eca-b65b-2e919ad1502c|249662|Impeller, dm 50 x 18, hubl. 22 / ø8, PA with solid rubber
+6f4491b1-3171-46a2-baa8-1239847d6f6d|249915|Flat head screw with slot and shoulder M 6 x 25
+1783fd0e-6e35-4ea2-bc8e-14b072f5c253|252653|Tragrolle_40x74_2xM8i
+e661dece-253d-47e1-9615-e9aed6e89331|255128|Tragrolle_40x73_glatt_Federdr.
+2f7d9a52-f997-4988-8d8a-b46afaf3b915|263803|Stirnzahnrad 23203000 M=2.5  Z=30 nacharbeit 4 x M5 Senkung_Zahnrad mit Flansch
+90a42df5-f0ae-498f-9792-431595f56325|263839|Distanzplatte 60 x 18 x 65
+71528973-74e3-44e0-8c86-1233e92a4d70|263853|Tragrolle D=40mm EL=166mm Stahl vz glatt Feder
+50d26d77-f12d-4e20-9cb6-6ea70e437277|263854|Tragrolle D=40mm EL=166mm Stahl vz 2xM8i
+53902ce2-5533-4da6-980e-d581b587ccad|264072|Befestigungsplatte; 80 x 12 x 75 Alu
+00882d3b-0989-447b-afdd-d3673026d1f3|264084|Antriebsrad; drm   78x  74  ballig   Alu
+57f64845-72f1-49da-b764-1b4358f9947b|271576|Bürstenleiste; 2125 x 20 x 13 mm Borsten 0,25 x 8 mm
+5887418c-3098-4f82-9c85-92de39f761f0|272370|Stirnzahnrad; 23211030  M=2,5  Z=30 gehärtet , Nacharbeit
+8176c8d8-59ab-4725-806b-67d9d8912d56|273677|Umlenkrad-drm78x162  ballig   52K6
+e75b4ef8-d56f-48b8-8334-9c0fa170a8fc|273690|273690-Tragrolle-D=50 EL=166 Stahl-verz. mit 2xM8 u. 1 Bordscheibe_23
+a28b2224-046f-4414-a89d-dbfb61a63385|277058|Stirnzahnrad; 23211030 M-2,5  Z-30 Nacharb.D20H7,Zahnbr.25,geh.
+fe511a72-80a8-4b6e-8964-0cb810aafa8e|277292|Achse; D  15 h 6 x  119    M8i , M8a , SW10
+12265d33-aa0c-42d2-bbbd-18705ab1e588|279787|Umlenkrad; drm   78x 70  ballig   32K6  Alu
+8d788942-c922-48e3-8098-2bfa7196579b|279788|Achse;  D  15-16 h 6 x  75   2x M10i
+c1a655ae-c10c-4db8-9b75-459996808827|279789|Transportband 5670 x  60 mm  H-11EBDT
+94ed3353-cfba-4b43-b3b5-b712cde4fbeb|288171|Antriebsrad; drm 78x163 ballig f. Zahnr.30br.  Alu
+1a080d94-2a9c-41ee-9a50-7da623e64fd2|288172|Stirnzahnrad  M=2.5  Z=30  30breit o. Nabe , 4 x M5 Senkung
+cd399f8b-aac4-4759-92dd-7ae80459540a|288175|Distanzplatte 60 x 25 x 65
+56d14d2d-e930-4b9f-817a-bc7377699c1d|288208|Befestigungsplatte  75 x 15 x 167   2xM8  Alu
+646fd766-1724-41af-9341-ba447ee0b13c|288467|Transportband; 8620 x 146 mm NHM-8EKBV 11-schwarz
+5a0876e1-c2f1-4d15-bd4e-42faab70234c|288482|Transportband; 8620 x 146 mm NAB-12EEDV 11 grün, scharfk.T.
+7e69568f-e41b-48fd-bafa-77bbfdd45f65|404421|Antriebswelle NMS40  drm 25 x  113    d18h9   2xM6i_standard
+09ab21cf-6182-43fe-a105-9d844cbe6f81|404422|Seitenplatte links  100x12x130 zur Befestig. an NMS40
+246e8ff3-e8db-4254-913d-d35bdb180121|404423|Seitenplatte rechts  100x12x130 zur Befestig. an NMS40
+2eb1b25f-fe25-4015-aff1-aee6ea366ccc|406809|Роліки  подвійні 4250
+9300f0a8-b157-43d4-be41-d1007ad23182|409239|409239-Transportband 6242 x  60 mm  H-11EBDT
+2b387ecf-2a35-4f9a-bae0-ed41c47e6850|411553|Halteplatte 105x30x120 Befestig. NMS40 an Förderb. 60br. re.
+0cd703df-1277-493d-a56f-833a04871932|418250|Transportband; 7590 x 146 mm NHM-8EKBV 11-schwarz
+0fd9b72d-cb5f-4526-a956-1969f52250c8|426180|Facing gear; M=2.5, Z=30, finished diameter 42 H7
+b50d93c6-1d59-4051-825b-068b8e783ab9|426354|Mounting plate; 130x20x173. Mount NMS40 to conveyor belt 150br
+5648cbef-5425-42cc-8b42-8d77ac17bebc|426796|Blechbiegeteil Eingreifschutz Zahnradantrieb
+4992b80a-deaa-4855-860b-aa32a4a1ede7|427040|Laserteil Eingreifschutz Zahnradantrieb Glas
+ef69dc2e-437b-4349-a964-26b9a3d8bc39|435951| Stirnzahnrad  M=2.5  Z=40 30breit o. Nabe , 4 x M5 Senkung
+4387ae60-182f-4ab2-9bfe-2757f27e4931|435959|Distanzplatte 60 x 25 x 60
+3a80e757-e3ee-4dce-a066-e89d675491b7|436379|Bürstenleiste; 1860 x 20 x 13 mm Borsten 0,25 x 8 mm
+de0ea511-2de6-4ebd-b408-19ba0ff6cf7f|473690|Tragrolle; D=50mm EL=166mm Stahl-verz., mit 2xM8, 1 Bordsch.
+1289a390-2226-4634-81ad-4e2169d0d015|297874|Brush strip; 2125 x 20 x 13 mm, bristles 0.25 x 6 mm
+31ac56d4-217b-48b3-88e3-90c954049c14|452605|Laser part; protection guard Gear drive
+754d3f35-084d-458e-a624-359c0972785e|452604|Sheet metal bending part; protection guard Gear drive

@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Camera } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearch, useBulkTranslate, type ProductFilter } from '../use-sourcing-app';
 import { ProductRow } from '../product-row';
@@ -12,11 +10,10 @@ import { ProductFilterChips } from '../product-filter-chips';
 import { SearchField, StickyToolbar } from '../search-field';
 import { Section } from '../inset-list';
 import { EmptyState } from '../empty-state';
-import { ICON_STROKE, SearchIcon } from '../icons';
+import { SearchIcon } from '../icons';
 import { TranslateAllButton } from '../translate-all-button';
 
 export default function SourcingAppSearchPage() {
-  const router = useRouter();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [filter, setFilter] = useState<ProductFilter>(undefined);
@@ -39,20 +36,6 @@ export default function SourcingAppSearchPage() {
           value={query}
           onChange={setQuery}
           placeholder="Артикул або назва"
-          trailing={
-            /* "просто відкривати камеру водити по деталі камерою" (2026-12-07) —
-               lives here rather than in the tab bar because it IS a way to
-               search, just without knowing the article to type. */
-            <button
-              type="button"
-              onClick={() => router.push('/sourcing-app/scan')}
-              className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
-              style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
-              aria-label="Пошук камерою"
-            >
-              <Camera className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />
-            </button>
-          }
         />
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">

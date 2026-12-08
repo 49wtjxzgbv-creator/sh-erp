@@ -31,8 +31,6 @@ const ROUTE_TITLES: Array<[string, string]> = [
   ['/sourcing-app/suppliers', 'Постачальники'],
   ['/sourcing-app/status', 'Статус'],
   ['/sourcing-app/assistant', 'Помічник'],
-  ['/sourcing-app/scan', 'Камера'],
-  ['/sourcing-app/camera-check', 'Перевірка камери'],
   ['/sourcing-app/categories', 'Товари'],
   ['/sourcing-app/assemblies', 'Виріб'],
   ['/sourcing-app', 'Каталог'],
