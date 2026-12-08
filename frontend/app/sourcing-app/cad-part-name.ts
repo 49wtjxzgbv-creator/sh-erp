@@ -1,5 +1,5 @@
 /**
- * Reads a catalogue article out of a CAD part name (2026-12-08).
+ * Presentation helper for a CAD part name (2026-12-08).
  *
  * Every rule here comes from the node names of a REAL converted assembly
  * (456066, a 3.7 m conveyor: 227 parts, 48 distinct), not from a guess at
@@ -12,31 +12,18 @@
  *   "435959"                                                 bare article, no description
  *   "ISO 4017 - M8 x 30-Nzn_ISO 4017 - M8 x 30-Nzn"          NO article — a standard fastener
  *
- * That last shape is ~18 of the 48 and is the reason this returns null
- * rather than trying harder. A standard-fastener node names its STANDARD,
- * not a part number, and several different catalogue products can satisfy
- * the same standard and size. Guessing one of them would put a specific
- * wrong article in front of someone whose next action is to order it.
- * Unmatched is a fine answer; wrong is not.
+ * This file USED to also pull a leading article out of these names and
+ * look it up directly. That was the wrong idea and the user caught it
+ * ("на сайті розпізнає, а в додатку ні"): the main ERP already matches
+ * CAD names with `matchProductByName`, which also matches by name — so a
+ * standard fastener like "ISO 4017 - M8 x 30-Nzn", carrying no article at
+ * all, resolves there and did not here. Matching now happens on the
+ * backend through that same shared function, and what is left here is
+ * purely how a name is DISPLAYED when nothing matched.
  */
 
-/**
- * A leading article followed by `-`/`_`, or a name that is nothing but an
- * article. Articles in this catalogue are 4–6 digits, optionally prefixed
- * `K` for fasteners (verified against the live data: 231 six-digit, 43
- * K-prefixed, 19 of other digit lengths).
- *
- * Anchored at the start on purpose. A trailing "_017751" is a repeat of
- * the same article, but a trailing number is far more often a LENGTH
- * ("...Lasche 2-50") or a quantity, and reading those as articles would
- * resolve real products that have nothing to do with the part.
- */
+/** A leading article followed by `-`/`_`, or a name that is nothing but an article — stripped for display so a row reads "Tragrolle D=40mm" rather than repeating a number the card already shows. */
 const LEADING_ARTICLE = /^(K?\d{3,6})(?:[-_.]|$)/;
-
-export function articleFromCadName(nodeName: string): string | null {
-  const match = LEADING_ARTICLE.exec(nodeName.trim());
-  return match ? match[1] : null;
-}
 
 /**
  * The human-readable half of a CAD name, for parts with no catalogue

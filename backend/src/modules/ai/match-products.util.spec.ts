@@ -82,3 +82,59 @@ describe('toMatchedBomLine', () => {
     expect(line.matchedName).toBe('');
   });
 });
+
+/**
+ * Regressions found on LIVE data (2026-12-08), while giving the Telegram
+ * Mini App the same part recognition the site already had. Every fixture
+ * below is a real catalogue article or a real CAD node name from assembly
+ * 456066 — this matcher's output lands in specifications people order
+ * from, so the cases that matter most are the ones where it must say
+ * nothing rather than something plausible.
+ */
+describe('matchProductByName — live-data regressions', () => {
+  const product = (article: string, name: string) => ({ id: `id-${article}`, article, name }) as any;
+
+  const catalogue = [
+    product('0020', 'Правило будівельне 2,5'),
+    product('001', 'Моноблок з конвейєрними стрічками'),
+    product('K00207', 'Зовнішнє стопорне кільце 15x1'),
+    product('263853', 'Tragrolle D=40mm EL=166mm Stahl vz glatt Feder'),
+    product('004604', 'Unterlegscheibe-6.4 zn DIN7349'),
+    product('ISO 4017', 'Болт з шестигранною головкою'),
+  ];
+
+  /**
+   * THE ONE THIS SECTION EXISTS FOR. "0020" sits inside "K00207", so the
+   * substring rule matched a builder's spirit level to a circlip — and the
+   * site's STEP import would have put it into a conveyor's specification.
+   * The guard that existed tested the length of the QUERY, never the
+   * length of the article, so it never protected against this at all.
+   */
+  it('does not match a short article that merely sits inside a longer token', () => {
+    const match = matchProductByName('K00207-Außen-Sicherungsring 15x1_K00207', catalogue);
+    expect(match?.article).toBe('K00207');
+  });
+
+  it('never lets a 3-character article match inside a longer name', () => {
+    expect(matchProductByName('100123-Laserteil 4x60x132', catalogue)).toBeUndefined();
+  });
+
+  /** The same part is zero-padded in the catalogue and bare in CAD, or the reverse — those are one part, not two. */
+  it('treats a zero-padded article and its bare form as the same article', () => {
+    expect(matchProductByName('4604', catalogue)?.article).toBe('004604');
+    expect(matchProductByName('004604-Unterlegscheibe-6.4 zn DIN7349', catalogue)?.article).toBe('004604');
+  });
+
+  it('matches an article that leads a CAD name', () => {
+    expect(matchProductByName('263853-Tragrolle D=40mm EL=166mm Stahl vz glatt Feder', catalogue)?.article).toBe('263853');
+  });
+
+  /** A standard fastener carries no article at all — the name has to carry it. */
+  it('falls back to matching by name for a part with no article', () => {
+    expect(matchProductByName('ISO 4017 - M8 x 30-Nzn', catalogue)?.article).toBe('ISO 4017');
+  });
+
+  it('ignores a whitespace-only name instead of matching the first product', () => {
+    expect(matchProductByName('   ', catalogue)).toBeUndefined();
+  });
+});

@@ -13,7 +13,7 @@ import { CreatePriceProposalDto } from './dto/create-price-proposal.dto';
 import { SendOutreachLetterDto } from './dto/send-outreach-letter.dto';
 import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
-import { ProductsByArticlesDto } from './dto/products-by-articles.dto';
+import { ModelPartNamesDto } from './dto/model-part-names.dto';
 import { SourcingAssistantService } from './sourcing-assistant.service';
 
 /**
@@ -188,9 +188,9 @@ export class SourcingAppController {
     return this.sourcingAssistantService.ask(identity, dto.question);
   }
 
-  @Post('products/by-articles')
-  @ApiOperation({ summary: 'Resolve article numbers read out of a 3D model\'s node names to catalogue rows — exact match only, unmatched articles are simply absent from the result.' })
-  async productsByArticles(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: ProductsByArticlesDto) {
-    return this.sourcingAppService.getProductsByArticles(identity, dto.articles);
+  @Post('model-parts/match')
+  @ApiOperation({ summary: 'Resolve a 3D model\'s CAD part names to catalogue rows, through the same matcher the main ERP\'s STEP import uses. Every name comes back, with `product: null` when nothing matched.' })
+  async matchModelParts(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: ModelPartNamesDto) {
+    return this.sourcingAppService.matchModelParts(identity, dto.names);
   }
 }

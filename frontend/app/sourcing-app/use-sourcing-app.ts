@@ -291,20 +291,25 @@ export function useAskAssistant() {
 }
 
 /**
- * Resolve the article numbers read out of a 3D model's node names to real
- * catalogue rows (2026-12-08). One request for the whole model rather than
- * one per tap: the articles are all known the moment the scene is parsed,
- * and a lookup per selection would put a spinner between the tap and the
- * answer for data we could already have.
+ * Resolve a 3D model's CAD part names to catalogue rows (2026-12-08). One
+ * request for the whole model rather than one per tap: the names are all
+ * known the moment the scene is parsed, and a lookup per selection would
+ * put a spinner between the tap and the answer for data we could already
+ * have.
  *
- * Keyed on the sorted article list so two models sharing parts reuse the
- * same cache entry, and a re-open of the same model costs nothing.
+ * Keyed on the sorted name list so two models sharing parts reuse the same
+ * cache entry, and re-opening the same model costs nothing.
  */
-export function useProductsByArticles(articles: string[]) {
-  const key = [...articles].sort();
+export interface MatchedModelPart {
+  rawName: string;
+  product: ProductRow | null;
+}
+
+export function useMatchModelParts(names: string[]) {
+  const key = [...names].sort();
   return useQuery({
-    queryKey: ['sourcing-app', 'products-by-articles', key],
-    queryFn: () => sourcingAppClient.post<{ items: ProductRow[] }>('products/by-articles', { articles: key }),
+    queryKey: ['sourcing-app', 'model-parts', key],
+    queryFn: () => sourcingAppClient.post<{ items: MatchedModelPart[] }>('model-parts/match', { names: key }),
     enabled: key.length > 0,
     staleTime: 5 * 60 * 1000,
   });

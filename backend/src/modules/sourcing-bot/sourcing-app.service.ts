@@ -11,6 +11,7 @@ import { ClaudeAdapter } from '../ai/providers/claude.adapter';
 import { AiProviderException } from '../ai/providers/ai-provider.port';
 import { EmailService } from '../notifications/email.service';
 import { CodedBadRequestException, CodedForbiddenException, CodedNotFoundException } from '../../common/api-exceptions';
+import { matchProductByName } from '../ai/match-products.util';
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { PRICE_FIELDS, STATUS_LABELS, priceNumber } from './sourcing-shared';
 import { UpdateOutreachDto } from './dto/update-outreach.dto';
@@ -463,48 +464,69 @@ export class SourcingAppService {
   }
 
   /**
-   * Resolve a batch of article numbers to catalogue rows (2026-12-08 — "при
-   * натисканні на деталь щоб... показувало що саме це за деталь").
+   * Resolve the part names read out of a 3D model to catalogue rows
+   * (2026-12-08 — "при натисканні на деталь щоб... показувало що саме це
+   * за деталь").
    *
-   * The 3D explorer reads part names out of the GLB IN THE BROWSER — the
-   * model is already downloaded there, so parsing its node names costs
-   * nothing, where re-parsing a 5 MB mesh server-side per request would
-   * cost a lot. What the browser cannot know is which catalogue product an
-   * article belongs to, which is all this answers.
+   * Matching goes through `matchProductByName`, the SAME function the main
+   * ERP's "креслення → специфікація" STEP import uses
+   * (StepBomExtractionService). That is the whole point of this method
+   * existing rather than a simpler article lookup: the first version here
+   * matched only a leading article, so the site recognised a part and the
+   * Mini App did not — reported by the user as "на сайті розпізнає, а в
+   * додатку ні". Two surfaces reading the same CAD file must not disagree
+   * about what a part is, and the only way to guarantee that is to run one
+   * matcher, not two that happen to agree today.
    *
-   * Exact article match only. A CAD node called "ISO 4017 - M8 x 30-Nzn"
-   * carries no article and is deliberately left unresolved rather than
-   * fuzzy-matched to the nearest-looking fastener: naming the WRONG part
-   * in a procurement tool is worse than naming none, because the wrong one
-   * gets ordered.
+   * It matches exact article, then exact name, then substring either way
+   * on both — which is why "ISO 4017 - M8 x 30-Nzn", carrying no article
+   * at all, still finds its catalogue entry.
    *
-   * Capped like every other list here — a malformed model should not be
-   * able to ask for ten thousand rows.
+   * The browser reads the names because the model is already downloaded
+   * there for rendering; re-parsing a 5 MB mesh server-side per request
+   * would not be. What the browser cannot do is match them.
    */
-  async getProductsByArticles(identity: ResolvedSourcingIdentity, articles: string[]) {
-    const wanted = [...new Set(articles.map((a) => a.trim()).filter(Boolean))].slice(0, MODEL_PART_LOOKUP_CAP);
-    if (wanted.length === 0) return { items: [] as ProductRow[] };
+  async matchModelParts(identity: ResolvedSourcingIdentity, names: string[]) {
+    const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))].slice(0, MODEL_PART_LOOKUP_CAP);
+    if (wanted.length === 0) return { items: [] as Array<{ rawName: string; product: ProductRow | null }> };
 
     return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
-      const products = await tx.product.findMany({
-        // `article` is Citext, so this is already case-insensitive at the
-        // database level — no need to normalise case here.
-        where: { article: { in: wanted }, deletedAt: null },
-        select: this.productRowSelect,
-      });
-      const photoUrlByProductId = await this.photoUrlsByProductId(tx, identity, products.map((p) => p.id));
-      const items: ProductRow[] = products.map((p) => ({
-        id: p.id,
-        article: p.article,
-        name: p.name,
-        nameUk: p.nameUk,
-        photoUrl: photoUrlByProductId.get(p.id) ?? null,
-        prices: this.toPriceList(p),
-        supplierCount: p._count.suppliers,
-        weightKg: priceNumber(p.weightPerUnitKg),
-        qtyInAssembly: null,
-      }));
-      return { items };
+      // The matcher needs the whole catalogue in memory — it is the same
+      // full-table read StepBomExtractionService does, and at ~400 rows per
+      // company that is cheaper than one query per part name.
+      const products = await tx.product.findMany({ where: { deletedAt: null } });
+      const matchByName = new Map<string, (typeof products)[number]>();
+      for (const rawName of wanted) {
+        const match = matchProductByName(rawName, products as never);
+        if (match) matchByName.set(rawName, match);
+      }
+
+      const matchedIds = [...new Set([...matchByName.values()].map((p) => p.id))];
+      const rows = await tx.product.findMany({ where: { id: { in: matchedIds } }, select: this.productRowSelect });
+      const photoUrlByProductId = await this.photoUrlsByProductId(tx, identity, matchedIds);
+      const rowById = new Map(
+        rows.map((p) => [
+          p.id,
+          {
+            id: p.id,
+            article: p.article,
+            name: p.name,
+            nameUk: p.nameUk,
+            photoUrl: photoUrlByProductId.get(p.id) ?? null,
+            prices: this.toPriceList(p),
+            supplierCount: p._count.suppliers,
+            weightKg: priceNumber(p.weightPerUnitKg),
+            qtyInAssembly: null,
+          } satisfies ProductRow,
+        ]),
+      );
+
+      return {
+        items: wanted.map((rawName) => {
+          const match = matchByName.get(rawName);
+          return { rawName, product: match ? rowById.get(match.id) ?? null : null };
+        }),
+      };
     });
   }
 

@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getTelegramWebApp } from './telegram-webapp';
-import { articleFromCadName, describeCadName } from './cad-part-name';
-import { useProductsByArticles } from './use-sourcing-app';
+import { describeCadName } from './cad-part-name';
+import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
 
 /**
@@ -50,7 +50,6 @@ interface ScenePart {
   /** Explode direction per mesh: from the model's centre toward that mesh's own centre. Precomputed once; recomputing per frame is what makes naive explode sliders stutter. */
   offsets: THREE.Vector3[];
   count: number;
-  article: string | null;
 }
 
 export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: string; onClose: () => void; onOpenProduct?: (productId: string) => void }) {
@@ -71,12 +70,12 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
   const [error, setError] = useState<string | null>(null);
   const [explode, setExplode] = useState(0);
   const [selected, setSelected] = useState<ScenePart | null>(null);
-  const [articles, setArticles] = useState<string[]>([]);
+  const [partNames, setPartNames] = useState<string[]>([]);
 
-  // Resolved once the scene is parsed: every article found in the model,
-  // looked up in one request rather than one per tap.
-  const { data: catalogue } = useProductsByArticles(articles);
-  const product = selected?.article ? catalogue?.items.find((p) => p.article === selected.article) ?? null : null;
+  // Resolved once the scene is parsed: every part name in the model,
+  // matched in ONE request rather than one per tap.
+  const { data: matched } = useMatchModelParts(partNames);
+  const product = selected ? matched?.items.find((m) => m.rawName === selected.nodeName)?.product ?? null : null;
 
   /** Applied from both the slider and the load path, so the two can never disagree about where a part should sit. */
   const applyExplode = useCallback((amount: number) => {
@@ -148,10 +147,30 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
         // 26 times in an assembly (the real model has exactly that for a
         // Nordlock washer), and tapping any one of them should select the
         // part, not that single instance.
+        //
+        // Names come from the glTF JSON via `parser.associations`, NOT from
+        // `child.name` (fixed 2026-12-08). three.js sanitises node names on
+        // load — spaces become underscores and duplicates gain a `_1`
+        // suffix — so "004400-SK Schraube M8x16 DIN933" arrives as
+        // "004400-SK_Schraube_M8x16_DIN933_3". The backend matches these
+        // against real catalogue names by substring, and a mangled name
+        // matches nothing.
+        //
+        const json = gltf.parser.json as { nodes?: Array<{ name?: string }>; meshes?: Array<{ name?: string }> };
+        const originalName = (mesh: THREE.Mesh): string => {
+          const association = gltf.parser.associations.get(mesh) as { nodes?: number; meshes?: number } | undefined;
+          return (
+            (association?.nodes !== undefined ? json.nodes?.[association.nodes]?.name : undefined) ??
+            (association?.meshes !== undefined ? json.meshes?.[association.meshes]?.name : undefined) ??
+            mesh.name ??
+            'деталь'
+          );
+        };
+
         const byName = new Map<string, THREE.Mesh[]>();
         gltf.scene.traverse((child) => {
           if (!(child instanceof THREE.Mesh)) return;
-          const name = child.name || child.parent?.name || 'деталь';
+          const name = originalName(child);
           byName.set(name, [...(byName.get(name) ?? []), child]);
         });
 
@@ -163,7 +182,6 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
           nodeName,
           meshes,
           count: meshes.length,
-          article: articleFromCadName(nodeName),
           offsets: meshes.map((mesh) => {
             const meshCentre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
             const direction = meshCentre.sub(centre);
@@ -175,7 +193,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
           }),
         }));
 
-        setArticles(partsRef.current.map((p) => p.article).filter((a): a is string => Boolean(a)));
+        setPartNames(partsRef.current.map((p) => p.nodeName));
 
         camera.position.set(centre.x + radius * 2.2, centre.y + radius * 1.3, centre.z + radius * 2.2);
         controls.target.copy(centre);
@@ -343,10 +361,10 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
                         what the designer called the part, and it is enough
                         to find the right standard fastener by hand — but
                         nothing here pretends to be a catalogue article. */}
-                    <div className="sa-micro">не зіставлено з каталогом</div>
+                    <div className="sa-micro">немає в каталозі</div>
                     <p className="text-[16px] font-semibold leading-[21px] tracking-[-0.2px]">{describeCadName(selected.nodeName)}</p>
                     <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
-                      У назві з CAD немає артикулу — це стандартний кріплення за ISO/DIN.
+                      Ця деталь із CAD не зіставилась із жодною позицією каталогу.
                       {' '}
                       <span className="sa-num">{selected.count}</span> шт у моделі.
                     </p>
