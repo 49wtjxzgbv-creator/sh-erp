@@ -107,6 +107,9 @@ const FOCUS_EXPLODE = 0.35;
 /** Focus frames a sphere this many times the part's own radius, so the part arrives centred but still surrounded by what it bolts to. Framing it alone would answer "what does it look like" — the question here is "where does it sit". */
 const FOCUS_CONTEXT = 3;
 
+/** How long the orbit pivot takes to travel to a newly picked part. Long enough to be followed by eye, short enough not to feel like waiting. */
+const PIVOT_MS = 420;
+
 export function Assembly3DExplorer({
   src,
   onClose,
@@ -147,6 +150,8 @@ export function Assembly3DExplorer({
   const focusPartRef = useRef<((part: ScenePart) => void) | null>(null);
   /** Restores the opening view — see its assignment in the load handler. */
   const resetViewRef = useRef<(() => void) | null>(null);
+  /** The whole model's centre, so deselecting can hand the pivot back to it. */
+  const modelCentreRef = useRef<THREE.Vector3 | null>(null);
 
   // Resolved once the scene is parsed: every part name in the model,
   // matched in ONE request rather than one per tap.
@@ -230,6 +235,32 @@ export function Assembly3DExplorer({
     const ghosted = new Set<THREE.Mesh>();
     /** When the current highlight started, for the arrival pulse in the render loop. */
     let highlightedAt = 0;
+    /*
+     * "коли виділяємо якийсь обєкт то хотілося б крутитись довкола нього"
+     * (2026-12-09). OrbitControls always spins around `controls.target`,
+     * which until now stayed at the model's centre for the whole session —
+     * so picking a roller at the far end of a 3.7 m conveyor and dragging
+     * swung it around the machine instead of turning it in place.
+     *
+     * Moving the target instantly would teleport the view, so it is eased
+     * over PIVOT_MS, and the camera moves by the SAME delta each frame:
+     * the viewing direction and the zoom are untouched, the picked part
+     * just slides to the middle of the screen and stays there.
+     */
+    let pivotFrom: THREE.Vector3 | null = null;
+    let pivotTo: THREE.Vector3 | null = null;
+    let pivotStartedAt = 0;
+
+    function orbitAround(point: THREE.Vector3) {
+      pivotFrom = controls.target.clone();
+      pivotTo = point.clone();
+      pivotStartedAt = performance.now();
+    }
+
+    function cancelPivot() {
+      pivotFrom = null;
+      pivotTo = null;
+    }
     /** The per-part tints created on load, and the materials they displaced — see the colouring block in the load handler. */
     const partMaterials = new Set<THREE.Material>();
     const replacedMaterials = new Set<THREE.Material>();
@@ -378,6 +409,7 @@ export function Assembly3DExplorer({
         camera.far = far;
         camera.updateProjectionMatrix();
         controls.target.copy(centre);
+        modelCentreRef.current = centre.clone();
         // Close enough to read a washer, far enough to still see the whole
         // machine — and both inside the clipping planes set just above.
         controls.minDistance = radius * 0.04;
@@ -386,6 +418,7 @@ export function Assembly3DExplorer({
 
         /** Puts the camera back where it started. The one control that can always undo whatever the fingers did. */
         resetViewRef.current = () => {
+          cancelPivot();
           clearHighlight();
           camera.position.copy(centre).addScaledVector(direction, distance);
           controls.target.copy(centre);
@@ -393,6 +426,7 @@ export function Assembly3DExplorer({
         };
 
         focusPartRef.current = (part) => {
+          cancelPivot();
           highlight(part);
           /*
            * Frame ONE copy, not the union of all of them — caught by
@@ -466,11 +500,18 @@ export function Assembly3DExplorer({
       if (!hit) {
         clearHighlight();
         setSelected(null);
+        // Nothing picked means nothing to spin around — back to the виріб
+        // as a whole, so the pivot never strands itself on a part the user
+        // has already dismissed.
+        if (modelCentreRef.current) orbitAround(modelCentreRef.current);
         return;
       }
       const part = partsRef.current.find((p) => p.meshes.includes(hit.object as THREE.Mesh));
       if (!part) return;
       highlight(part);
+      // The copy under the finger, not the part's average position: with
+      // 18 identical rollers along a conveyor, the average is empty air.
+      orbitAround(new THREE.Box3().setFromObject(hit.object).getCenter(new THREE.Vector3()));
       setSelected(part);
       getTelegramWebApp()?.HapticFeedback.impactOccurred('light');
     };
@@ -488,6 +529,19 @@ export function Assembly3DExplorer({
 
     const animate = () => {
       frame = requestAnimationFrame(animate);
+
+      if (pivotFrom && pivotTo) {
+        const progress = Math.min((performance.now() - pivotStartedAt) / PIVOT_MS, 1);
+        // Smoothstep: starts and ends still, so the move reads as the
+        // view settling rather than the model being yanked.
+        const eased = progress * progress * (3 - 2 * progress);
+        const next = pivotFrom.clone().lerp(pivotTo, eased);
+        const offset = camera.position.clone().sub(controls.target);
+        controls.target.copy(next);
+        camera.position.copy(next).add(offset);
+        if (progress === 1) cancelPivot();
+      }
+
       controls.update();
       // A short pulse when a part is first picked. Two seconds, then it
       // settles — a permanently throbbing part would be noise, but the
