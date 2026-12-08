@@ -36,11 +36,17 @@ import { getTelegramWebApp } from './telegram-webapp';
  *    (Scene Viewer through `intent://`, or AR Quick Look), which an
  *    embedded browser is free to swallow.
  *
- * So the button no longer trusts it. It checks `canActivateAR` first, and
- * after calling `activateAR()` it checks whether this page actually went
- * away — if AR really launched, the document stops being visible. When
- * neither holds, it offers /ar, which Telegram's `openLink` opens in the
- * device's real browser, where the same handoff just works.
+ * CONFIRMED on the user's own phone: inside Telegram it never launches,
+ * and /ar opened in Safari launches it fine. So inside Telegram the
+ * button no longer tries at all — it goes straight out to the browser.
+ * Trying first cost a model download, a 2.5 s wait and a dialog, to
+ * arrive at an answer already known. The label says where the tap leads,
+ * so leaving the app is expected rather than abrupt.
+ *
+ * The in-page attempt is kept for the Mini App opened OUTSIDE Telegram
+ * (a plain mobile browser), where it is the better path and does work:
+ * check `canActivateAR` first, then confirm the page actually went to the
+ * background, since AR launching backgrounds it.
  */
 
 /** How long to wait before concluding that AR never launched. Generous: Scene Viewer takes a moment to come up on a mid-range phone, and a false "did not work" is worse than a slow one. */
@@ -71,8 +77,15 @@ export function ArViewButton({ src, label = 'AR', title }: { src: string; label?
   // Telegram Desktop, where the button would just do nothing.
   if (typeof navigator !== 'undefined' && !isMobileDevice()) return null;
 
+  const insideTelegram = Boolean(getTelegramWebApp()?.initData);
+
   async function handleClick() {
     const telegram = getTelegramWebApp();
+    // Known not to work in here — see the header comment. One tap out.
+    if (insideTelegram) {
+      openInBrowser();
+      return;
+    }
     setPreparing(true);
     try {
       await ensureModelViewerRegistered();
@@ -133,11 +146,9 @@ export function ArViewButton({ src, label = 'AR', title }: { src: string; label?
   function openInBrowser() {
     const telegram = getTelegramWebApp();
     const target = `${window.location.origin}/ar?src=${encodeURIComponent(src)}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
-    const ask = 'Telegram не відкриває доповнену реальність у собі. Відкрити модель у браузері телефона?';
-    if (telegram?.showConfirm) {
-      telegram.showConfirm(ask, (confirmed) => {
-        if (confirmed) telegram.openLink(target);
-      });
+    telegram?.HapticFeedback.impactOccurred('light');
+    if (telegram?.openLink) {
+      telegram.openLink(target);
       return;
     }
     window.open(target, '_blank', 'noopener');
@@ -161,7 +172,8 @@ export function ArViewButton({ src, label = 'AR', title }: { src: string; label?
         style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-text)', boxShadow: '0 2px 8px rgba(0,0,0,0.18)' }}
       >
         {preparing ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <Scan className="h-3 w-3" strokeWidth={2.25} aria-hidden />}
-        {preparing ? 'Готую…' : label}
+        {/* Inside Telegram this leaves the app, so the label says so — a surprise jump to Safari reads as a bug. */}
+        {preparing ? 'Готую…' : insideTelegram ? `${label} — у браузері` : label}
       </button>
     </>
   );
