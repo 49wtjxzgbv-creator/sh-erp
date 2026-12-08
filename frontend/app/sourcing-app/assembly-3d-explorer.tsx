@@ -74,6 +74,38 @@ const PULSE_PERIOD_MS = 700;
 /** How much of the rest of the виріб survives while one part is picked — enough to keep the machine's shape as context, little enough that it cannot compete. */
 const GHOST_OPACITY = 0.16;
 
+/*
+ * "вони зливаються, можна додати їм трохи контури... особливо коли
+ * збираємо і потрібно розуміти що потрібно поставити чи прикрутити до
+ * неї" (2026-12-09). Ghosting everything equally answers "which part is
+ * this" but not "what goes next to it" — and the second question is the
+ * one somebody holding a wrench is asking.
+ *
+ * So the ghost layer splits in two. Whatever sits against the picked part
+ * stays twice as solid AND gets its silhouette drawn in its own colour,
+ * so neighbours read as separate objects instead of one grey fog. The
+ * rest of the machine stays faint.
+ */
+const NEIGHBOUR_OPACITY = 0.42;
+
+/** How far from the picked part still counts as "bolted to it", as a fraction of that part's own size. Measured in part-sizes rather than millimetres so a washer gets a washer-sized neighbourhood and a 3 m rail gets a rail-sized one. */
+const NEIGHBOUR_REACH = 0.4;
+
+/**
+ * …but never smaller than this fraction of the whole виріб's radius. Found
+ * by trying it on the real conveyor: a 20 mm Nordlock washer's own reach
+ * is 8 mm, which turned up ONE neighbour — and "what do I bolt this to"
+ * is exactly the question a washer provokes. The floor (28 mm on that
+ * model) brings in the bracket and the rail it sits against.
+ */
+const NEIGHBOUR_MIN_REACH = 0.015;
+
+/** Ceiling on outlined neighbours. Edge extraction is per-geometry work; a pathological model where everything touches everything must not stall the frame. */
+const MAX_NEIGHBOUR_OUTLINES = 40;
+
+/** Edges sharper than this (degrees) are drawn. Low enough to catch a bolt's silhouette, high enough not to draw every triangle of a curved surface. */
+const OUTLINE_ANGLE = 32;
+
 /**
  * Saturation and lightness every part shares, so only HUE separates them
  * (see part-colors.ts for how hues are handed out).
@@ -231,10 +263,33 @@ export function Assembly3DExplorer({
      * saturated thing in the scene.
      */
     const ghostMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, transparent: true, opacity: GHOST_OPACITY, depthWrite: false, metalness: 0, roughness: 1 });
-    /** Every mesh currently wearing the ghost material, so `clearHighlight` can put the real ones back. */
+    /** The near-ghost: same idea, but for what the picked part actually touches. */
+    const neighbourMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, transparent: true, opacity: NEIGHBOUR_OPACITY, depthWrite: false, metalness: 0, roughness: 1 });
+    /** Every mesh currently wearing a ghost material, so `clearHighlight` can put the real ones back. */
     const ghosted = new Set<THREE.Mesh>();
+    /** Silhouettes drawn over the neighbours — parented to their mesh, so they follow the explode, and thrown away on the next pick. */
+    const outlines: THREE.LineSegments[] = [];
+
+    function clearOutlines() {
+      for (const outline of outlines) {
+        outline.removeFromParent();
+        outline.geometry.dispose();
+        (outline.material as THREE.Material).dispose();
+      }
+      outlines.length = 0;
+    }
+
+    /** The colour this mesh wears when nothing is picked — its own hue, so an outline identifies the part rather than just marking "something is here". */
+    function restingColour(mesh: THREE.Mesh): THREE.Color {
+      const original = originalMaterials.get(mesh) ?? mesh.material;
+      const material = Array.isArray(original) ? original[0] : original;
+      const colour = (material as THREE.MeshStandardMaterial).color;
+      return colour ? colour.clone() : new THREE.Color(0x5b6470);
+    }
     /** When the current highlight started, for the arrival pulse in the render loop. */
     let highlightedAt = 0;
+    /** Set once the model is measured; gives `highlight` a sense of scale for its neighbourhood floor. */
+    let modelRadius = 0;
     /*
      * "коли виділяємо якийсь обєкт то хотілося б крутитись довкола нього"
      * (2026-12-09). OrbitControls always spins around `controls.target`,
@@ -271,23 +326,48 @@ export function Assembly3DExplorer({
     }
 
     function clearHighlight() {
+      clearOutlines();
       for (const mesh of highlighted) restore(mesh);
       highlighted.clear();
       for (const mesh of ghosted) restore(mesh);
       ghosted.clear();
     }
 
-    function highlight(part: ScenePart) {
+    /**
+     * `anchor` is the COPY the user is looking at — the one under the
+     * finger, or the one the camera flew to. Adjacency has to be measured
+     * from it and not from the part as a whole: 18 identical rollers
+     * spread over a conveyor have a combined box the size of the machine,
+     * which would make every part a neighbour of every other.
+     */
+    function highlight(part: ScenePart, anchor?: THREE.Mesh) {
       clearHighlight();
       const picked = new Set(part.meshes);
+      const anchorMesh = anchor && picked.has(anchor) ? anchor : part.meshes[0];
+      const anchorBox = new THREE.Box3().setFromObject(anchorMesh);
+      const reach = Math.max(anchorBox.getSize(new THREE.Vector3()).length() * NEIGHBOUR_REACH, modelRadius * NEIGHBOUR_MIN_REACH);
+      const neighbourhood = anchorBox.clone().expandByScalar(reach);
+
+      let outlined = 0;
       for (const other of partsRef.current) {
         for (const mesh of other.meshes) {
           if (picked.has(mesh)) continue;
           if (!originalMaterials.has(mesh)) originalMaterials.set(mesh, mesh.material);
-          mesh.material = ghostMaterial;
+          const adjacent = neighbourhood.intersectsBox(new THREE.Box3().setFromObject(mesh));
+          mesh.material = adjacent ? neighbourMaterial : ghostMaterial;
           ghosted.add(mesh);
+          if (adjacent && outlined < MAX_NEIGHBOUR_OUTLINES) {
+            const outline = new THREE.LineSegments(
+              new THREE.EdgesGeometry(mesh.geometry, OUTLINE_ANGLE),
+              new THREE.LineBasicMaterial({ color: restingColour(mesh), transparent: true, opacity: 0.85, depthWrite: false }),
+            );
+            mesh.add(outline);
+            outlines.push(outline);
+            outlined++;
+          }
         }
       }
+
       for (const mesh of part.meshes) {
         if (!originalMaterials.has(mesh)) originalMaterials.set(mesh, mesh.material);
         mesh.material = highlightMaterial;
@@ -402,6 +482,7 @@ export function Assembly3DExplorer({
         // framing — and WHY the clipping planes are computed rather than
         // constants — lives in model-framing.ts, with its tests.
         const radius = (size.length() / 2 || 1) + travel;
+        modelRadius = radius;
         const { distance, near, far } = cameraFraming(radius, camera.fov, camera.aspect);
         const direction = new THREE.Vector3(1, 0.55, 1).normalize();
         camera.position.copy(centre).addScaledVector(direction, distance);
@@ -427,7 +508,6 @@ export function Assembly3DExplorer({
 
         focusPartRef.current = (part) => {
           cancelPivot();
-          highlight(part);
           /*
            * Frame ONE copy, not the union of all of them — caught by
            * running this on the real conveyor before shipping it. A part
@@ -443,6 +523,9 @@ export function Assembly3DExplorer({
             return !best || distance < best.distance ? { mesh, distance } : best;
           }, null);
           if (!nearest) return;
+          // Highlighted only now, with the copy being flown to as the
+          // anchor — neighbour detection needs to know which one.
+          highlight(part, nearest.mesh);
           const bounds = new THREE.Box3().setFromObject(nearest.mesh);
           const partCentre = bounds.getCenter(new THREE.Vector3());
           const partRadius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, MIN_EXTENT);
@@ -508,7 +591,7 @@ export function Assembly3DExplorer({
       }
       const part = partsRef.current.find((p) => p.meshes.includes(hit.object as THREE.Mesh));
       if (!part) return;
-      highlight(part);
+      highlight(part, hit.object as THREE.Mesh);
       // The copy under the finger, not the part's average position: with
       // 18 identical rollers along a conveyor, the average is empty air.
       orbitAround(new THREE.Box3().setFromObject(hit.object).getCenter(new THREE.Vector3()));
@@ -580,6 +663,8 @@ export function Assembly3DExplorer({
       });
       highlightMaterial.dispose();
       ghostMaterial.dispose();
+      neighbourMaterial.dispose();
+      clearOutlines();
       // The traverse above only reaches each mesh's CURRENT material, so it
       // misses both the per-part tints of a mesh left on the highlight
       // material and every material those tints replaced. Disposing a
