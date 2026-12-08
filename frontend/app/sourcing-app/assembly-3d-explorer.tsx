@@ -37,8 +37,57 @@ import { PriceChips } from './price-chips';
  * a 5 MB mesh server-side per request would not be.
  */
 
-/** Distance each part travels outward at full explode, as a fraction of the model's own bounding-sphere radius. 0.6 pulls a conveyor apart enough to see inside without throwing small parts off-screen. */
-const EXPLODE_DISTANCE = 0.6;
+/**
+ * How far parts travel at full explode, as a multiple of the model's
+ * SHORTEST half-extent.
+ *
+ * Took three attempts to get right, each failure visible only by looking
+ * at a real 3.7 m conveyor (2026-12-08 — "воно нормально не розбирає"):
+ *
+ *  1. Fixed distance along a normalised direction: every part, the
+ *     full-length rail and an M8 washer alike, flew the same metre
+ *     outward. A cloud; the machine's shape destroyed.
+ *  2. Distance proportional to each part's own offset from the centre:
+ *     better, but on a shape 25× longer than it is thick, the offset is
+ *     almost entirely lengthwise — so the assembly stretched like an
+ *     accordion and the layers never came apart.
+ *  3. This one. The offset is normalised PER AXIS against the model's own
+ *     half-extent, so a part at the far end of the rail and a roller
+ *     sitting just above the frame contribute comparably, and the travel
+ *     distance is set by the SHORTEST extent — the thickness. The result
+ *     opens the machine up across its narrow axes, which is where the
+ *     joints are, instead of pulling it along the axis where nothing is
+ *     hidden.
+ */
+const EXPLODE_SPREAD = 4;
+
+/** Degenerate extents (a perfectly flat assembly) must not divide by zero or send a part to infinity. */
+const MIN_EXTENT = 1e-6;
+
+/**
+ * A CAD name that identifies nothing — "Твердое тело1", "Solid3",
+ * "config0", or simply empty.
+ *
+ * These exist because not every model here came from STEP. A STEP file
+ * carries an assembly tree with real component names, and
+ * `step-convert-child.js` passes them into the GLB. A `.glb` exported
+ * straight out of some CAD tools carries none: measured across this
+ * company's twelve assembly models, eleven are 0–11% unnamed, and one —
+ * a directly-uploaded .glb — is 1332 of 1332, i.e. 100%.
+ *
+ * Worth detecting rather than ignoring, because on such a model every
+ * single tap reports "not in the catalogue", which reads as the feature
+ * being broken rather than as the file carrying no names.
+ */
+const GENERIC_NAME = /^(solid|body|part|mesh|node|config|sheet|компонент|тверд[ео]\s*т[іе]л[оа])[\s_-]*\d*$/i;
+
+function identifiesAPart(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length > 0 && !GENERIC_NAME.test(trimmed);
+}
+
+/** Below this share of identifiable names the model is treated as nameless as a whole — there is no point offering tap-to-identify when almost nothing can answer. */
+const USABLE_NAME_SHARE = 0.3;
 
 /** Picked part's colour. Deliberately not the Telegram accent: this is a state of the 3D scene, not UI chrome, and it must stay legible against both the grey model and either app theme. */
 const HIGHLIGHT_COLOR = 0x0a84ff;
@@ -71,11 +120,17 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
   const [explode, setExplode] = useState(0);
   const [selected, setSelected] = useState<ScenePart | null>(null);
   const [partNames, setPartNames] = useState<string[]>([]);
+  /** True when the loaded model carries no usable part names at all — see GENERIC_NAME. */
+  const [nameless, setNameless] = useState(false);
 
   // Resolved once the scene is parsed: every part name in the model,
   // matched in ONE request rather than one per tap.
   const { data: matched } = useMatchModelParts(partNames);
-  const product = selected ? matched?.items.find((m) => m.rawName === selected.nodeName)?.product ?? null : null;
+  // `items?` and not `items.`: an unexpected response shape must leave the
+  // viewer usable, not blank the whole screen. Caught locally 2026-12-08
+  // when a stale fixture answered this route with `{}` and the optional
+  // chain stopped one level too early.
+  const product = selected ? matched?.items?.find((m) => m.rawName === selected.nodeName)?.product ?? null : null;
 
   /** Applied from both the slider and the load path, so the two can never disagree about where a part should sit. */
   const applyExplode = useCallback((amount: number) => {
@@ -176,7 +231,12 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
 
         const box = new THREE.Box3().setFromObject(gltf.scene);
         const centre = box.getCenter(new THREE.Vector3());
-        const radius = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+        const size = box.getSize(new THREE.Vector3());
+        const half = new THREE.Vector3(Math.max(size.x / 2, MIN_EXTENT), Math.max(size.y / 2, MIN_EXTENT), Math.max(size.z / 2, MIN_EXTENT));
+        // The shortest half-extent is the thickness of the thing; travel
+        // measured against it separates layers without flinging parts past
+        // the edge of a phone screen.
+        const travel = Math.min(half.x, half.y, half.z) * EXPLODE_SPREAD;
 
         partsRef.current = [...byName.entries()].map(([nodeName, meshes]) => ({
           nodeName,
@@ -184,18 +244,45 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
           count: meshes.length,
           offsets: meshes.map((mesh) => {
             const meshCentre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3());
-            const direction = meshCentre.sub(centre);
-            // A part sitting exactly at the centre has no direction to move
-            // in; pushing it up keeps it from staying buried inside the
-            // exploded shell.
-            if (direction.lengthSq() < 1e-6) direction.set(0, 1, 0);
-            return direction.normalize().multiplyScalar(radius * EXPLODE_DISTANCE);
+            const offset = meshCentre.sub(centre);
+            // Each axis expressed as a fraction of the model's own extent
+            // along it, so the long axis stops dominating the direction.
+            const unit = new THREE.Vector3(offset.x / half.x, offset.y / half.y, offset.z / half.z);
+            if (unit.lengthSq() < 1e-8) {
+              // A part sitting exactly at the centroid has no direction to
+              // go; up keeps it from staying buried under everything else.
+              return new THREE.Vector3(0, travel, 0);
+            }
+            return unit.multiplyScalar(travel);
           }),
         }));
 
-        setPartNames(partsRef.current.map((p) => p.nodeName));
+        const named = partsRef.current.filter((p) => identifiesAPart(p.nodeName));
+        const namedShare = partsRef.current.length > 0 ? named.length / partsRef.current.length : 0;
+        setNameless(namedShare < USABLE_NAME_SHARE);
+        // Only ask about names that could possibly match — sending 1332
+        // empty strings would be a pointless round trip.
+        setPartNames(named.map((p) => p.nodeName));
 
-        camera.position.set(centre.x + radius * 2.2, centre.y + radius * 1.3, centre.z + radius * 2.2);
+        /*
+         * Distance derived from the camera's own field of view rather than
+         * a multiple of the radius (2026-12-08). A conveyor is 25× longer
+         * than it is thick, and this viewport is PORTRAIT, so the
+         * horizontal field is the narrow one — a "radius × 1.5" rule that
+         * looks fine on a cube pushed a 3.7 m rail straight off both
+         * sides of the screen. Fitting the bounding sphere in whichever
+         * field is tighter is the only framing that holds for any shape.
+         *
+         * The radius includes `travel`, because an exploded assembly is
+         * bigger than an assembled one and the parts must not escape the
+         * frame the moment the slider moves.
+         */
+        const radius = (size.length() / 2 || 1) + travel;
+        const vFov = (camera.fov * Math.PI) / 180;
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+        const distance = (radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.05;
+        const direction = new THREE.Vector3(1, 0.55, 1).normalize();
+        camera.position.copy(centre).addScaledVector(direction, distance);
         controls.target.copy(centre);
         controls.update();
         setLoading(false);
@@ -296,7 +383,7 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
           <DialogPrimitive.Title className="sr-only">Розбір виробу на деталі</DialogPrimitive.Title>
 
           <div className="flex shrink-0 items-center justify-between px-4" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
-            <p className="sa-micro">Торкніться деталі</p>
+            <p className="sa-micro">{nameless ? 'Модель без назв деталей' : 'Торкніться деталі'}</p>
             <DialogPrimitive.Close
               className="sa-press flex h-8 w-8 items-center justify-center rounded-full"
               style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }}
@@ -334,7 +421,25 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
               />
             </label>
 
-            {selected ? (
+            {/*
+              A model whose parts carry no names cannot answer "what is
+              this" for ANY tap, so it says that once, plainly, instead of
+              letting the user discover it one disappointing tap at a time.
+              The viewer still earns its place: rotating and exploding a
+              machine is useful on its own, and the parts list the screen
+              behind this one already shows is the real answer to "з чого
+              складений виріб".
+            */}
+            {nameless ? (
+              <div className="sa-card p-3.5">
+                <p className="sa-subhead font-semibold">Ця модель збережена без назв деталей</p>
+                <p className="sa-footnote mt-1" style={{ color: 'var(--tg-hint)' }}>
+                  Її завантажили як готовий .glb, і CAD, що його експортував, не зберіг назви — тому назвати окрему
+                  деталь дотиком неможливо. Крутити й розбирати модель можна; склад виробу — у специфікації на
+                  попередньому екрані.
+                </p>
+              </div>
+            ) : selected ? (
               <button
                 type="button"
                 disabled={!product || !onOpenProduct}
