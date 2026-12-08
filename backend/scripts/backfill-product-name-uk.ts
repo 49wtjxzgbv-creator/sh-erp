@@ -34,8 +34,8 @@
  * provider/key decision is made, and no new key to configure.
  */
 import { NestFactory } from '@nestjs/core';
-import { PrismaClient } from '@prisma/client';
 import { SourcingAppModule } from '../src/modules/sourcing-bot/sourcing-app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { AiSettingsService } from '../src/modules/ai/ai-settings.service';
 import { GeminiAdapter } from '../src/modules/ai/providers/gemini.adapter';
 import { DeepSeekAdapter } from '../src/modules/ai/providers/deepseek.adapter';
@@ -76,25 +76,33 @@ async function main() {
     claude: app.get(ClaudeAdapter),
   };
 
-  const prisma = new PrismaClient();
+  /*
+   * Tenant scope comes from the app's OWN PrismaService, not a fresh
+   * PrismaClient (corrected 2026-12-08 after the first run died with "No
+   * tenant context available"). `AiSettingsService` reads through
+   * `prisma.tenant`, which resolves an AsyncLocalStorage context — a
+   * `SET LOCAL` issued on some other client's connection does nothing for
+   * it. `runInTenantTransaction` is the one call that populates BOTH
+   * layers, which is exactly why it exists.
+   *
+   * `userId` is required by TenantContext. Nothing this script writes is
+   * attributed to a person, so it carries the company's own id there: a
+   * made-up uuid would be worse, and a real employee's id would put their
+   * name on 398 rows they never touched.
+   */
+  const prisma = app.get(PrismaService);
+  const ctx = { companyId: COMPANY_ID, userId: COMPANY_ID };
   try {
-    // AiSettingsService reads through `prisma.tenant`, which requires an
-    // active tenant scope — the same constraint SourcingAppService#
-    // resolveAiAdapter documents. A standalone script has no request, so it
-    // opens its own transaction and sets the scope by hand.
-    const { provider, apiKey, pending } = await prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(`SET LOCAL app.current_company_id = '${COMPANY_ID}'`);
-      return {
-        provider: await settings.getProvider(COMPANY_ID),
-        apiKey: await settings.getEffectiveApiKey(COMPANY_ID),
-        pending: await tx.product.findMany({
-          where: { companyId: COMPANY_ID, deletedAt: null, nameUk: null },
-          select: { id: true, article: true, name: true },
-          orderBy: { article: 'asc' },
-          ...(LIMIT ? { take: LIMIT } : {}),
-        }),
-      };
-    });
+    const { provider, apiKey, pending } = await prisma.runInTenantTransaction(ctx, async (tx) => ({
+      provider: await settings.getProvider(COMPANY_ID),
+      apiKey: await settings.getEffectiveApiKey(COMPANY_ID),
+      pending: await tx.product.findMany({
+        where: { deletedAt: null, nameUk: null },
+        select: { id: true, article: true, name: true },
+        orderBy: { article: 'asc' },
+        ...(LIMIT ? { take: LIMIT } : {}),
+      }),
+    }));
 
     const adapter = adapters[provider] ?? adapters.gemini;
     console.log(`Provider: ${provider}. Products without nameUk: ${pending.length}.`);
@@ -133,17 +141,19 @@ async function main() {
 
       console.log(`  ${product.article}  ${product.name}\n      → ${translated}`);
       if (APPLY) {
-        await prisma.$transaction(async (tx) => {
-          await tx.$executeRawUnsafe(`SET LOCAL app.current_company_id = '${COMPANY_ID}'`);
-          await tx.product.update({ where: { id: product.id }, data: { nameUk: translated } });
-        });
+        // One transaction per product on purpose: a 398-name run takes
+        // minutes of provider latency, and holding a single transaction
+        // open across all of it would pin a connection and lose everything
+        // on any one failure.
+        await prisma.runInTenantTransaction(ctx, (tx) => tx.product.update({ where: { id: product.id }, data: { nameUk: translated } }));
         written++;
       }
     }
 
     console.log(`\nDone. ${APPLY ? `${written} written` : `${pending.length - failed} would be written`}, ${failed} failed.`);
   } finally {
-    await prisma.$disconnect();
+    // PrismaService is the Nest container's own singleton — closing the
+    // app disconnects it; calling $disconnect here as well would race it.
     await app.close();
   }
 }
