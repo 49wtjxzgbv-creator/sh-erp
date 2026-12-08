@@ -17,7 +17,7 @@ import { TranslateAllButton } from '../../translate-all-button';
 import { Section } from '../../inset-list';
 import { EmptyState } from '../../empty-state';
 import { Pager } from '../../pager';
-import { Model3DViewer } from '../../model-3d-viewer';
+import { Assembly3DExplorer } from '../../assembly-3d-explorer';
 import { ICON_STROKE, AssemblyIcon, SearchIcon } from '../../icons';
 
 /** "пошук товарів не по категоріям а по виробах... відкриваємо [специфікацію] і у нас весь список товарів які в неї входять" (2026-11-10) — same list/sheet shape as categories/[id]/page.tsx, just backed by a flattened BOM instead of a sourcing category. */
@@ -108,8 +108,20 @@ export default function AssemblyProductsPage() {
       {assembly?.photoUrl && showAssemblyPhoto && (
         <PhotoLightbox src={assembly.photoUrl} alt={assembly.name} onClose={() => setShowAssemblyPhoto(false)} />
       )}
+      {/* "розкладати на деталі і при натисканні на деталь щоб
+          підсвічувалось" (2026-12-08) — an ASSEMBLY opens the explorer,
+          not the plain viewer: a виріб is the only thing that has parts to
+          take apart. A single product's own 3D (ProductSheet) stays on
+          `Model3DViewer`, where there is nothing to explode. */}
       {assembly?.modelUrl && showAssembly3d && (
-        <Model3DViewer src={assembly.modelUrl} onClose={() => setShowAssembly3d(false)} adaptiveFraming />
+        <Assembly3DExplorer
+          src={assembly.modelUrl}
+          onClose={() => setShowAssembly3d(false)}
+          onOpenProduct={(productId) => {
+            setShowAssembly3d(false);
+            setSelectedProductId(productId);
+          }}
+        />
       )}
 
       <StickyToolbar>

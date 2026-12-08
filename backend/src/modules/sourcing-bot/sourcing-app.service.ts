@@ -22,6 +22,9 @@ const APP_PAGE_SIZE = 30;
 /** Sentinel categoryId for the Mini App's synthetic "Всі товари" entry (2026-11-10 — "в категоріях має бути категорія всі щоб просто гортати всі товари") — no real SourcingCategory has this id, so it can never collide with one. */
 export const ALL_CATEGORIES_ID = 'all';
 
+/** Ceiling on one `getProductsByArticles` call. The densest real assembly measured (456066: a 3.7 m conveyor) has 48 distinct parts, so this is ~6x headroom — enough that no honest model hits it, small enough that a malformed one cannot turn a tap into a thousand-row query. */
+const MODEL_PART_LOOKUP_CAP = 300;
+
 /** "в категорії метизи не потрібно додавати деталі тільки з кресленнями, так як метизи йдуть стандартні і креслення на них ніхто не робить" (2026-11-12) — the PDF-attachment gate in `candidateOutreachItems` assumes a drawing exists for anything worth quoting, which is true for custom-machined parts but never true for standard fasteners (bolts, nuts, washers — nobody drafts a DIN 933 bolt). This is the category code checked to skip that gate. */
 const FASTENER_CATEGORY_CODE = 'A';
 
@@ -456,6 +459,52 @@ export class SourcingAppService {
       );
       const { items, total } = await this.queryProductRows(tx, identity, where, { skip: page * APP_PAGE_SIZE, take: APP_PAGE_SIZE }, qtyByProductId);
       return { items, total, page, pageSize: APP_PAGE_SIZE, hasMore: (page + 1) * APP_PAGE_SIZE < total };
+    });
+  }
+
+  /**
+   * Resolve a batch of article numbers to catalogue rows (2026-12-08 — "при
+   * натисканні на деталь щоб... показувало що саме це за деталь").
+   *
+   * The 3D explorer reads part names out of the GLB IN THE BROWSER — the
+   * model is already downloaded there, so parsing its node names costs
+   * nothing, where re-parsing a 5 MB mesh server-side per request would
+   * cost a lot. What the browser cannot know is which catalogue product an
+   * article belongs to, which is all this answers.
+   *
+   * Exact article match only. A CAD node called "ISO 4017 - M8 x 30-Nzn"
+   * carries no article and is deliberately left unresolved rather than
+   * fuzzy-matched to the nearest-looking fastener: naming the WRONG part
+   * in a procurement tool is worse than naming none, because the wrong one
+   * gets ordered.
+   *
+   * Capped like every other list here — a malformed model should not be
+   * able to ask for ten thousand rows.
+   */
+  async getProductsByArticles(identity: ResolvedSourcingIdentity, articles: string[]) {
+    const wanted = [...new Set(articles.map((a) => a.trim()).filter(Boolean))].slice(0, MODEL_PART_LOOKUP_CAP);
+    if (wanted.length === 0) return { items: [] as ProductRow[] };
+
+    return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
+      const products = await tx.product.findMany({
+        // `article` is Citext, so this is already case-insensitive at the
+        // database level — no need to normalise case here.
+        where: { article: { in: wanted }, deletedAt: null },
+        select: this.productRowSelect,
+      });
+      const photoUrlByProductId = await this.photoUrlsByProductId(tx, identity, products.map((p) => p.id));
+      const items: ProductRow[] = products.map((p) => ({
+        id: p.id,
+        article: p.article,
+        name: p.name,
+        nameUk: p.nameUk,
+        photoUrl: photoUrlByProductId.get(p.id) ?? null,
+        prices: this.toPriceList(p),
+        supplierCount: p._count.suppliers,
+        weightKg: priceNumber(p.weightPerUnitKg),
+        qtyInAssembly: null,
+      }));
+      return { items };
     });
   }
 

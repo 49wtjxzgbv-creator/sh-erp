@@ -13,6 +13,7 @@ import { CreatePriceProposalDto } from './dto/create-price-proposal.dto';
 import { SendOutreachLetterDto } from './dto/send-outreach-letter.dto';
 import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { ProductsByArticlesDto } from './dto/products-by-articles.dto';
 import { SourcingAssistantService } from './sourcing-assistant.service';
 
 /**
@@ -185,5 +186,11 @@ export class SourcingAppController {
   @ApiOperation({ summary: 'Ask the in-app assistant a free-text question about the catalogue, suppliers or outreach status — read-only, answers only from this process\'s own data.' })
   async askAssistant(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: AskAssistantDto) {
     return this.sourcingAssistantService.ask(identity, dto.question);
+  }
+
+  @Post('products/by-articles')
+  @ApiOperation({ summary: 'Resolve article numbers read out of a 3D model\'s node names to catalogue rows — exact match only, unmatched articles are simply absent from the result.' })
+  async productsByArticles(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: ProductsByArticlesDto) {
+    return this.sourcingAppService.getProductsByArticles(identity, dto.articles);
   }
 }

@@ -18,6 +18,7 @@ import {
   type AssemblySummary,
   type AssemblyDetail,
   type AssistantReply,
+  type ProductRow,
 } from './sourcing-app-client';
 
 /** The Mini App's own "not paired yet" screen checks for this specific code (TelegramWebAppAuthGuard) rather than a generic error state. */
@@ -286,5 +287,25 @@ export function useUpsertNote() {
 export function useAskAssistant() {
   return useMutation({
     mutationFn: (question: string) => sourcingAppClient.post<AssistantReply>('assistant/ask', { question }),
+  });
+}
+
+/**
+ * Resolve the article numbers read out of a 3D model's node names to real
+ * catalogue rows (2026-12-08). One request for the whole model rather than
+ * one per tap: the articles are all known the moment the scene is parsed,
+ * and a lookup per selection would put a spinner between the tap and the
+ * answer for data we could already have.
+ *
+ * Keyed on the sorted article list so two models sharing parts reuse the
+ * same cache entry, and a re-open of the same model costs nothing.
+ */
+export function useProductsByArticles(articles: string[]) {
+  const key = [...articles].sort();
+  return useQuery({
+    queryKey: ['sourcing-app', 'products-by-articles', key],
+    queryFn: () => sourcingAppClient.post<{ items: ProductRow[] }>('products/by-articles', { articles: key }),
+    enabled: key.length > 0,
+    staleTime: 5 * 60 * 1000,
   });
 }
