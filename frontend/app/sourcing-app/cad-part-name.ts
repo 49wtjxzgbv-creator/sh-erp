@@ -63,18 +63,28 @@ export function describeCadName(nodeName: string): string {
  * them to the catalogue matcher, which of course found nothing, and the
  * screen answered "Твердое тело1 — немає в каталозі" over and over.
  *
- * TWO WRONG VERSIONS PRECEDED THIS ONE, both written without a test:
+ * THREE WRONG VERSIONS PRECEDED THIS ONE, each written without first
+ * reading the names in the actual files:
  *
  *  - `тверд[ео]\s*т[іе]л[оа]` — built for Ukrainian "тверде тіло" and
  *    silently missed the Russian "Твердое тело", which is what the files
  *    actually contain: after "твердо" comes another "е".
  *  - `тверд\w*` — in JavaScript `\w` is ASCII-only, even under the `u`
  *    flag, so it matches no Cyrillic at all.
+ *  - `…тв[её]рд\p{L}*\s*т[іеё]л\p{L}*[\s_.-]*\d*$` — allowed only a SPACE
+ *    inside the phrase and a single trailing number. Caught 2026-12-08 by
+ *    running this over all 60 production models: most of them do not say
+ *    "Твердое тело1" at all, they say "Твердое_тело1_14" and "mesh8_1" —
+ *    the exporter writes the separator as an underscore and appends an
+ *    instance index. So this predicate called them real part names, the
+ *    screen never showed its "model has no part names" banner, and a tap
+ *    answered "Твердое_тело1_14 — немає в каталозі". Thirteen виробів
+ *    looked fully named and were in fact fully unnamed.
  *
- * Hence `\p{L}` and the `u` flag, and hence the test file beside this
- * one listing every real placeholder observed in the production models.
+ * Hence: separators inside the phrase, not just a space; and a CHAIN of
+ * index suffixes, not one number.
  */
-const PLACEHOLDER_NAME = /^(solid|body|part|mesh|node|config|sheet|component|компонент|тв[её]рд\p{L}*\s*т[іеё]л\p{L}*)[\s_.-]*\d*$/iu;
+const PLACEHOLDER_NAME = /^(solid|body|part|mesh|node|config|sheet|component|компонент|тв[её]рд\p{L}*[\s_.-]*т[іеё]л\p{L}*)([\s_.-]*\d+)*[\s_.-]*$/iu;
 
 /** True when a CAD name actually says which part this is, rather than being a placeholder or empty. */
 export function identifiesAPart(name: string): boolean {

@@ -46,6 +46,17 @@ describe('identifiesAPart', () => {
     'Твердое тело_7',
     'Тверде тіло 2',
     'Твёрдое тело3',
+    // The shapes the exporter ACTUALLY writes, read out of the production
+    // models on 2026-12-08 — underscore instead of a space inside the
+    // phrase, and an instance index chained onto the end. The previous
+    // version of this predicate accepted all of these as real part names.
+    'Твердое_тело1',
+    'Твердое_тело1_14',
+    'Твердое_тело2_1',
+    'Твердое_тело1_264',
+    'mesh0',
+    'mesh8_1',
+    'mesh37',
     'Solid1',
     'Body',
     'Part 12',
@@ -69,6 +80,11 @@ describe('identifiesAPart', () => {
     'Bodyguard 5',
     'Partition-A1',
     'Solid-Carbide-Fräser 8mm',
+    // The index-chain rule must not swallow a name that carries real words
+    // after the number — only trailing indices make a placeholder.
+    'Mesh 4 Filter',
+    'Part 12 Halter',
+    '017751-Nutenstein M8-mk Lasche 2-50_017751',
   ])('keeps the real part name %j', (name) => {
     expect(identifiesAPart(name)).toBe(true);
   });
