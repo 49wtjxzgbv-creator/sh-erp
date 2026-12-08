@@ -12,6 +12,7 @@ import { assignPartHues, shouldTintParts } from './part-colors';
 import { MIN_EXTENT, cameraFraming, explodeTravel } from './model-framing';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
+import { formatWeightKg } from './format-weight';
 
 /**
  * "вироби коли відкриваємо 3д розкладати на деталі і при натисканні на
@@ -100,6 +101,9 @@ const NEIGHBOUR_REACH = 0.4;
  */
 const NEIGHBOUR_MIN_REACH = 0.015;
 
+/** Ceiling on neighbour rows listed under the card. The outlines can carry more than a reader can take in; eight is a glance. */
+const MAX_NEIGHBOUR_ROWS = 8;
+
 /** Ceiling on outlined neighbours. Edge extraction is per-geometry work; a pathological model where everything touches everything must not stall the frame. */
 const MAX_NEIGHBOUR_OUTLINES = 40;
 
@@ -178,6 +182,8 @@ export function Assembly3DExplorer({
   const [sceneReady, setSceneReady] = useState(false);
   /** The requested part was asked for but is not in this model — said out loud rather than leaving the viewer looking like it ignored the tap. */
   const [focusMissing, setFocusMissing] = useState(false);
+  /** CAD names of the parts touching the picked one — the outlined ones, listed below the card so "what do I bolt this to" has an answer in words too. */
+  const [neighbourNames, setNeighbourNames] = useState<string[]>([]);
   /** Assigned inside the scene effect, because highlighting and moving the camera both need objects that only exist in that closure. */
   const focusPartRef = useRef<((part: ScenePart) => void) | null>(null);
   /** Restores the opening view — see its assignment in the load handler. */
@@ -193,6 +199,10 @@ export function Assembly3DExplorer({
   // when a stale fixture answered this route with `{}` and the optional
   // chain stopped one level too early.
   const product = selected ? matched?.items?.find((m) => m.rawName === selected.nodeName)?.product ?? null : null;
+  /** The outlined neighbours resolved to catalogue rows, capped so the list stays a glance rather than a second specification. */
+  const neighbours = neighbourNames
+    .slice(0, MAX_NEIGHBOUR_ROWS)
+    .map((nodeName) => ({ nodeName, product: matched?.items?.find((m) => m.rawName === nodeName)?.product ?? null }));
 
   /** Applied from both the slider and the load path, so the two can never disagree about where a part should sit. */
   const applyExplode = useCallback((amount: number) => {
@@ -327,6 +337,7 @@ export function Assembly3DExplorer({
 
     function clearHighlight() {
       clearOutlines();
+      setNeighbourNames([]);
       for (const mesh of highlighted) restore(mesh);
       highlighted.clear();
       for (const mesh of ghosted) restore(mesh);
@@ -349,6 +360,7 @@ export function Assembly3DExplorer({
       const neighbourhood = anchorBox.clone().expandByScalar(reach);
 
       let outlined = 0;
+      const neighbours = new Set<string>();
       for (const other of partsRef.current) {
         for (const mesh of other.meshes) {
           if (picked.has(mesh)) continue;
@@ -356,6 +368,9 @@ export function Assembly3DExplorer({
           const adjacent = neighbourhood.intersectsBox(new THREE.Box3().setFromObject(mesh));
           mesh.material = adjacent ? neighbourMaterial : ghostMaterial;
           ghosted.add(mesh);
+          // Deduped by NAME: two bolts of the same kind against the same
+          // bracket are one line in the list, not two.
+          if (adjacent && identifiesAPart(other.nodeName)) neighbours.add(other.nodeName);
           if (adjacent && outlined < MAX_NEIGHBOUR_OUTLINES) {
             const outline = new THREE.LineSegments(
               new THREE.EdgesGeometry(mesh.geometry, OUTLINE_ANGLE),
@@ -373,6 +388,7 @@ export function Assembly3DExplorer({
         mesh.material = highlightMaterial;
         highlighted.add(mesh);
       }
+      setNeighbourNames([...neighbours]);
       highlightedAt = performance.now();
     }
 
@@ -837,8 +853,16 @@ export function Assembly3DExplorer({
                     )}
                     <div className="mt-2 flex items-end justify-between gap-3">
                       <PriceChips prices={product.prices} />
-                      <span className="sa-footnote shrink-0" style={{ color: 'var(--tg-hint)' }}>
+                      <span className="sa-footnote shrink-0 text-right" style={{ color: 'var(--tg-hint)' }}>
                         <span className="sa-num">{selected.count}</span> шт у моделі
+                        {/* "також щоб показувало вагу деталі" (2026-12-09) — per piece, and the total for the copies in this виріб when there is more than one, which is the number that matters when somebody has to lift or ship it. */}
+                        {product.weightKg != null && (
+                          <>
+                            <br />
+                            <span className="sa-num">{formatWeightKg(product.weightKg)}</span>
+                            {selected.count > 1 && <> · разом <span className="sa-num">{formatWeightKg(product.weightKg * selected.count)}</span></>}
+                          </>
+                        )}
                       </span>
                     </div>
                   </>
@@ -885,6 +909,45 @@ export function Assembly3DExplorer({
                     : 'Модель завантажено.'}
                 </p>
               )
+            )}
+
+            {/*
+              "особливо коли збираємо і потрібно розуміти що потрібно
+              поставити чи прикрутити до неї" (2026-12-09) — the outlined
+              neighbours, in words. The colours answer "which ones"; this
+              answers "which parts are they", with an article to order by,
+              a weight, and a tap to open the card. The names come from
+              the match already done for the whole model at load, so the
+              list costs no extra request.
+            */}
+            {selected && neighbours.length > 0 && (
+              <div className="sa-card overflow-hidden">
+                <p className="sa-micro px-3.5 pb-1.5 pt-3">Поруч у виробі</p>
+                {neighbours.map(({ nodeName, product: neighbour }) => (
+                  <button
+                    key={nodeName}
+                    type="button"
+                    disabled={!neighbour || !onOpenProduct}
+                    onClick={() => neighbour && onOpenProduct?.(neighbour.id)}
+                    className="sa-press flex w-full items-center justify-between gap-3 px-3.5 py-2 text-left disabled:cursor-default"
+                    style={{ borderTop: '1px solid var(--sa-separator)' }}
+                  >
+                    <span className="min-w-0">
+                      {neighbour ? (
+                        <>
+                          <span className="sa-micro sa-num">{neighbour.article}</span>
+                          <span className="sa-footnote block truncate">{neighbour.nameUk || neighbour.name}</span>
+                        </>
+                      ) : (
+                        <span className="sa-footnote block truncate" style={{ color: 'var(--tg-hint)' }}>{describeCadName(nodeName)}</span>
+                      )}
+                    </span>
+                    {neighbour?.weightKg != null && (
+                      <span className="sa-micro sa-num shrink-0" style={{ color: 'var(--tg-hint)' }}>{formatWeightKg(neighbour.weightKg)}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         </DialogPrimitive.Content>
