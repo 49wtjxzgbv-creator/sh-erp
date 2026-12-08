@@ -65,6 +65,15 @@ const USABLE_NAME_SHARE = 0.3;
 /** Picked part's colour. Deliberately not the Telegram accent: this is a state of the 3D scene, not UI chrome, and it must stay legible against both the grey model and either app theme. */
 const HIGHLIGHT_COLOR = 0x0a84ff;
 
+/** Resting glow of the picked part, and how far the arrival pulse lifts it. */
+const HIGHLIGHT_EMISSIVE = 0.45;
+const PULSE_DEPTH = 0.75;
+const PULSE_DURATION_MS = 2000;
+const PULSE_PERIOD_MS = 700;
+
+/** How much of the rest of the виріб survives while one part is picked — enough to keep the machine's shape as context, little enough that it cannot compete. */
+const GHOST_OPACITY = 0.16;
+
 /**
  * Saturation and lightness every part shares, so only HUE separates them
  * (see part-colors.ts for how hues are handed out).
@@ -188,26 +197,56 @@ export function Assembly3DExplorer({
     const pointer = new THREE.Vector2();
     const highlighted = new Set<THREE.Mesh>();
     const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
-    const highlightMaterial = new THREE.MeshStandardMaterial({ color: HIGHLIGHT_COLOR, emissive: HIGHLIGHT_COLOR, emissiveIntensity: 0.35, metalness: 0.1, roughness: 0.5 });
+    const highlightMaterial = new THREE.MeshStandardMaterial({ color: HIGHLIGHT_COLOR, emissive: HIGHLIGHT_COLOR, emissiveIntensity: HIGHLIGHT_EMISSIVE, metalness: 0.1, roughness: 0.5 });
+    /*
+     * "хотілося б щоб ця деталь підсвічувалась помітніше бо зараз не дуже
+     * видно" (2026-12-09). Making the blue brighter was not the answer:
+     * until a day earlier every part was the same grey, so blue was the
+     * only colour on screen — once the parts got their own hues, blue
+     * became just one more of them. So the rest of the виріб steps back
+     * instead: one shared ghost material, nearly transparent, with
+     * `depthWrite` off so the picked part reads through whatever is in
+     * front of it. The part that was asked about is then the only solid,
+     * saturated thing in the scene.
+     */
+    const ghostMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, transparent: true, opacity: GHOST_OPACITY, depthWrite: false, metalness: 0, roughness: 1 });
+    /** Every mesh currently wearing the ghost material, so `clearHighlight` can put the real ones back. */
+    const ghosted = new Set<THREE.Mesh>();
+    /** When the current highlight started, for the arrival pulse in the render loop. */
+    let highlightedAt = 0;
     /** The per-part tints created on load, and the materials they displaced — see the colouring block in the load handler. */
     const partMaterials = new Set<THREE.Material>();
     const replacedMaterials = new Set<THREE.Material>();
 
+    function restore(mesh: THREE.Mesh) {
+      const original = originalMaterials.get(mesh);
+      if (original) mesh.material = original;
+    }
+
     function clearHighlight() {
-      for (const mesh of highlighted) {
-        const original = originalMaterials.get(mesh);
-        if (original) mesh.material = original;
-      }
+      for (const mesh of highlighted) restore(mesh);
       highlighted.clear();
+      for (const mesh of ghosted) restore(mesh);
+      ghosted.clear();
     }
 
     function highlight(part: ScenePart) {
       clearHighlight();
+      const picked = new Set(part.meshes);
+      for (const other of partsRef.current) {
+        for (const mesh of other.meshes) {
+          if (picked.has(mesh)) continue;
+          if (!originalMaterials.has(mesh)) originalMaterials.set(mesh, mesh.material);
+          mesh.material = ghostMaterial;
+          ghosted.add(mesh);
+        }
+      }
       for (const mesh of part.meshes) {
         if (!originalMaterials.has(mesh)) originalMaterials.set(mesh, mesh.material);
         mesh.material = highlightMaterial;
         highlighted.add(mesh);
       }
+      highlightedAt = performance.now();
     }
 
     new GLTFLoader().load(
@@ -413,6 +452,19 @@ export function Assembly3DExplorer({
     const animate = () => {
       frame = requestAnimationFrame(animate);
       controls.update();
+      // A short pulse when a part is first picked. Two seconds, then it
+      // settles — a permanently throbbing part would be noise, but the
+      // moment of arrival is exactly when the eye needs pointing, and the
+      // camera is usually still moving then.
+      if (highlightedAt > 0) {
+        const elapsed = performance.now() - highlightedAt;
+        if (elapsed < PULSE_DURATION_MS) {
+          highlightMaterial.emissiveIntensity = HIGHLIGHT_EMISSIVE + PULSE_DEPTH * (0.5 + 0.5 * Math.sin((elapsed / PULSE_PERIOD_MS) * Math.PI * 2));
+        } else {
+          highlightMaterial.emissiveIntensity = HIGHLIGHT_EMISSIVE;
+          highlightedAt = 0;
+        }
+      }
       renderer.render(scene, camera);
     };
     animate();
@@ -435,6 +487,7 @@ export function Assembly3DExplorer({
         }
       });
       highlightMaterial.dispose();
+      ghostMaterial.dispose();
       // The traverse above only reaches each mesh's CURRENT material, so it
       // misses both the per-part tints of a mesh left on the highlight
       // material and every material those tints replaced. Disposing a
