@@ -201,6 +201,34 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.modelUrl).toBe('https://example.test/part-optimized.glb');
     });
 
+    /**
+     * "суть не в тому а в тому що на сайті розпізнає у деталі 3д а тут ні"
+     * (2026-12-08) — the whole explanation, and it was never about the
+     * explorer. The main ERP shows a 3D button per FILE, so the user opens
+     * the STEP-derived model by hand; the Mini App picks one file for them,
+     * newest-first, and a .glb exported straight out of CAD and uploaded
+     * later won. Measured on this company's own files: that .glb names
+     * none of its 130 parts ("Твердое тело1"), while the GLB our converter
+     * writes from the same виріб's STEP names all 227. `files` arrives
+     * newest-first, so the STEP file here is deliberately the OLDER one.
+     */
+    it('prefers a STEP-derived model over a directly-uploaded .glb, whichever was uploaded later', async () => {
+      tx.product.findUnique.mockResolvedValue({ id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null, germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null });
+      filesService.listForEntities.mockResolvedValue({
+        p1: [
+          { id: 'f-newer', originalName: 'part.glb', downloadUrl: 'https://example.test/uploaded.glb', optimizedDownloadUrl: 'https://example.test/uploaded-optimized.glb' },
+          { id: 'f-older', originalName: 'part.STEP', downloadUrl: 'https://example.test/part.step', convertedDownloadUrl: 'https://example.test/from-step.glb' },
+        ],
+      });
+
+      const result = await service.getProductDetail(identity as any, 'p1');
+
+      expect(result.modelUrl).toBe('https://example.test/from-step.glb');
+      // The .glb that lost is a model, not a document — it must not
+      // reappear in the documents list either way (nor the STEP itself).
+      expect(result.documents).toEqual([]);
+    });
+
     it('pulls in PDF/DXF documents (2026-11-10 — "щоб у картку товару підтягувався пдф файл і dxf") without listing the model file again as a document', async () => {
       tx.product.findUnique.mockResolvedValue({ id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null, germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null });
       filesService.listForEntities.mockResolvedValue({

@@ -416,6 +416,17 @@ export function Assembly3DExplorer({ src, onClose, onOpenProduct }: { src: strin
                   деталь дотиком неможливо. Крутити й розбирати модель можна; склад виробу — у специфікації на
                   попередньому екрані.
                 </p>
+                {/*
+                  Not advice, a measurement (2026-12-08): on the one виріб
+                  that has BOTH files, the uploaded .glb names 0 of its 130
+                  parts while the GLB the ERP converts from the same STEP
+                  names all 227. So adding the STEP in the ERP genuinely
+                  does fix this screen — the app then prefers that model.
+                */}
+                <p className="sa-footnote mt-2" style={{ color: 'var(--tg-hint)' }}>
+                  Щоб назви зʼявились: додайте до цього виробу в ERP файл STEP — ERP сам зробить із нього модель, у
+                  якій підписана кожна деталь, і застосунок візьме саме її.
+                </p>
               </div>
             ) : selected ? (
               <button

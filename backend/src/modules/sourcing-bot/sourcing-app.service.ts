@@ -194,8 +194,10 @@ export class SourcingAppService {
    * documents. One batched `listForEntities` call serves both:
    * `listForEntities` already resolves every conversion/optimization
    * variant to a presigned URL (see its own header comments) — the model
-   * URL applies the same precedence `ArViewButton`/the BOM 3D viewer use
-   * (optimized > mobile-optimized > STEP-converted > already-.glb); the
+   * URL applies the same per-file precedence `ArViewButton`/the BOM 3D
+   * viewer use (optimized > mobile-optimized > STEP-converted >
+   * already-.glb), and then, across files, prefers a STEP-derived model
+   * over a directly-uploaded .glb (see the selection below); the
    * PDF/DXF list excludes whatever file that model URL came from, so the
    * same file never shows up twice (once as "🧊 3D", once again as a
    * plain document link). 2026-11-25 ("також щоб можна було відкрити
@@ -216,16 +218,24 @@ export class SourcingAppService {
     );
     const files = byEntityId[entityId] ?? [];
 
-    let modelUrl: string | null = null;
-    let modelFileId: string | null = null;
-    for (const file of files) {
+    const models = files.flatMap((file) => {
       const url = file.optimizedDownloadUrl ?? file.mobileOptimizedDownloadUrl ?? file.convertedDownloadUrl ?? (/\.glb$/i.test(file.originalName) ? file.downloadUrl : undefined);
-      if (url) {
-        modelUrl = url;
-        modelFileId = file.id;
-        break;
-      }
-    }
+      // `convertedDownloadUrl` is set by StepConversionService and nothing
+      // else, so it is exactly the "this GLB came from a STEP" flag.
+      return url ? [{ id: file.id, url, fromStep: Boolean(file.convertedDownloadUrl) }] : [];
+    });
+    // A STEP-derived model outranks a directly-uploaded .glb no matter which
+    // was uploaded later. MEASURED over all 60 production assembly models
+    // (2026-12-08), and the reason the 3D explorer looked broken: a GLB
+    // exported straight out of CAD usually carries NO part names at all —
+    // 23 of those 60 models are 100% "Твердое тело1"/"mesh0" — while the GLB
+    // our own converter writes from the same виріб's STEP is named for every
+    // single solid (456066: 227/227 named, against 130/130 unnamed in the
+    // .glb uploaded beside it). `files` is newest-first, so before this the
+    // winner was whichever file happened to be uploaded last.
+    const model = models.find((m) => m.fromStep) ?? models[0];
+    const modelUrl = model?.url ?? null;
+    const modelFileId = model?.id ?? null;
 
     const documents = files
       .filter((f) => f.id !== modelFileId && /\.(pdf|dxf)$/i.test(f.originalName))
