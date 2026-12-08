@@ -42,6 +42,15 @@ import { DeepSeekAdapter } from '../src/modules/ai/providers/deepseek.adapter';
 import { ClaudeAdapter } from '../src/modules/ai/providers/claude.adapter';
 import type { AiProviderPort } from '../src/modules/ai/providers/ai-provider.port';
 
+/*
+ * This script boots SourcingAppModule, which imports SourcingBotModule —
+ * whose service starts a Telegram `getUpdates` loop on init. Telegram
+ * permits exactly one consumer per token, so without this the script
+ * becomes a second poller and the LIVE bot starts losing updates with a
+ * 409 for as long as the backfill runs. Set before Nest builds anything.
+ */
+process.env.SOURCING_BOT_POLLING = 'off';
+
 const COMPANY_ID = process.argv[2];
 const APPLY = process.env.APPLY === '1';
 const LIMIT = process.env.LIMIT ? Number(process.env.LIMIT) : undefined;

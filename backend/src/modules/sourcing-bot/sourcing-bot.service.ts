@@ -130,6 +130,18 @@ export class SourcingBotService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn('SOURCING_BOT_TELEGRAM_TOKEN not set — the sourcing bot will not start.');
       return;
     }
+    // Opt-out for anything that boots this module tree WITHOUT being the
+    // bot process (2026-12-08). Telegram allows one `getUpdates` consumer
+    // per token: a maintenance script that imports SourcingAppModule —
+    // which imports this module — silently became a second poller, and
+    // Telegram answers that by terminating one of them with a 409. For as
+    // long as such a script ran, the live bot could miss updates. Seen for
+    // real while backfilling product names; the fix belongs here, because
+    // every future script would step on the same rake.
+    if (process.env.SOURCING_BOT_POLLING === 'off') {
+      this.logger.log('SOURCING_BOT_POLLING=off — not starting the Telegram polling loop.');
+      return;
+    }
     this.running = true;
     void this.pollLoop();
   }
