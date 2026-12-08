@@ -25,16 +25,44 @@
      web page rather than an app. Everything else is a graceful fallback. */
   --sa-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
 
-  /* Light scheme: the page recedes, cards stay at the theme's own bg. */
-  --sa-grouped: color-mix(in srgb, var(--tg-bg) 94%, #000 6%);
+  /*
+   * 2026-12-08, second pass ("не достатньо професійно та дорого
+   * виглядає"). The first pass was a correct iOS default — which is
+   * exactly the problem: stock grey-on-grey with a blue accent on
+   * everything is the most-seen look there is.
+   *
+   * This palette is deliberately MONOCHROME. Expensive-looking tools
+   * (Things, Linear, Arc) are not colourful; they spend their budget on
+   * nuance in the neutrals, on depth, and on typographic contrast, and
+   * keep colour for things that genuinely carry meaning — here that is
+   * photographs and outreach status, nothing else.
+   *
+   * The neutrals carry a slight COOL bias (a few parts of the theme's own
+   * text colour mixed in, rather than pure black/white). A pure #F2F2F7
+   * grey reads as unconsidered; a grey that leans toward the ink of the
+   * page reads as chosen.
+   */
+  --sa-grouped: color-mix(in srgb, var(--tg-bg) 95%, var(--tg-text) 5%);
   --sa-surface: var(--tg-bg);
-  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 97%, #000 3%);
-  --sa-separator: color-mix(in srgb, var(--tg-hint) 26%, transparent);
-  --sa-fill: color-mix(in srgb, var(--tg-hint) 12%, transparent);
-  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 22%, transparent);
+  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 97%, var(--tg-text) 3%);
+  --sa-separator: color-mix(in srgb, var(--tg-hint) 22%, transparent);
+  --sa-fill: color-mix(in srgb, var(--tg-hint) 10%, transparent);
+  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 18%, transparent);
 
-  --sa-radius: 14px;
-  --sa-radius-lg: 18px;
+  /*
+   * Depth, at the threshold of visible. A card gets a hairline ring plus
+   * one very soft shadow — not an iOS flat fill, not a web card's 8px
+   * drop. This pair is most of what separates "a white rectangle" from
+   * "a surface".
+   */
+  --sa-elevation: 0 0 0 0.5px color-mix(in srgb, var(--tg-text) 6%, transparent), 0 1px 2px color-mix(in srgb, var(--tg-text) 5%, transparent);
+
+  /** Monochrome emphasis: ink for primary figures, so a price reads by WEIGHT, not by colour. */
+  --sa-ink: var(--tg-text);
+  --sa-ink-muted: color-mix(in srgb, var(--tg-text) 55%, transparent);
+
+  --sa-radius: 16px;
+  --sa-radius-lg: 22px;
   --sa-gutter: 16px;
 
   font-family: var(--sa-font);
@@ -46,11 +74,15 @@
    above it, which is how iOS grouped lists behave in dark mode. */
 :root[data-tg-scheme='dark'] [data-sourcing-app] {
   --sa-grouped: var(--tg-bg);
-  --sa-surface: color-mix(in srgb, var(--tg-bg) 91%, #fff 9%);
-  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 84%, #fff 16%);
-  --sa-separator: color-mix(in srgb, var(--tg-hint) 34%, transparent);
-  --sa-fill: color-mix(in srgb, var(--tg-hint) 18%, transparent);
-  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 30%, transparent);
+  --sa-surface: color-mix(in srgb, var(--tg-bg) 93%, #fff 7%);
+  --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 87%, #fff 13%);
+  --sa-separator: color-mix(in srgb, var(--tg-hint) 28%, transparent);
+  --sa-fill: color-mix(in srgb, var(--tg-hint) 16%, transparent);
+  --sa-fill-strong: color-mix(in srgb, var(--tg-hint) 26%, transparent);
+  /* On a dark ground a drop shadow does nothing — depth has to come from a
+     light edge catching the top of the card instead. */
+  --sa-elevation: inset 0 0.5px 0 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --sa-ink-muted: color-mix(in srgb, var(--tg-text) 60%, transparent);
 }
 
 /* ---------------------------------------------------------------- type --
@@ -102,15 +134,37 @@
   line-height: 16px;
 }
 
-/** Group header above an inset list — iOS sets these small, uppercase and quiet, so the card below it reads as the content. */
+/**
+ * Group header above an inset list. Smaller, wider-tracked and quieter
+ * than the first pass's 13px grey caps (2026-12-08 second pass): a header
+ * is an orientation device, and the more it recedes the more the content
+ * under it reads as the thing worth looking at.
+ */
 .sa-section-title {
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 14px;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--tg-hint);
-  padding: 0 var(--sa-gutter) 7px;
+  opacity: 0.75;
+  padding: 0 calc(var(--sa-gutter) + 2px) 8px;
+}
+
+/**
+ * The micro-label: "DE", "UA", "НАША", an article number above a title.
+ * 10px, heavy, widely tracked, muted — the typographic move that replaced
+ * the emoji flags and the filled price chips, both of which read as
+ * stickers next to finely-set type.
+ */
+.sa-micro {
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--tg-hint);
+  font-variant-numeric: tabular-nums;
 }
 
 /** Any column of figures that should line up — prices, counts, quantities. */
@@ -126,6 +180,7 @@
   background: var(--sa-surface);
   border-radius: var(--sa-radius);
   overflow: hidden;
+  box-shadow: var(--sa-elevation);
 }
 
 .sa-row {
@@ -134,8 +189,8 @@
   width: 100%;
   min-height: 44px; /* Apple's own minimum touch target. */
   align-items: center;
-  gap: 12px;
-  padding: 11px var(--sa-gutter);
+  gap: 13px;
+  padding: 13px var(--sa-gutter);
   text-align: left;
   background: transparent;
   transition: background-color 120ms ease-out;
@@ -170,18 +225,25 @@
   width: 100%;
   min-height: 44px;
   align-items: center;
-  gap: 12px;
-  padding: 11px var(--sa-gutter);
+  gap: 13px;
+  padding: 13px var(--sa-gutter);
   text-align: left;
 }
 
 /** Rows that lead with a 48px thumbnail: the hairline starts after it, aligned to the text. */
 .sa-row--media + .sa-row--media::before {
-  left: calc(var(--sa-gutter) + 48px + 12px);
+  left: calc(var(--sa-gutter) + 56px + 13px);
 }
 
 button.sa-row:active {
   background: var(--sa-fill);
+}
+
+/** A card outside a grouped list (supplier card, supplier-product row, the big photo well) — one recipe, so elevation never drifts between them. */
+.sa-card {
+  background: var(--sa-surface);
+  border-radius: var(--sa-radius);
+  box-shadow: var(--sa-elevation);
 }
 
 /** Standalone cards and buttons get the press SCALE instead of a fill — a list row that shrinks looks broken, a card that doesn't looks dead. */

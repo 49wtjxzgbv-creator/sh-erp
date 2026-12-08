@@ -47,7 +47,7 @@ export default function SourcingAppSearchPage() {
               type="button"
               onClick={() => router.push('/sourcing-app/scan')}
               className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
-              style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+              style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
               aria-label="Пошук камерою"
             >
               <Camera className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />

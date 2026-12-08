@@ -72,7 +72,7 @@ export function RealSupplierRow({
   }
 
   return (
-    <div className="rounded-[var(--sa-radius)] p-3" style={{ background: 'var(--sa-surface)' }}>
+    <div className="sa-card p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="sa-subhead flex min-w-0 items-center gap-2 font-semibold">
           <SupplierIcon className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-hint)' }} aria-hidden />
@@ -83,7 +83,7 @@ export function RealSupplierRow({
             type="button"
             onClick={() => setProposing(true)}
             className="sa-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-            style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+            style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
             aria-label="Запропонувати ціну"
           >
             <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
@@ -128,7 +128,7 @@ export function RealSupplierRow({
       </div>
 
       {supplier.pendingProposal && (
-        <p className="sa-footnote mt-2 flex items-start gap-1.5 rounded-[10px] p-2" style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}>
+        <p className="sa-footnote mt-2 flex items-start gap-1.5 rounded-[10px] p-2" style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink-muted)' }}>
           <Clock className="mt-[2px] h-3.5 w-3.5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden />
           <span>
             Запропоновано <span className="sa-num font-semibold">{formatEur(supplier.pendingProposal.proposedPriceEur)}</span> — очікує підтвердження в ERP

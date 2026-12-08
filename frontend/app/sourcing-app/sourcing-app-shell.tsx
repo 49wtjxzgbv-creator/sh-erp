@@ -9,7 +9,6 @@ import { useTelegramSafeArea } from './use-telegram-safe-area';
 import { useMe, isNotPairedError } from './use-sourcing-app';
 import { NotPairedScreen } from './not-paired-screen';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Logo } from '@/components/domain/shell/logo';
 import { BottomTabBar } from './bottom-tab-bar';
 import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
 
@@ -59,7 +58,7 @@ const COLLAPSE_AT = 34;
  * away like content (because it IS content), and the only thing that
  * animates is the compact title's opacity.
  */
-function NavBar({ greeting, collapsed }: { greeting: string | null; collapsed: boolean }) {
+function NavBar({ collapsed }: { collapsed: boolean }) {
   const title = useCurrentScreenTitle();
   return (
     <header
@@ -69,25 +68,20 @@ function NavBar({ greeting, collapsed }: { greeting: string | null; collapsed: b
         background: collapsed ? undefined : 'var(--sa-grouped)',
       }}
     >
-      <div className="relative flex h-11 items-center px-4">
-        {/* Centred, like a real nav bar — and absolutely positioned so the
-            title's own width can never push the trailing logo around. */}
-        <div
-          className="pointer-events-none absolute inset-x-14 flex justify-center transition-opacity duration-200"
-          style={{ opacity: collapsed ? 1 : 0 }}
-        >
-          <span className="sa-headline truncate">{title}</span>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-1.5" style={{ opacity: 0.55 }}>
-          <Logo size={17} />
-          <span className="sa-caption font-semibold tracking-wide">SH ERP</span>
-        </div>
+      {/*
+        Title only. The first pass also carried "Вітаємо, <name>" and a
+        logo lockup up here; both were dropped in the second pass
+        (2026-12-08). The greeting told the user something they already
+        knew, the logo mark was the one saturated colour on every screen,
+        and together they made the top of the app look like a web page
+        header rather than a title bar. A bar that holds one thing reads
+        as deliberate.
+      */}
+      <div className="relative flex h-11 items-center justify-center px-14">
+        <span className="sa-headline truncate transition-opacity duration-200" style={{ opacity: collapsed ? 1 : 0 }}>
+          {title}
+        </span>
       </div>
-      {greeting && !collapsed && (
-        <p className="sa-footnote px-4 pb-0.5" style={{ color: 'var(--tg-hint)' }}>
-          {greeting}
-        </p>
-      )}
     </header>
   );
 }
@@ -162,7 +156,10 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
     return () => el.removeEventListener('scroll', onScroll);
   }, [showLargeTitle]);
 
-  const { data: me, isLoading, error } = useMe(sdkReady);
+  // Still called for its gating side effects, not for a name: the nav bar
+  // stopped greeting the user in the 2026-12-08 pass, but this request is
+  // what decides between the skeleton, the not-paired screen and the app.
+  const { isLoading, error } = useMe(sdkReady);
   const showLoading = !sdkReady || isLoading;
 
   return (
@@ -182,7 +179,7 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : (
           <ScreenTitleProvider fallback={routeTitle(pathname)}>
-            <NavBar greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} collapsed={collapsed} />
+            <NavBar collapsed={collapsed} />
             <main id="sourcing-app-scroll" ref={scrollRef} className="sa-scroll flex-1 overflow-y-auto">
               {showLargeTitle && <LargeTitle />}
               {children}

@@ -92,7 +92,7 @@ export default function SourcingAppAssistantPage() {
         {turns.length === 0 && (
           <div className="pt-1">
             <div className="flex flex-col items-center px-6 pb-6 text-center">
-              <AssistantIcon className="mb-3 h-11 w-11" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-link)', opacity: 0.5 }} aria-hidden />
+              <AssistantIcon className="mb-3 h-11 w-11" strokeWidth={ICON_STROKE} style={{ color: 'var(--sa-ink-muted)', opacity: 0.5 }} aria-hidden />
               <p className="sa-subhead max-w-[32ch]" style={{ color: 'var(--tg-hint)' }}>
                 Запитайте про каталог, ціни, постачальників або склад виробів. Відповідь будується лише з даних цього застосунку.
               </p>
@@ -104,8 +104,7 @@ export default function SourcingAppAssistantPage() {
                   key={example}
                   type="button"
                   onClick={() => submit(example)}
-                  className="sa-subhead sa-press w-full rounded-[var(--sa-radius)] px-3.5 py-3 text-left"
-                  style={{ background: 'var(--sa-surface)', color: 'var(--tg-text)' }}
+                  className="sa-subhead sa-press sa-card w-full px-4 py-3.5 text-left"
                 >
                   {example}
                 </button>
@@ -136,7 +135,7 @@ export default function SourcingAppAssistantPage() {
                 </p>
               ) : turn.answer === null ? (
                 /* Three pulsing dots, not the word "Шукаю…" — a typing indicator is the convention of the app this runs inside. */
-                <div className="flex items-center gap-1 rounded-[20px] rounded-bl-[6px] px-4 py-3.5" style={{ background: 'var(--sa-surface)' }}>
+                <div className="sa-card flex items-center gap-1 rounded-[20px] rounded-bl-[6px] px-4 py-3.5">
                   {[0, 1, 2].map((i) => (
                     <span
                       key={i}
@@ -147,7 +146,7 @@ export default function SourcingAppAssistantPage() {
                 </div>
               ) : (
                 <div className="max-w-[88%] space-y-1">
-                  <p className="sa-subhead whitespace-pre-wrap rounded-[20px] rounded-bl-[6px] px-3.5 py-2.5" style={{ background: 'var(--sa-surface)' }}>
+                  <p className="sa-card sa-subhead whitespace-pre-wrap rounded-[20px] rounded-bl-[6px] px-3.5 py-2.5">
                     {turn.answer}
                   </p>
                   {/* What the answer was actually built from — an answer you can check beats one you have to trust. */}

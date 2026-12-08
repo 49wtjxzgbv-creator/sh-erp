@@ -127,7 +127,7 @@ export function ProductSheet({
                     type="button"
                     onClick={() => setLightboxIndex(i)}
                     className="h-14 w-14 shrink-0 overflow-hidden rounded-[10px]"
-                    style={{ background: 'var(--sa-surface)', ...(i === lightboxIndex ? { boxShadow: '0 0 0 2px var(--tg-link)' } : {}) }}
+                    style={{ background: 'var(--sa-surface)', ...(i === lightboxIndex ? { boxShadow: '0 0 0 2px var(--sa-ink)' } : {}) }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL thumbnail */}
                     <img src={url} alt="" className="h-full w-full object-contain" />
@@ -140,7 +140,7 @@ export function ProductSheet({
               <div className="min-w-0 flex-1">
                 <p className="sa-title3">{product.name}</p>
                 {translation && (
-                  <p className="sa-subhead mt-1" style={{ color: 'var(--tg-link)' }}>
+                  <p className="sa-subhead mt-1" style={{ color: 'var(--sa-ink-muted)' }}>
                     {translation.translated}
                   </p>
                 )}
@@ -165,7 +165,7 @@ export function ProductSheet({
                 onClick={() => translate()}
                 disabled={isTranslating}
                 className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
-                style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+                style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
                 aria-label="Перекласти назву українською"
               >
                 <Languages className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE} aria-hidden />
@@ -192,8 +192,8 @@ export function ProductSheet({
                   media={
                     <Thumb src={a.photoUrl} alt={a.name} fallback={<AssemblyIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />} />
                   }
+                  eyebrow={a.article ?? undefined}
                   title={a.name}
-                  subtitle={a.article ?? undefined}
                 />
               ))}
             </Section>
@@ -230,7 +230,7 @@ export function ProductSheet({
                     onClick={() => setPreviewDoc(doc)}
                     title={
                       <span className="flex items-center gap-2.5">
-                        <DocIcon className="h-[18px] w-[18px] shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-link)' }} aria-hidden />
+                        <DocIcon className="h-[18px] w-[18px] shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--sa-ink-muted)' }} aria-hidden />
                         <span className="truncate">{doc.name}</span>
                       </span>
                     }
@@ -257,7 +257,7 @@ export function ProductSheet({
                   chevron={false}
                   onClick={() => setShowAddCandidate(true)}
                   title={
-                    <span className="flex items-center gap-2" style={{ color: 'var(--tg-link)' }}>
+                    <span className="flex items-center gap-2" style={{ color: 'var(--sa-ink)' }}>
                       <Plus className="h-[18px] w-[18px] shrink-0" strokeWidth={2.25} aria-hidden />
                       Додати постачальника
                     </span>
@@ -273,7 +273,7 @@ export function ProductSheet({
                 type="button"
                 onClick={copyRfq}
                 className="sa-body sa-press flex w-full items-center justify-center gap-2 rounded-[var(--sa-radius)] py-3 font-medium"
-                style={{ background: 'var(--sa-surface)', color: copied ? '#34C759' : 'var(--tg-link)' }}
+                style={{ background: copied ? 'var(--sa-surface)' : 'var(--sa-ink)', color: copied ? '#34C759' : 'var(--tg-bg)', boxShadow: copied ? 'var(--sa-elevation)' : undefined }}
               >
                 {copied ? <Check className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden /> : <Copy className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE} aria-hidden />}
                 {copied ? 'Скопійовано' : 'Скопіювати текст запиту'}

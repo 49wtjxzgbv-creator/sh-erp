@@ -47,6 +47,7 @@ export function Section({
  */
 export function Row({
   media,
+  eyebrow,
   title,
   subtitle,
   detail,
@@ -56,6 +57,8 @@ export function Row({
   className,
 }: {
   media?: React.ReactNode;
+  /** A quiet micro-label above the title — an article number, a code. Labels the row without competing with its name. */
+  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   /** Extra line under the subtitle — prices, chips, anything richer than text. */
@@ -68,15 +71,16 @@ export function Row({
 }) {
   const content = (
     <>
-      {media && <div className="h-12 w-12 shrink-0">{media}</div>}
+      {media && <div className="h-14 w-14 shrink-0">{media}</div>}
       <div className="min-w-0 flex-1">
-        <div className="sa-subhead truncate font-medium">{title}</div>
+        {eyebrow && <div className="sa-micro truncate">{eyebrow}</div>}
+        <div className="truncate text-[16px] font-semibold leading-[21px] tracking-[-0.2px]">{title}</div>
         {subtitle && (
-          <div className="sa-footnote truncate" style={{ color: 'var(--tg-hint)' }}>
+          <div className="sa-footnote mt-0.5 truncate" style={{ color: 'var(--tg-hint)' }}>
             {subtitle}
           </div>
         )}
-        {detail && <div className="mt-1.5">{detail}</div>}
+        {detail && <div className="mt-2">{detail}</div>}
       </div>
       {trailing && <div className="shrink-0 text-right">{trailing}</div>}
       {chevron && onClick && (
@@ -96,15 +100,20 @@ export function Row({
   );
 }
 
-/** The rounded tile an icon sits in on a category/supplier row — iOS's own "icon in a coloured square" idiom, tinted from the accent rather than a random palette. */
-export function IconTile({ children, tint }: { children: React.ReactNode; tint?: string }) {
+/**
+ * The rounded tile an icon sits in on a category/supplier row.
+ *
+ * Monochrome since the 2026-12-08 second pass. Ten accent-blue tinted
+ * tiles down the Категорії screen made the accent the loudest thing on a
+ * screen where nothing was being emphasised — and an accent spent on
+ * everything emphasises nothing. The tiles are now neutral; colour is left
+ * for photographs and status.
+ */
+export function IconTile({ children }: { children: React.ReactNode }) {
   return (
     <span
-      className="flex h-12 w-12 items-center justify-center rounded-[11px]"
-      style={{
-        background: tint ?? 'color-mix(in srgb, var(--tg-link) 14%, transparent)',
-        color: tint ? 'var(--tg-text)' : 'var(--tg-link)',
-      }}
+      className="flex h-14 w-14 items-center justify-center rounded-[13px]"
+      style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink-muted)' }}
     >
       {children}
     </span>

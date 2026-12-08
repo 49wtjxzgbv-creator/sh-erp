@@ -21,7 +21,7 @@ export function TranslateAllButton({ progress, onClick }: { progress: { done: nu
       onClick={onClick}
       disabled={busy}
       className="sa-footnote sa-press flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 font-medium disabled:opacity-60"
-      style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+      style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
     >
       <Languages className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
       {progress ? <span className="sa-num">{progress.done}/{progress.total}</span> : 'Переклад'}

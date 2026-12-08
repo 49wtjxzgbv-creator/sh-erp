@@ -38,7 +38,7 @@ function productCountLabel(n: number): string {
  */
 export function SupplierCard({ supplier, onClick }: { supplier: RealSupplier; onClick: () => void }) {
   return (
-    <div className="rounded-[var(--sa-radius)] p-3.5" style={{ background: 'var(--sa-surface)' }}>
+    <div className="sa-card p-4">
       <button type="button" onClick={onClick} className="sa-press flex w-full items-center gap-3 text-left">
         <IconTile>
           <SupplierIcon className="h-[22px] w-[22px]" strokeWidth={ICON_STROKE} aria-hidden />
@@ -69,7 +69,7 @@ export function SupplierCard({ supplier, onClick }: { supplier: RealSupplier; on
             </span>
           ))}
           {supplier.products.length > 5 && (
-            <span className="sa-footnote block" style={{ color: 'var(--tg-link)' }}>і ще {supplier.products.length - 5}…</span>
+            <span className="sa-footnote block" style={{ color: 'var(--sa-ink-muted)' }}>і ще {supplier.products.length - 5}…</span>
           )}
         </button>
       )}

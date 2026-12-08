@@ -60,7 +60,7 @@ function PagerButton({
       onClick={onClick}
       aria-label={label}
       className="sa-press flex h-9 w-12 items-center justify-center rounded-full disabled:opacity-35"
-      style={{ background: 'var(--sa-fill)', color: 'var(--tg-link)' }}
+      style={{ background: 'var(--sa-fill)', color: 'var(--sa-ink)' }}
     >
       {children}
     </button>

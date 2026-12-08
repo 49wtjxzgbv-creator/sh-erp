@@ -115,7 +115,7 @@ export default function SuppliersPage() {
             type="button"
             onClick={() => setShowAddCandidate(true)}
             className="sa-subhead sa-press flex w-full items-center justify-center gap-1.5 rounded-[var(--sa-radius)] py-3 font-medium"
-            style={{ background: 'var(--sa-surface)', color: 'var(--tg-link)' }}
+            style={{ background: 'var(--sa-ink)', color: 'var(--tg-bg)' }}
           >
             <Plus className="h-[18px] w-[18px]" strokeWidth={2.25} aria-hidden />
             Додати постачальника

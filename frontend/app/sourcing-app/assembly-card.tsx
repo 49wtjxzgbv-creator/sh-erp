@@ -17,8 +17,9 @@ export function AssemblyCard({ assembly, onClick }: { assembly: AssemblySummary;
           fallback={<AssemblyIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />}
         />
       }
+      eyebrow={assembly.article ?? undefined}
       title={assembly.name}
-      subtitle={`${assembly.article ? `${assembly.article} · ` : ''}${assembly.componentCount} компонентів`}
+      subtitle={`${assembly.componentCount} компонентів`}
     />
   );
 }

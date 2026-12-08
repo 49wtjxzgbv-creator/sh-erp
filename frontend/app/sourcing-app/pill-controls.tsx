@@ -23,9 +23,11 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
       aria-pressed={active}
       className="sa-press sa-footnote shrink-0 rounded-full px-3 py-1.5 font-medium"
       style={
+        // Ink fill, not the accent: a selected filter is a state, and
+        // states should not shout louder than the content they filter.
         active
-          ? { background: 'var(--tg-button)', color: 'var(--tg-button-text)' }
-          : { background: 'var(--sa-fill)', color: 'var(--tg-text)' }
+          ? { background: 'var(--sa-ink)', color: 'var(--tg-bg)' }
+          : { background: 'var(--sa-fill)', color: 'var(--sa-ink-muted)' }
       }
     >
       {children}

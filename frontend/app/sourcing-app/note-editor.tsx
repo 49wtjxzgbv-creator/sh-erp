@@ -71,7 +71,7 @@ export function NoteEditor({ entityType, entityId, note }: { entityType: 'Produc
         type="button"
         onClick={() => setEditing(true)}
         className="sa-footnote sa-press flex items-center gap-1.5 font-medium"
-        style={{ color: 'var(--tg-link)' }}
+        style={{ color: 'var(--sa-ink)' }}
       >
         <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
         Додати нотатку
@@ -89,12 +89,12 @@ export function NoteEditor({ entityType, entityId, note }: { entityType: 'Produc
           onClick={() => setEditing(true)}
           aria-label="Редагувати нотатку"
           className="sa-press -mr-1 flex h-8 w-8 items-center justify-center rounded-full"
-          style={{ color: 'var(--tg-link)' }}
+          style={{ color: 'var(--sa-ink-muted)' }}
         >
           <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
         </button>
       </div>
-      <p className="sa-subhead mt-1.5 whitespace-pre-wrap rounded-[var(--sa-radius)] p-3" style={{ background: 'var(--sa-surface)' }}>{note}</p>
+      <p className="sa-card sa-subhead mt-1.5 whitespace-pre-wrap p-3.5">{note}</p>
     </section>
   );
 }

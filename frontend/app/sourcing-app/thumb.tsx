@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * The 48px product/assembly thumbnail (2026-12-08).
+ * The 56px product/assembly thumbnail (2026-12-08; 48 → 56 in the second
+ * design pass — a catalogue of physical parts should lead with the part).
  *
  * One component because the empty state is the common one here: plenty of
  * catalogue items have no photo, and three screens each had their own idea
@@ -16,8 +17,15 @@
 export function Thumb({ src, alt, fallback }: { src: string | null; alt: string; fallback: React.ReactNode }) {
   return (
     <span
-      className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-[11px]"
-      style={{ background: 'var(--sa-fill)', color: 'var(--tg-hint)' }}
+      className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-[13px]"
+      style={{
+        background: 'var(--sa-fill)',
+        color: 'var(--sa-ink-muted)',
+        // A hairline ring so a photo on a white background still has an
+        // edge — without it, product shots (which are almost all shot on
+        // white) dissolve into the card and the row loses its left margin.
+        boxShadow: 'inset 0 0 0 0.5px color-mix(in srgb, var(--tg-text) 8%, transparent)',
+      }}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- presigned R2 URL, not an optimizable local/static asset

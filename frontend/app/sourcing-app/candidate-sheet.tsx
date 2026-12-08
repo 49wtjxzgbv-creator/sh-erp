@@ -145,12 +145,8 @@ export function CandidateSheet({ candidateId, onClose }: { candidateId: string |
                           fallback={<ProductIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />}
                         />
                       }
-                      title={
-                        <>
-                          <span className="sa-num font-semibold">{product.article}</span>
-                          <span className="ml-1.5 font-normal">{product.name}</span>
-                        </>
-                      }
+                      eyebrow={product.article}
+                      title={product.name}
                     />
                   ))}
                 </Section>
@@ -180,7 +176,7 @@ export function CandidateSheet({ candidateId, onClose }: { candidateId: string |
                     className="sa-subhead sa-press flex items-center justify-center gap-1.5 rounded-[var(--sa-radius)] px-3 py-2.5 font-medium disabled:opacity-50"
                     style={
                       active
-                        ? { background: 'color-mix(in srgb, var(--tg-link) 14%, transparent)', color: 'var(--tg-link)', boxShadow: 'inset 0 0 0 1.5px var(--tg-link)' }
+                        ? { background: 'var(--sa-ink)', color: 'var(--tg-bg)' }
                         : { background: 'var(--sa-surface)', color: 'var(--tg-text)' }
                     }
                   >

@@ -51,9 +51,13 @@ export function BottomTabBar() {
             onClick={handleTap}
             aria-current={active ? 'page' : undefined}
             className="sa-press flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 text-[10px] font-medium leading-tight"
-            style={{ color: active ? 'var(--tg-link)' : 'var(--tg-hint)' }}
+            // Monochrome (2026-12-08 second pass): the selected tab reads
+            // from ink + icon weight, not from a blue tint. A coloured tab
+            // bar at the bottom of every screen is a permanent accent, and
+            // a permanent accent stops being an accent.
+            style={{ color: active ? 'var(--sa-ink)' : 'var(--tg-hint)', opacity: active ? 1 : 0.75 }}
           >
-            <Icon className="h-[23px] w-[23px]" strokeWidth={active ? 2.1 : ICON_STROKE} aria-hidden />
+            <Icon className="h-[23px] w-[23px]" strokeWidth={active ? 2.25 : ICON_STROKE} aria-hidden />
             <span className="max-w-full truncate px-0.5">{tab.label}</span>
           </Link>
         );

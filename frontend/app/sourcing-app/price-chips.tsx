@@ -4,49 +4,78 @@ import { formatEur } from '@/lib/utils';
 import type { PriceEntry } from './sourcing-app-client';
 
 /**
- * Same 🇩🇪/🇺🇦/💰 icon language the chat bot already uses
- * (sourcing-shared.ts on the backend) — kept visually consistent between
- * the two surfaces.
+ * How a price is shown (rewritten 2026-12-08, second design pass — "не
+ * достатньо професійно та дорого виглядає").
  *
- * 2026-12-08: the flags stay (they carry WHICH country's price a figure is,
- * which no line icon says at this size — see icons.tsx), but 💰 for "our
- * sale price" does not: it was the one chip whose emoji meant nothing the
- * label didn't already say. Our own price now reads as the accent-tinted
- * chip instead, which is also the right emphasis — it is the number this
- * company sells at.
+ * It used to be filled pills with a 🇩🇪/🇺🇦 emoji in each. Both were wrong
+ * for the same reason: a coloured sticker beside finely-set type always
+ * reads cheap, and a pill is dashboard language. A flag emoji is also a
+ * full-colour bitmap from a different design system at a different optical
+ * weight than every glyph around it.
  *
- * Figures use tabular numerals so a column of chips down a list lines up.
+ * The replacement is typographic: a tiny wide-tracked uppercase label over
+ * the figure itself. The country still reads instantly ("DE"), the figure
+ * gets to be the biggest thing, and nothing on screen is decoration.
+ *
+ * `compact` (inside a list row) shows ONE price — the one that screen is
+ * about — because a row that lists every price is a spreadsheet; the full
+ * set belongs in the product sheet where there is room to compare.
  */
-const OUR_PRICE_FIELD = 'sellPriceEur';
+
+/**
+ * Backend field → the micro-label above the figure. Falls back to the
+ * backend's own label for anything unmapped.
+ *
+ * Deliberately terse: these are set in 10px caps, and "НАША ЦІНА ПРОДАЖУ"
+ * at that size is a wall. The label only has to disambiguate the figure
+ * under it, and in a list of our own catalogue "ЦІНА" unqualified is ours.
+ */
+const PRICE_LABEL: Record<string, string> = {
+  germanPriceExclVat: 'DE',
+  germanPriceInclVat: 'DE з ПДВ',
+  localPriceExclVat: 'UA',
+  localPriceInclVat: 'UA з ПДВ',
+  sellPriceEur: 'Ціна',
+};
+
+/** Which figure a list row leads with, best first: our own selling price, else the German benchmark, else whatever exists. */
+const COMPACT_PRIORITY = ['sellPriceEur', 'germanPriceExclVat', 'germanPriceInclVat', 'localPriceExclVat', 'localPriceInclVat'];
+
+function label(entry: PriceEntry): string {
+  return PRICE_LABEL[entry.field] ?? entry.label;
+}
 
 export function PriceChips({ prices, compact = false }: { prices: PriceEntry[]; compact?: boolean }) {
   if (prices.length === 0) {
     return (
-      <span className="sa-caption" style={{ color: 'var(--tg-hint)' }}>
-        немає цін
+      <span className="sa-micro" style={{ opacity: 0.6 }}>
+        без ціни
       </span>
     );
   }
+
+  if (compact) {
+    const lead = COMPACT_PRIORITY.map((f) => prices.find((p) => p.field === f)).find(Boolean) ?? prices[0];
+    return (
+      <div className="text-right">
+        <div className="sa-micro">{label(lead)}</div>
+        <div className="sa-headline sa-num" style={{ color: 'var(--sa-ink)' }}>
+          {formatEur(lead.value)}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {prices.map((p) => {
-        const ours = p.field === OUR_PRICE_FIELD;
-        return (
-          <span
-            key={p.field}
-            className={`inline-flex items-center gap-1 rounded-full font-medium ${compact ? 'sa-caption px-2 py-[3px]' : 'sa-footnote px-2.5 py-1'}`}
-            style={
-              ours
-                ? { background: 'color-mix(in srgb, var(--tg-link) 14%, transparent)', color: 'var(--tg-link)' }
-                : { background: 'var(--sa-fill)', color: 'var(--tg-text)' }
-            }
-          >
-            {!ours && <span aria-hidden>{p.icon}</span>}
-            {!compact && <span style={ours ? undefined : { color: 'var(--tg-hint)' }}>{p.label}</span>}
-            <span className="sa-num">{formatEur(p.value)}</span>
-          </span>
-        );
-      })}
+    <div className="flex flex-wrap gap-x-7 gap-y-3">
+      {prices.map((p) => (
+        <div key={p.field}>
+          <div className="sa-micro">{label(p)}</div>
+          <div className="sa-title3 sa-num" style={{ color: 'var(--sa-ink)' }}>
+            {formatEur(p.value)}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
