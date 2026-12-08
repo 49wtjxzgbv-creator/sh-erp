@@ -853,6 +853,17 @@ model Product {
   article      String  @db.Citext // unique business key, case-insensitive within a company (decision 3 — now DB-enforced)
   code         String?
   name         String
+  /// Ukrainian rendering of `name` (2026-12-08). 339 of this company's 398
+  /// product names are Latin-only German ("Sechskantschraube",
+  /// "Rillenkugellager"), so a Ukrainian speaker typing "болт" or
+  /// "підшипник" matched NOTHING for 85% of the catalogue. The Mini App
+  /// already had an on-demand translate, but it lived in a client cache
+  /// only — nothing persisted, so search could never see it and every
+  /// session paid to translate the same names again.
+  /// Filled by scripts/backfill-product-name-uk.ts and kept nullable on
+  /// purpose: `name` stays the single source of truth (it is what
+  /// suppliers quote against), this is a search/display aid beside it.
+  nameUk       String?
   description  String?
   category     String?
   productGroup String?
@@ -2975,11 +2986,11 @@ model PurchaseOrder {
   // which only ever has `pdfFileId` (its own, individual PDF).
   combinedPdfFileId String? @db.Uuid
 
-  company             Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  supplier            Supplier?               @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  sourceCustomerOrder CustomerOrder?          @relation(fields: [sourceCustomerOrderId], references: [id], onDelete: SetNull)
-  items               PurchaseOrderItem[]
-  comments            PurchaseOrderComment[] // Phase 2 — staff/supplier discussion thread, oldest first
+  company              Company                      @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  supplier             Supplier?                    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  sourceCustomerOrder  CustomerOrder?               @relation(fields: [sourceCustomerOrderId], references: [id], onDelete: SetNull)
+  items                PurchaseOrderItem[]
+  comments             PurchaseOrderComment[] // Phase 2 — staff/supplier discussion thread, oldest first
   financeDocumentLinks PurchaseOrderDocumentOrder[] // Finance module (2026-08-24) — join table (2026-11-19), see PurchaseOrderDocumentOrder's own header comment
   financeExpenses      PurchaseOrderExpense[] // Finance module (2026-08-24)
 
@@ -3498,10 +3509,10 @@ model PurchaseOrderDocument {
 // order's own document list/count for reference; only the sum excludes
 // it. A document linked to 0 or 1 orders is unaffected.
 model PurchaseOrderDocumentOrder {
-  id              String   @id @default(uuid()) @db.Uuid
-  companyId       String   @db.Uuid
-  documentId      String   @db.Uuid
-  purchaseOrderId String   @db.Uuid
+  id              String @id @default(uuid()) @db.Uuid
+  companyId       String @db.Uuid
+  documentId      String @db.Uuid
+  purchaseOrderId String @db.Uuid
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
@@ -4828,16 +4839,16 @@ enum SourcingPriceProposalStatus {
 // FKs, not the composite (companyId, id) form — mirrors `ProductSupplier`
 // itself exactly, the closest analogous model.
 model SourcingPriceProposal {
-  id               String                       @id @default(uuid()) @db.Uuid
-  companyId        String                       @db.Uuid
-  productId        String                       @db.Uuid
-  supplierId       String                       @db.Uuid
-  proposedPriceEur Decimal                      @db.Decimal(14, 2)
+  id               String                      @id @default(uuid()) @db.Uuid
+  companyId        String                      @db.Uuid
+  productId        String                      @db.Uuid
+  supplierId       String                      @db.Uuid
+  proposedPriceEur Decimal                     @db.Decimal(14, 2)
   note             String?
-  status           SourcingPriceProposalStatus  @default(PENDING)
-  proposedByUserId String                       @db.Uuid
-  reviewedByUserId String?                      @db.Uuid
-  reviewedAt       DateTime?                    @db.Timestamptz(3)
+  status           SourcingPriceProposalStatus @default(PENDING)
+  proposedByUserId String                      @db.Uuid
+  reviewedByUserId String?                     @db.Uuid
+  reviewedAt       DateTime?                   @db.Timestamptz(3)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -4868,13 +4879,13 @@ model SourcingPriceProposal {
 /// rows, not guessed at write time. No `updatedAt`/`deletedAt` — immutable
 /// by design, same reasoning as `AuditEvent`.
 model SourcingAppAccessLog {
-  id        String @id @default(uuid()) @db.Uuid
-  companyId String @db.Uuid
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
   /// The resolved ERP `User.id` behind the Telegram account. Bare id with no
   /// relation, exactly like `SourcingPriceProposal.proposedByUserId` — names
   /// are resolved through `CompanyMembership` at read time, which keeps this
   /// high-write table free of a FK on the hot path.
-  userId    String @db.Uuid
+  userId    String  @db.Uuid
   /// HTTP method, needed because path alone is ambiguous about intent:
   /// `GET candidates` is browsing possible suppliers, `POST candidates` is
   /// adding one. `SourcingAppActivityService` turns (method, path) into the

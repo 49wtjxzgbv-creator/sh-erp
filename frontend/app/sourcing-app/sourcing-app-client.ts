@@ -87,6 +87,8 @@ export interface ProductRow {
   id: string;
   article: string;
   name: string;
+  /** Stored Ukrainian rendering of `name` (2026-12-08) — present on the row itself, so a list shows it with no translate request and search matches it too. Null until the backfill has covered this product. */
+  nameUk: string | null;
   photoUrl: string | null;
   prices: PriceEntry[];
   supplierCount: number;

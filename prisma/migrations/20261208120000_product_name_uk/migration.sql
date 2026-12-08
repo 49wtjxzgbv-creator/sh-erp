@@ -1,0 +1,22 @@
+-- Ukrainian product name, for search (2026-12-08).
+--
+-- Measured before writing this: 339 of 398 product names in the live
+-- catalogue are Latin-only German, so searching the Ukrainian word for a
+-- part returned nothing for 85% of it. See Product.nameUk's own schema
+-- comment for why this lives beside `name` rather than replacing it.
+--
+-- Nullable with no default and no backfill in the migration itself: the
+-- values come from an AI translation pass
+-- (backend/scripts/backfill-product-name-uk.ts), which must not run inside
+-- a schema migration. Until it runs, every query behaves exactly as before
+-- — an OR over a NULL column simply never matches.
+--
+-- No RLS change is needed: policies on `products` are row-level and apply
+-- to every column, including ones added later.
+ALTER TABLE "products" ADD COLUMN "nameUk" TEXT;
+
+-- The Mini App searches name/article/nameUk with a case-insensitive
+-- `contains`, which Postgres plans as a sequential scan at this table
+-- size; an index is deliberately NOT added here. At ~400 rows per company
+-- it would never be chosen, and a trigram index is the right answer only
+-- if this catalogue grows an order of magnitude.

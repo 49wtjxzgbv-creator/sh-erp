@@ -42,6 +42,8 @@ export interface ProductRow {
   id: string;
   article: string;
   name: string;
+  /** Persisted Ukrainian rendering of `name` (2026-12-08). Sent with the row so the list shows it immediately — before this the Mini App had to ASK for a translation per name, per session, and the result was never searchable. Null until the backfill has seen this product. */
+  nameUk: string | null;
   photoUrl: string | null;
   prices: Array<{ field: string; icon: string; label: string; value: number }>;
   supplierCount: number;
@@ -239,6 +241,7 @@ export class SourcingAppService {
     id: true,
     article: true,
     name: true,
+    nameUk: true,
     germanPriceExclVat: true,
     germanPriceInclVat: true,
     localPriceExclVat: true,
@@ -259,6 +262,24 @@ export class SourcingAppService {
    * header comment on that convention) — not any of the other four
    * informational price fields.
    */
+  /**
+   * What a free-text product query matches (2026-12-08).
+   *
+   * `nameUk` is in here because 339 of this company's 398 catalogue names
+   * are Latin-only German: before this, typing "болт" or "підшипник"
+   * matched nothing for 85% of the catalogue, even though the Mini App
+   * could already translate those names on demand — that translation just
+   * lived in a client cache where no query could see it.
+   *
+   * One helper rather than the same OR array written out at three call
+   * sites (category list, assembly parts, global search), which is how the
+   * three would have drifted the moment a fourth searchable field appeared.
+   */
+  private productSearchClause(search: string) {
+    const contains = { contains: search, mode: 'insensitive' as const };
+    return [{ article: contains }, { name: contains }, { nameUk: contains }];
+  }
+
   private applyProductFilter(where: Record<string, unknown>, filter: string | undefined): Record<string, unknown> {
     if (filter === 'noSupplier') return { ...where, suppliers: { none: {} } };
     if (filter === 'noPrice') return { ...where, sellPriceEur: null };
@@ -281,6 +302,7 @@ export class SourcingAppService {
       id: p.id,
       article: p.article,
       name: p.name,
+      nameUk: p.nameUk,
       photoUrl: photoUrlByProductId.get(p.id) ?? null,
       prices: this.toPriceList(p),
       supplierCount: p._count.suppliers,
@@ -296,7 +318,7 @@ export class SourcingAppService {
         {
           sourcingCategoryId: categoryId === ALL_CATEGORIES_ID ? { not: null } : categoryId,
           deletedAt: null,
-          ...(search ? { OR: [{ article: { contains: search, mode: 'insensitive' as const } }, { name: { contains: search, mode: 'insensitive' as const } }] } : {}),
+          ...(search ? { OR: this.productSearchClause(search) } : {}),
         },
         filter,
       );
@@ -428,7 +450,7 @@ export class SourcingAppService {
         {
           id: { in: productIds },
           deletedAt: null,
-          ...(search ? { OR: [{ article: { contains: search, mode: 'insensitive' as const } }, { name: { contains: search, mode: 'insensitive' as const } }] } : {}),
+          ...(search ? { OR: this.productSearchClause(search) } : {}),
         },
         filter,
       );
@@ -450,7 +472,7 @@ export class SourcingAppService {
         {
           sourcingCategoryId: { not: null },
           deletedAt: null,
-          OR: [{ article: { contains: query, mode: 'insensitive' } }, { name: { contains: query, mode: 'insensitive' } }],
+          OR: this.productSearchClause(query),
         },
         filter,
       );
@@ -463,6 +485,7 @@ export class SourcingAppService {
         id: p.id,
         article: p.article,
         name: p.name,
+        nameUk: p.nameUk,
         photoUrl: photoUrlByProductId.get(p.id) ?? null,
         prices: this.toPriceList(p),
         supplierCount: p._count.suppliers,
@@ -482,6 +505,7 @@ export class SourcingAppService {
           id: true,
           article: true,
           name: true,
+          nameUk: true,
           sourcingCategoryId: true,
           germanPriceExclVat: true,
           germanPriceInclVat: true,
@@ -548,6 +572,7 @@ export class SourcingAppService {
       id: product.id,
       article: product.article,
       name: product.name,
+      nameUk: product.nameUk,
       photoUrls,
       modelUrl,
       documents,

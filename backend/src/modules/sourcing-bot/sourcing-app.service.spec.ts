@@ -99,6 +99,34 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.items[0].weightKg).toBeNull();
     });
 
+    /**
+     * 339 of the live catalogue's 398 names are Latin-only German, so a
+     * Ukrainian query used to match nothing for 85% of it. The guard that
+     * matters is that nameUk is IN the OR — drop it and the regression is
+     * invisible everywhere else, because every other fixture is matched by
+     * article.
+     */
+    it('searches the stored Ukrainian name as well as the article and the German name', async () => {
+      await service.getCategoryProducts(identity as any, 'cat1', 'болт', 0);
+
+      const { OR } = tx.product.count.mock.calls[0][0].where;
+      expect(OR).toEqual([
+        { article: { contains: 'болт', mode: 'insensitive' } },
+        { name: { contains: 'болт', mode: 'insensitive' } },
+        { nameUk: { contains: 'болт', mode: 'insensitive' } },
+      ]);
+    });
+
+    it('returns the stored nameUk on the row, so a list needs no translate request', async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: 'p1', article: '0013', name: 'Sechskantschraube_M12', nameUk: 'Болт шестигранний M12', germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null, weightPerUnitKg: null, _count: { suppliers: 0 } },
+      ]);
+
+      const result = await service.getCategoryProducts(identity as any, 'cat1', undefined, 0);
+
+      expect(result.items[0].nameUk).toBe('Болт шестигранний M12');
+    });
+
     it('the "all" sentinel id browses every category\'s products, not just one (2026-11-10 — "категорія всі")', async () => {
       await service.getCategoryProducts(identity as any, 'all', undefined, 0);
       expect(tx.product.count).toHaveBeenCalledWith({ where: expect.objectContaining({ sourcingCategoryId: { not: null } }) });

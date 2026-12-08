@@ -33,7 +33,14 @@ export function ProductRow({ product, onClick }: { product: ProductRowData; onCl
   // (never fetches on its own, `enabled: false`); reactively shows the
   // translated name the instant `useBulkTranslate`'s own fetch for this
   // exact product name lands, with zero extra wiring here.
+  //
+  // Second place to look since 2026-12-08: `nameUk` arrives with the row
+  // itself, already stored. It wins when present, because it is the value
+  // search actually matched on — showing a different, freshly-translated
+  // string than the one that produced the hit would be quietly confusing.
+  // The on-demand path stays for products the backfill has not reached.
   const { data: translation } = useTranslateName(product.name);
+  const ukrainian = product.nameUk ?? translation?.translated ?? null;
 
   const meta = [
     product.supplierCount > 0 ? `${product.supplierCount} пост.` : null,
@@ -56,11 +63,7 @@ export function ProductRow({ product, onClick }: { product: ProductRowData; onCl
       eyebrow={product.article}
       title={product.name}
       subtitle={
-        translation ? (
-          <span style={{ color: 'var(--sa-ink-muted)' }}>{translation.translated}</span>
-        ) : meta ? (
-          meta
-        ) : undefined
+        ukrainian ? <span style={{ color: 'var(--sa-ink-muted)' }}>{ukrainian}</span> : meta ? meta : undefined
       }
       trailing={
         <div className="flex flex-col items-end gap-1.5">
