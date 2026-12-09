@@ -952,7 +952,19 @@ export function Assembly3DExplorer({
               >
                 {product ? (
                   <>
-                    <div className="sa-micro">{product.article}</div>
+                    {/*
+                      "артикул деталі був трохи більшим бо не читається"
+                      (2026-12-09). It was wearing `sa-micro` — 10 px,
+                      uppercase, wide-tracked: that style is for LABELS
+                      ("деталь без назви"), and an article is not a label.
+                      It is the string somebody reads off the screen and
+                      types into an order, often at arm's length over a
+                      machine, so it gets real size, real weight, and
+                      tracking that does not spread digits apart.
+                    */}
+                    <div className="sa-num text-[15px] font-bold leading-[19px] tracking-[0.01em]" style={{ color: 'var(--sa-ink)' }}>
+                      {product.article}
+                    </div>
                     <p className="text-[16px] font-semibold leading-[21px] tracking-[-0.2px]">{product.name}</p>
                     {product.nameUk && (
                       <p className="sa-footnote mt-0.5" style={{ color: 'var(--sa-ink-muted)' }}>{product.nameUk}</p>
@@ -1047,7 +1059,7 @@ export function Assembly3DExplorer({
                     key={nodeName}
                     type="button"
                     onClick={() => selectByNodeName(nodeName)}
-                    className="sa-press shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    className="sa-press shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12.5px] font-semibold"
                     style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-text)' }}
                   >
                     <span className="sa-num">{neighbour ? neighbour.article : describeCadName(nodeName).slice(0, 14)}</span>
