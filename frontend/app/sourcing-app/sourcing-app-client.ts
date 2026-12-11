@@ -93,6 +93,10 @@ export interface ProductRow {
   prices: PriceEntry[];
   supplierCount: number;
   /** "до кожного товару ще додати вагу" (2026-11-11) — Product.weightPerUnitKg, in kg. */
+  /** "щоб також писало у кожній деталі кількість яка є на складі" (2026-12-11) — Product.qty, the total across every warehouse. Always a number: 0 means "немає", which is worth saying out loud. */
+  stockQty: number;
+  /** The company's own unit for that quantity ("шт", "кг", "м"). Free text per company — shown verbatim. */
+  unit: string | null;
   weightKg: number | null;
   /** "бажано щоб ще писало кількість деталей яка входить до цього виробу" (2026-11-25) — how many of this part go into ONE unit of the виріб/Assembly being browsed. Only set when the list IS an assembly's own parts list (useAssemblyProducts) — null for category-browse/search rows. */
   qtyInAssembly: number | null;
@@ -172,6 +176,12 @@ export interface ProductDetail {
   note: string | null;
   /** "до кожного товару ще додати вагу" (2026-11-11) — Product.weightPerUnitKg, in kg. */
   weightKg: number | null;
+  /** Total on the shelf across every warehouse (2026-12-11). */
+  stockQty: number;
+  /** How much of that is already held for an order — a full shelf that is entirely reserved is not stock anyone can take. */
+  reservedQty: number;
+  /** The company's own unit ("шт", "кг", "м"), shown verbatim. */
+  unit: string | null;
 }
 
 export interface RealSupplier {

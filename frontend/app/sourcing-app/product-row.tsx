@@ -2,16 +2,11 @@
 
 import { PriceChips } from './price-chips';
 import { useTranslateName } from './use-sourcing-app';
-import { formatWeightKg } from './format-weight';
+import { formatWeightKg, formatQty } from './format-weight';
 import { ICON_STROKE, ProductIcon } from './icons';
 import { Row } from './inset-list';
 import { Thumb } from './thumb';
 import type { ProductRow as ProductRowData } from './sourcing-app-client';
-
-/** Up to 2 decimals, trailing zeros trimmed — same convention as formatWeightKg, since a BOM qtyPerUnit can be fractional (e.g. cut-to-length material). */
-function formatQty(qty: number): string {
-  return `${Number(qty.toFixed(2))}`;
-}
 
 /**
  * One catalogue row.
@@ -42,7 +37,17 @@ export function ProductRow({ product, onClick }: { product: ProductRowData; onCl
   const { data: translation } = useTranslateName(product.name);
   const ukrainian = product.nameUk ?? translation?.translated ?? null;
 
+  /*
+   * "щоб також писало у кожній деталі кількість яка є на складі"
+   * (2026-12-11). In a LIST this is stated only when there is something
+   * on the shelf: 80 of this company's 328 products carry stock, so a
+   * "0 шт" on every other row would be noise on the one line that is
+   * supposed to stay scannable. The card states it either way, including
+   * the zero — see ProductSheet, where somebody is deciding whether to
+   * buy and silence would be the wrong answer.
+   */
   const meta = [
+    product.stockQty > 0 ? `на складі ${formatQty(product.stockQty)}${product.unit ? ` ${product.unit}` : ''}` : null,
     product.supplierCount > 0 ? `${product.supplierCount} пост.` : null,
     product.weightKg !== null ? formatWeightKg(product.weightKg) : null,
   ]

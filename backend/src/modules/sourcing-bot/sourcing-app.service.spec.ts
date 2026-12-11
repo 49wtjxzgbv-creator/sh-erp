@@ -40,6 +40,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       assemblyComponent: { findMany: jest.fn().mockResolvedValue([]) },
       sourcingNote: { findMany: jest.fn().mockResolvedValue([]), upsert: jest.fn(), deleteMany: jest.fn() },
       sourcingPriceProposal: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
+      warehouseStock: { aggregate: jest.fn().mockResolvedValue({ _sum: { reservedQty: null } }) },
     };
     prisma = { runInTenantTransaction: jest.fn((_ctx: unknown, work: (tx: unknown) => unknown) => work(tx)) };
     filesService = {
@@ -175,6 +176,42 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.photoUrls).toEqual(['https://example.test/photo.jpg']);
       expect(result.modelUrl).toBeNull();
       expect(result.weightKg).toBe(0.35);
+    });
+
+    /**
+     * "щоб також писало у кожній деталі кількість яка є на складі"
+     * (2026-12-11). `Product.qty` is the running total over every
+     * warehouse; what is RESERVED comes from the stock rows, because a
+     * full shelf with every piece held for an order is not stock anyone
+     * can take, and this card is where somebody decides whether to buy.
+     */
+    it('reports what is on the shelf, what is held, and in which unit', async () => {
+      tx.product.findUnique.mockResolvedValue({
+        id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null,
+        germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null,
+        qty: 42, unit: { name: 'шт' },
+      });
+      tx.warehouseStock.aggregate.mockResolvedValue({ _sum: { reservedQty: 12 } });
+
+      const result = await service.getProductDetail(identity as any, 'p1');
+
+      expect(result.stockQty).toBe(42);
+      expect(result.reservedQty).toBe(12);
+      expect(result.unit).toBe('шт');
+    });
+
+    /** No stock rows at all must read as a plain zero — "немає на складі" is a fact, not missing data. */
+    it('reports zero rather than null when a product has never been stocked', async () => {
+      tx.product.findUnique.mockResolvedValue({
+        id: 'p1', article: '0013', name: 'Шуруповерт', sourcingCategoryId: null,
+        germanPriceExclVat: null, germanPriceInclVat: null, localPriceExclVat: null, localPriceInclVat: null, sellPriceEur: null,
+      });
+
+      const result = await service.getProductDetail(identity as any, 'p1');
+
+      expect(result.stockQty).toBe(0);
+      expect(result.reservedQty).toBe(0);
+      expect(result.unit).toBeNull();
     });
 
     it('returns every uploaded photo (not just the newest), newest first', async () => {

@@ -12,14 +12,14 @@ import { DocumentPreview } from './document-preview';
 import { AddCandidateSheet } from './add-candidate-sheet';
 import { NoteEditor } from './note-editor';
 import { RealSupplierRow } from './real-supplier-row';
-import { formatWeightKg } from './format-weight';
+import { formatWeightKg, formatQty } from './format-weight';
 import { PhotoLightbox } from './photo-lightbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getTelegramWebApp } from './telegram-webapp';
 import { useProductDetail, useMe, useTranslateName } from './use-sourcing-app';
 import { Section, Row } from './inset-list';
 import { Thumb } from './thumb';
-import { ICON_STROKE, ProductIcon, AssemblyIcon, WeightIcon } from './icons';
+import { ICON_STROKE, ProductIcon, AssemblyIcon, WeightIcon, StockIcon } from './icons';
 
 export function ProductSheet({
   productId,
@@ -184,6 +184,35 @@ export function ProductSheet({
                       <WeightIcon className="h-3.5 w-3.5" strokeWidth={ICON_STROKE} aria-hidden />
                       <span className="sa-num">{formatWeightKg(product.weightKg)}</span>
                     </span>
+                  )}
+                </p>
+                {/*
+                  "щоб також писало у кожній деталі кількість яка є на
+                  складі" (2026-12-11). Stated here ALWAYS, zero included —
+                  this card is where somebody decides whether to buy, and
+                  "нічого не написано" is not an answer to "чи є воно в
+                  нас". The list rows stay quiet when there is none; see
+                  ProductRow's own comment for why.
+
+                  What is RESERVED gets its own line only when there is
+                  any: a full shelf held entirely for an order is not
+                  stock that this person can take, and that is a different
+                  sentence, not a smaller number.
+                */}
+                <p className="sa-footnote mt-1 flex items-center gap-1.5">
+                  <StockIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden style={{ color: 'var(--tg-hint)' }} />
+                  {product.stockQty > 0 ? (
+                    <span>
+                      На складі <span className="sa-num font-semibold">{formatQty(product.stockQty)}</span>
+                      {product.unit ? ` ${product.unit}` : ''}
+                      {product.reservedQty > 0 && (
+                        <span style={{ color: 'var(--tg-hint)' }}>
+                          {' '}· заброньовано <span className="sa-num">{formatQty(product.reservedQty)}</span>
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--tg-hint)' }}>Немає на складі</span>
                   )}
                 </p>
               </div>

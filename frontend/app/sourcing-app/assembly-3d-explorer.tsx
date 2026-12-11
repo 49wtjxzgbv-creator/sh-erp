@@ -12,7 +12,7 @@ import { assignPartHues, shouldTintParts } from './part-colors';
 import { MIN_EXTENT, cameraFraming, explodeTravel } from './model-framing';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
-import { formatWeightKg } from './format-weight';
+import { formatWeightKg, formatQty } from './format-weight';
 
 /**
  * "вироби коли відкриваємо 3д розкладати на деталі і при натисканні на
@@ -980,6 +980,13 @@ export function Assembly3DExplorer({
                             <span className="sa-num">{formatWeightKg(product.weightKg)}</span>
                             {selected.count > 1 && <> · разом <span className="sa-num">{formatWeightKg(product.weightKg * selected.count)}</span></>}
                           </>
+                        )}
+                        {/* "кількість яка є на складі" (2026-12-11) — next to the count in the model, because the pair is the question: this виріб needs 18, we have 6. */}
+                        <br />
+                        {product.stockQty > 0 ? (
+                          <>на складі <span className="sa-num">{formatQty(product.stockQty)}</span>{product.unit ? ` ${product.unit}` : ''}</>
+                        ) : (
+                          'немає на складі'
                         )}
                       </span>
                     </div>

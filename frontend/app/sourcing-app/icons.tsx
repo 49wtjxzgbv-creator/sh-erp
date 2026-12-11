@@ -18,6 +18,7 @@ import {
   BarChart3,
   Boxes,
   Weight,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -76,5 +77,7 @@ export {
   BarChart3 as StatusIcon,
   Boxes as AssemblyIcon,
   Weight as WeightIcon,
+  /** Stock on hand (2026-12-11) — a warehouse, not a box: `Package as ProductIcon` already stands for the item itself, and the two must not read as the same thing. */
+  Warehouse as StockIcon,
   LayoutGrid as CategoriesIcon,
 };

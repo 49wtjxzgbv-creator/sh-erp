@@ -51,6 +51,10 @@ export interface ProductRow {
   photoUrl: string | null;
   prices: Array<{ field: string; icon: string; label: string; value: number }>;
   supplierCount: number;
+  /** "щоб також писало у кожній деталі кількість яка є на складі" (2026-12-11) — Product.qty, the running total over every warehouse. 0 when there is none, never null: "немає" is a fact worth stating, not missing data. */
+  stockQty: number;
+  /** The company's own unit for that quantity ("шт", "кг", "м") — free text per company, so it is shown verbatim and never parsed. */
+  unit: string | null;
   /** "до кожного товару ще додати вагу" (2026-11-11) — Product.weightPerUnitKg, the same field AssembliesService#calculateWeight already reads live. */
   weightKg: number | null;
   /**
@@ -270,6 +274,16 @@ export class SourcingAppService {
     localPriceInclVat: true,
     sellPriceEur: true,
     weightPerUnitKg: true,
+    // "щоб також писало у кожній деталі кількість яка є на складі"
+    // (2026-12-11). `Product.qty` is a denormalized total across every
+    // warehouse — StockService maintains it alongside the per-warehouse
+    // rows (see WarehouseStock's own header comment). Verified against
+    // production before relying on it: for all 222 products that have
+    // stock rows, `products.qty` equals `SUM(warehouse_stock.qty)`
+    // exactly, so this reads one column instead of joining eight
+    // warehouses per row.
+    qty: true,
+    unit: { select: { name: true } },
     _count: { select: { suppliers: true } },
   } as const;
 
@@ -327,6 +341,8 @@ export class SourcingAppService {
       nameUk: p.nameUk,
       photoUrl: photoUrlByProductId.get(p.id) ?? null,
       prices: this.toPriceList(p),
+      stockQty: priceNumber(p.qty) ?? 0,
+      unit: p.unit?.name ?? null,
       supplierCount: p._count.suppliers,
       weightKg: priceNumber(p.weightPerUnitKg),
       qtyInAssembly: qtyByProductId?.get(p.id) ?? null,
@@ -533,6 +549,8 @@ export class SourcingAppService {
             nameUk: p.nameUk,
             photoUrl: photoUrlByProductId.get(p.id) ?? null,
             prices: this.toPriceList(p),
+            stockQty: priceNumber(p.qty) ?? 0,
+            unit: p.unit?.name ?? null,
             supplierCount: p._count.suppliers,
             weightKg: priceNumber(p.weightPerUnitKg),
             qtyInAssembly: null,
@@ -578,6 +596,8 @@ export class SourcingAppService {
         nameUk: p.nameUk,
         photoUrl: photoUrlByProductId.get(p.id) ?? null,
         prices: this.toPriceList(p),
+        stockQty: priceNumber(p.qty) ?? 0,
+        unit: p.unit?.name ?? null,
         supplierCount: p._count.suppliers,
         weightKg: priceNumber(p.weightPerUnitKg),
         qtyInAssembly: null,
@@ -602,6 +622,8 @@ export class SourcingAppService {
           localPriceExclVat: true,
           localPriceInclVat: true,
           sellPriceEur: true,
+          qty: true,
+          unit: { select: { name: true } },
           weightPerUnitKg: true,
         },
       });
@@ -623,6 +645,16 @@ export class SourcingAppService {
 
       const photoUrls = await this.allPhotoUrlsForProduct(tx, identity, product.id);
       const { modelUrl, arModelUrl, documents } = await this.findModelAndDocuments(identity, 'Product', product.id);
+
+      /*
+       * How much of that stock is already spoken for (2026-12-11). The
+       * list rows deliberately carry the plain total — one column, no
+       * join — but a card the user opened to decide something has to say
+       * when the shelf is full and every piece is held for an order.
+       * Aggregated over every warehouse, same as `Product.qty` itself.
+       */
+      const held = await tx.warehouseStock.aggregate({ where: { productId: product.id }, _sum: { reservedQty: true } });
+      const reservedQty = priceNumber(held._sum.reservedQty) ?? 0;
 
       const candidates = product.sourcingCategoryId
         ? await tx.sourcingCandidateSupplier.findMany({
@@ -652,11 +684,11 @@ export class SourcingAppService {
       // "нотатки до товару/постачальника... видимий усій команді" (2026-11-10)
       const noteByProductId = await this.notesByEntityId(tx, 'Product', [product.id]);
 
-      return { product, supplierLinks, photoUrls, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId };
+      return { product, supplierLinks, photoUrls, reservedQty, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId };
     });
 
     if (!result) throw new CodedNotFoundException('SOURCING_PRODUCT_NOT_FOUND', 'Product not found.');
-    const { product, supplierLinks, photoUrls, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId } = result;
+    const { product, supplierLinks, photoUrls, reservedQty, modelUrl, arModelUrl, documents, candidates, category, usedInAssemblies, assemblyPhotoUrlById, noteByProductId, pendingProposalBySupplierId } = result;
 
     return {
       id: product.id,
@@ -668,6 +700,9 @@ export class SourcingAppService {
       arModelUrl,
       documents,
       prices: this.toPriceList(product),
+      stockQty: priceNumber(product.qty) ?? 0,
+      reservedQty,
+      unit: product.unit?.name ?? null,
       weightKg: priceNumber(product.weightPerUnitKg),
       note: noteByProductId.get(product.id)?.note ?? null,
       category: category ? { id: category.id, name: category.name, rfqTemplate: category.rfqTemplate } : null,
