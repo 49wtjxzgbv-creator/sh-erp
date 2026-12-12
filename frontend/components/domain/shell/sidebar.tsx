@@ -58,7 +58,10 @@ import { Logo } from '@/components/domain/shell/logo';
  * global, every member has them.
  */
 export const NAV_ITEMS = [
-  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard },
+  // A company-wide summary (counts, low stock, open orders) — a manager's
+  // view, not a warehouse one. `/dashboard` itself bounces a role without
+  // this key to Склад, so nobody lands on a page they cannot navigate to.
+  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, permission: 'reports:read' },
   // Lists customer orders (ProductionPlanOrdersList -> useCustomerOrders).
   { href: '/production-plan', labelKey: 'productionPlan', icon: ClipboardCheck, permission: 'customer-orders:read' },
   { href: '/planner', labelKey: 'planner', icon: CalendarClock, permission: 'planner:read' },
@@ -68,7 +71,15 @@ export const NAV_ITEMS = [
   { href: '/inventory', labelKey: 'inventory', icon: Warehouse, permission: 'stock:read' },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
   { href: '/sales', labelKey: 'sales', icon: ShoppingCart, permission: 'customer-orders:read' },
-  { href: '/procurement', labelKey: 'procurement', icon: Truck, permission: 'purchase-orders:read' },
+  /*
+   * `:manage`, not `:read` (2026-12-12 — "забери також в комірника
+   * дашборд закупівлі аі асистента"). A storekeeper keeps
+   * `purchase-orders:read` + `:receive` so booking a delivery in still
+   * works — they reach the order from Склад → «Очікується від
+   * постачальника», which is their natural entry point anyway — but
+   * running procurement is not their module, so it leaves their menu.
+   */
+  { href: '/procurement', labelKey: 'procurement', icon: Truck, permission: 'purchase-orders:manage' },
   { href: '/finance', labelKey: 'finance', icon: Wallet, permission: 'finance:read' },
   { href: '/production', labelKey: 'production', icon: Factory, permission: 'production-orders:read' },
   // `employees:manage`/`payroll:manage` gate EVERY route in this module,

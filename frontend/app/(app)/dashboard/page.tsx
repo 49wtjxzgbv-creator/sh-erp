@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { PrintArea, PrintDocumentHeader, PrintButton, PreviewButton } from '@/components/domain/print/print-area';
 import { OperationsTimelineSection, OperationsTimelineLegend } from '@/components/domain/dashboard/operations-timeline';
 import { OnboardingChecklist } from '@/components/domain/dashboard/onboarding-checklist';
+import { RequirePermission } from '@/components/domain/auth/require-permission';
 import { PlannerOrdersTimelineView } from '@/components/domain/planner/planner-orders-timeline';
 import { PlannerOrdersPrintTable, PlannerOrdersPrintLegend } from '@/components/domain/planner/planner-orders-print';
 import type { TimelineStage } from '@/lib/api-client/dashboard';
@@ -35,7 +36,14 @@ import type { TimelineStage } from '@/lib/api-client/dashboard';
  * in this app uses (components/domain/dashboard/operations-timeline.tsx
  * has the chart itself).
  */
-export default function DashboardPage() {
+/**
+ * A company-wide summary is a manager's view, so it now sits behind
+ * `reports:read` (2026-12-12). That key also gates the entry in the
+ * menu, and the login redirect still points here — so without this
+ * cannot navigate back to. Склад is the fallback: the one nav
+ * item every seeded role can open.
+ */
+function DashboardContent() {
   const t = useTranslations('dashboard');
   const tn = useTranslations('nav');
   const tp = useTranslations('print');
@@ -262,5 +270,13 @@ export default function DashboardPage() {
         </PrintArea>
       )}
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <RequirePermission permission="reports:read" redirectTo="/inventory">
+      <DashboardContent />
+    </RequirePermission>
   );
 }

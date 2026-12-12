@@ -187,16 +187,20 @@ export const DEFAULT_ROLES = [
      *                       job; reading it to find an article is.
      *  - `files:write`    — attachments stay readable (`files:read`), but
      *                       the company's PDF editor is not warehouse work.
+     *  - `ai:use` and `ai:use-critical-actions` — the assistant, asked for
+     *                       by name in the second pass.
+     *
+     * `purchase-orders:read` STAYS even though Закупівлі left the menu:
+     * booking a delivery in needs to open the order, and the storekeeper
+     * reaches it from Склад → «Очікується від постачальника». The menu
+     * entry is gated on `:manage` instead, so the module is hidden without
+     * taking the receiving away.
      */
     permissions: [
       'products:read', 'units:manage', 'suppliers:read',
       'warehouses:manage', 'stock:read', 'stock:adjust', 'inventory-sessions:manage',
       'purchase-orders:read', 'purchase-orders:receive',
       'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read',
-      // AI: basic use plus confirming a critical action — the assistant is
-      // genuinely useful at the shelf ("скільки 0013 є?"), and the stock
-      // tool behind it checks `stock:adjust` in its own right.
-      'ai:use', 'ai:use-critical-actions',
     ],
   },
   {
