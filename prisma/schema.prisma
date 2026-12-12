@@ -197,6 +197,8 @@ model Company {
   assemblySuppliers              AssemblySupplier[]
   stockReservations              StockReservation[]
   orderMaterialRequirements      OrderMaterialRequirement[]
+  materialIssueRequests          MaterialIssueRequest[] // Заявки на видачу в цех (2026-12-12)
+  materialIssueRequestLines      MaterialIssueRequestLine[]
   subAssemblyReservations        SubAssemblyReservation[]
   teams                          Team[]
   teamMembers                    TeamMember[]
@@ -316,6 +318,12 @@ model User {
 
   memberships   CompanyMembership[]
   refreshTokens RefreshToken[]
+
+  // Заявки на видачу в цех (2026-12-12) — who formed the document and who
+  // actually handed the material over; both matter when the shop floor
+  // asks "а хто це видавав".
+  materialIssueRequestsCreated MaterialIssueRequest[] @relation("MaterialIssueRequestCreatedBy")
+  materialIssueRequestsIssued  MaterialIssueRequest[] @relation("MaterialIssueRequestIssuedBy")
 
   @@map("users")
 }
@@ -931,6 +939,7 @@ model Product {
   stockReservations         StockReservation[]
   orderMaterialRequirements OrderMaterialRequirement[]
 
+  materialIssueRequestLines MaterialIssueRequestLine[] // Заявки на видачу в цех (2026-12-12)
   // Cutting-stock optimization module (розкрій, 2026-10-31)
   cuttingSpec       ProductCuttingSpec?
   stockRemnants     StockRemnant[]
@@ -1542,6 +1551,103 @@ model OrderMaterialRequirement {
   @@index([companyId, customerOrderId])
   @@index([fulfillingPurchaseRequestItemId])
   @@map("order_material_requirements")
+}
+
+/// Заявка на видачу в цех (2026-12-12 — "коли ми беремо якесь замовлення в
+/// роботу щоб ми могли формувати заявку на потреби для виробництва
+/// комірнику і він складав та віддавав в цех все що нам потрібно для
+/// роботи на це замовлення, бо він не буде для кожного вироба окремо
+/// збирати і віддавати зі склада а зразу на все замовлення").
+///
+/// ONE document per CustomerOrder, never per виріб and never per batch.
+/// That is the whole point: a real order needs 100–143 distinct products
+/// (measured over this company's own orders), and nobody walks the
+/// warehouse once per виріб to collect them.
+///
+/// WHAT IT CHANGED. Until now material left the warehouse in exactly one
+/// place — ProductionOrdersService#start — unconditionally, per batch, at
+/// the moment a виріб was launched. That is why launching needed stock to
+/// exist, and why `allowShortage` (used on 24 of 64 batches) existed at
+/// all. Issuing now lives here instead: `start()` consumes finished
+/// SUB-ASSEMBLIES only, and raw material leaves the shelf when the
+/// storekeeper actually hands it over.
+///
+/// The requirement lines are computed by CustomerOrderShortageService's
+/// own per-order pool walk, never by a fresh BOM flattening — that
+/// service's header records a real historical bug where a per-line
+/// version undercounted components shared between lines.
+model MaterialIssueRequest {
+  id              String                     @id @default(uuid()) @db.Uuid
+  companyId       String                     @db.Uuid
+  customerOrderId String                     @db.Uuid
+  /// Human-readable, per company, assigned on create — the number the shop floor and the warehouse say out loud.
+  number          String
+  status          MaterialIssueRequestStatus @default(NEW)
+  comment         String?
+
+  createdById String    @db.Uuid
+  /// Who handed the material over. Set with the FIRST issue, not the last — the person who started the pick is who the shop asks about it.
+  issuedById  String?   @db.Uuid
+  /// When the request became fully issued; null while anything is still outstanding.
+  issuedAt    DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company       Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  customerOrder CustomerOrder              @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Cascade) // composite — the document has no meaning without its order, same as OrderMaterialRequirement
+  createdBy     User                       @relation("MaterialIssueRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  issuedBy      User?                      @relation("MaterialIssueRequestIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  lines         MaterialIssueRequestLine[]
+
+  @@unique([companyId, number])
+  @@unique([companyId, id]) // composite-FK target for MaterialIssueRequestLine
+  @@index([companyId, status])
+  @@index([companyId, customerOrderId])
+  @@map("material_issue_requests")
+}
+
+/// One product on a Заявка на видачу. `requiredQty` is a SNAPSHOT taken
+/// when the document was formed — it deliberately does not follow later
+/// BOM edits, because the storekeeper is picking against the sheet in
+/// their hand. `issuedQty` accumulates across partial handovers; nothing
+/// forces it to reach `requiredQty` (the shop can take less, and often
+/// does).
+model MaterialIssueRequestLine {
+  id        String  @id @default(uuid()) @db.Uuid
+  companyId String  @db.Uuid
+  requestId String  @db.Uuid
+  productId String  @db.Uuid
+  /// Snapshot, so a printed sheet and the screen never disagree.
+  requiredQty Decimal @default(0) @db.Decimal(14, 3)
+  /// Running total actually handed over, summed across issues.
+  issuedQty   Decimal @default(0) @db.Decimal(14, 3)
+  /// Frozen at creation so a renamed/deleted product still prints correctly, same stance as PurchaseOrderItem's own snapshots.
+  articleSnapshot String
+  nameSnapshot    String
+  note            String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  request MaterialIssueRequest @relation(fields: [companyId, requestId], references: [companyId, id], onDelete: Cascade) // composite
+  product Product              @relation(fields: [companyId, productId], references: [companyId, id]) // composite
+
+  @@unique([requestId, productId])
+  @@index([companyId, requestId])
+  @@map("material_issue_request_lines")
+}
+
+enum MaterialIssueRequestStatus {
+  /// Formed, nothing handed over yet.
+  NEW
+  /// Some lines issued, some outstanding — the normal state of a 143-line sheet.
+  PARTIALLY_ISSUED
+  /// Every line issued in full.
+  ISSUED
+  /// Called off. Already-issued quantities stay issued; this only stops further picking.
+  CANCELLED
 }
 
 // Structured, append-only stock ledger — the domain-specific counterpart to
@@ -2630,6 +2736,7 @@ model CustomerOrder {
   purchaseOrders          PurchaseOrder[]
   stockReservations       StockReservation[]
   materialRequirements    OrderMaterialRequirement[]
+  materialIssueRequests   MaterialIssueRequest[] // Заявки на видачу в цех (2026-12-12) — see MaterialIssueRequest's own comment
   financeDocuments        CustomerOrderDocument[] // Finance module (2026-08-24) — direct cost documents on this order, alongside the automatic rollup of linked purchaseOrders' own Finance data
   financeExpenses         CustomerOrderExpense[] // Finance module (2026-08-24)
   subAssemblyReservations SubAssemblyReservation[] // "Зі складу" claims from the "Підвироби" dialog (2026-08-27) — see SubAssemblyReservation's own comment
