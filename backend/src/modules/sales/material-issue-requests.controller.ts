@@ -1,0 +1,68 @@
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/permissions.decorator';
+import { MaterialIssueRequestsService } from './material-issue-requests.service';
+import { CreateMaterialIssueRequestDto, IssueMaterialDto } from './dto/material-issue-request.dto';
+
+/**
+ * Заявка на видачу в цех (2026-12-12). Two audiences, two permissions:
+ *
+ *  - whoever runs the order FORMS the document (`customer-orders:manage`),
+ *  - the STOREKEEPER reads and issues against it (`stock:read` /
+ *    `stock:adjust`) — the same keys that govern every other movement of
+ *    material off the shelf, so nothing new has to be granted to the
+ *    Storekeeper role for this to work.
+ */
+@ApiTags('material-issue-requests')
+@Controller({ path: 'material-issue-requests', version: '1' })
+export class MaterialIssueRequestsController {
+  constructor(private readonly service: MaterialIssueRequestsService) {}
+
+  @Get()
+  @RequirePermissions('stock:read')
+  @ApiOperation({ summary: 'Заявки на видачу в цех — список, з кількістю невиданих рядків.' })
+  async list(@CurrentUser() user: RequestUser, @Query('status') status?: string, @Query('customerOrderId') customerOrderId?: string) {
+    return this.service.list(user, { status, customerOrderId });
+  }
+
+  @Get(':id')
+  @RequirePermissions('stock:read')
+  @ApiOperation({ summary: 'Одна заявка з рядками, залишком на складі по кожному та одиницями.' })
+  async findOne(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.service.findOne(user, id);
+  }
+
+  @Post('for-order/:customerOrderId')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({
+    summary:
+      'Сформувати заявку на все замовлення. Потреба береться з того самого пулу, що й аналіз дефіциту; ' +
+      'уже видане за попередніми заявками віднімається, тож повторне формування просить лише залишок.',
+  })
+  async createForOrder(
+    @CurrentUser() user: RequestUser,
+    @Param('customerOrderId') customerOrderId: string,
+    @Body() dto: CreateMaterialIssueRequestDto,
+  ) {
+    return this.service.createForOrder(user, customerOrderId, dto.comment);
+  }
+
+  @Post(':id/issue')
+  @RequirePermissions('stock:adjust')
+  @ApiOperation({
+    summary:
+      'Видати матеріал у цех — списує зі складу рухом PRODUCTION_CONSUMPTION і закриває бронь цього замовлення. ' +
+      'Часткова видача дозволена: передаються лише ті рядки, які реально понесли.',
+  })
+  async issue(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: IssueMaterialDto) {
+    return this.service.issue(user, id, dto);
+  }
+
+  @Post(':id/cancel')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({ summary: 'Скасувати заявку. Уже видане лишається виданим — матеріал фізично в цеху.' })
+  async cancel(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.service.cancel(user, id);
+  }
+}

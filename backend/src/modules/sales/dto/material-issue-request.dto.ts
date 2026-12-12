@@ -1,0 +1,42 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { ArrayMinSize, IsArray, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+
+export class CreateMaterialIssueRequestDto {
+  @ApiPropertyOptional({ description: 'Вільний коментар комірнику — наприклад, куди нести або на коли.' })
+  @IsOptional()
+  @IsString()
+  comment?: string;
+}
+
+export class IssueMaterialLineDto {
+  @ApiProperty({ description: 'Рядок заявки.' })
+  @IsUUID()
+  lineId!: string;
+
+  /**
+   * Deliberately NOT capped at the line's requiredQty: a fitter who needs
+   * three more bolts than the BOM claims should not need a second
+   * document, and the stock ledger records what physically left either
+   * way. Zero is allowed and simply skipped, so the UI can submit every
+   * line and let the server sort out which ones moved.
+   */
+  @ApiProperty({ description: 'Скільки видано зараз. 0 — рядок пропускається.' })
+  @IsNumber()
+  @Min(0)
+  qty!: number;
+}
+
+export class IssueMaterialDto {
+  @ApiPropertyOptional({ description: 'Склад, з якого видають. За замовчуванням — основний.' })
+  @IsOptional()
+  @IsUUID()
+  warehouseId?: string;
+
+  @ApiProperty({ type: [IssueMaterialLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => IssueMaterialLineDto)
+  lines!: IssueMaterialLineDto[];
+}

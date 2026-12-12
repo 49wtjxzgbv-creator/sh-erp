@@ -140,6 +140,24 @@ export class CustomerOrderShortageService {
     }
   }
 
+  /**
+   * The flat "everything this order needs" list — one row per product,
+   * quantities summed across every виріб and every BOM level.
+   *
+   * Exposed (2026-12-12) for Заявка на видачу в цех, which has to pick
+   * against exactly this and nothing else. Deliberately a thin wrapper
+   * over `buildPools` rather than a second walk: that method's own header
+   * records a real bug where a per-line version undercounted components
+   * shared between lines, and one pool per order is the fix. Any future
+   * requirement list must come through here too.
+   */
+  async getOrderProductRequirements(user: RequestUser, orderId: string): Promise<Map<string, number>> {
+    const order = await this.prisma.tenant.customerOrder.findUnique({ where: { id: orderId }, include: { items: true } });
+    if (!order) throw new CodedNotFoundException('CUSTOMER_ORDER_NOT_FOUND', 'Customer order not found.');
+    const { productPool } = await this.buildPools(user, orderId, order.items as any[]);
+    return productPool;
+  }
+
   async previewShortage(
     user: RequestUser,
     orderId: string,

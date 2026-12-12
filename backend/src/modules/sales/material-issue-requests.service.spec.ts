@@ -1,0 +1,235 @@
+import { MaterialIssueRequestsService } from './material-issue-requests.service';
+
+/**
+ * Заявка на видачу в цех (2026-12-12). This service is now the ONLY place
+ * raw material leaves the warehouse for production, so the tests that
+ * matter are the ones about quantities and the ledger — everything else
+ * is presentation.
+ */
+describe('MaterialIssueRequestsService', () => {
+  let prisma: any;
+  let stockService: any;
+  let stockReservationService: any;
+  let shortageService: any;
+  let service: MaterialIssueRequestsService;
+
+  const user = { userId: 'u1', companyId: 'c1', email: 'a@b.com', roleId: 'r1' } as any;
+
+  /** Two lines on one request: 10 of 0013 wanted, 4 already out; 5 of 0020 wanted, none out. */
+  function requestWithLines(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'req1',
+      number: 'ВЦ-2026-0001',
+      customerOrderId: 'ord1',
+      status: 'NEW',
+      issuedById: null,
+      lines: [
+        { id: 'l1', productId: 'p1', requiredQty: 10, issuedQty: 0, articleSnapshot: '0013', nameSnapshot: 'Болт' },
+        { id: 'l2', productId: 'p2', requiredQty: 5, issuedQty: 0, articleSnapshot: '0020', nameSnapshot: 'Гайка' },
+      ],
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    prisma = {
+      tenant: {
+        customerOrder: { findUnique: jest.fn().mockResolvedValue({ id: 'ord1', orderNumber: '441835' }) },
+        product: {
+          findMany: jest.fn().mockResolvedValue([
+            { id: 'p1', article: '0013', name: 'Болт', qty: 100, unit: { name: 'шт' } },
+            { id: 'p2', article: '0020', name: 'Гайка', qty: 2, unit: { name: 'шт' } },
+          ]),
+        },
+        warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'wMain', isDefault: true }) },
+        materialIssueRequest: {
+          create: jest.fn().mockResolvedValue({ id: 'req1' }),
+          findUnique: jest.fn().mockResolvedValue(requestWithLines()),
+          findMany: jest.fn().mockResolvedValue([]),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        materialIssueRequestLine: {
+          groupBy: jest.fn().mockResolvedValue([]),
+          findMany: jest.fn().mockResolvedValue([]),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        $queryRaw: jest.fn().mockResolvedValue([{ lastValue: 1 }]),
+      },
+    };
+    stockService = { applyMovement: jest.fn().mockResolvedValue({}) };
+    stockReservationService = { consume: jest.fn().mockResolvedValue(0) };
+    shortageService = { getOrderProductRequirements: jest.fn().mockResolvedValue(new Map([['p1', 10], ['p2', 5]])) };
+    service = new MaterialIssueRequestsService(prisma, stockService, stockReservationService, shortageService);
+  });
+
+  describe('createForOrder', () => {
+    it('builds the lines from the ORDER-WIDE pool, not from a fresh BOM walk', async () => {
+      await service.createForOrder(user, 'ord1');
+
+      expect(shortageService.getOrderProductRequirements).toHaveBeenCalledWith(user, 'ord1');
+      const created = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data;
+      expect(created.lines.create).toHaveLength(2);
+      expect(created.lines.create.map((l: any) => [l.productId, l.requiredQty])).toEqual([
+        ['p1', 10],
+        ['p2', 5],
+      ]);
+    });
+
+    /**
+     * The reason this subtraction exists: forming a second document after
+     * a partial handover must ask for the REMAINDER. Without it the
+     * storekeeper is sent to fetch the same material twice.
+     */
+    it('subtracts what earlier requests already issued for the same order', async () => {
+      prisma.tenant.materialIssueRequestLine.groupBy.mockResolvedValue([{ productId: 'p1', _sum: { issuedQty: 4 } }]);
+
+      await service.createForOrder(user, 'ord1');
+
+      const created = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data;
+      expect(created.lines.create.find((l: any) => l.productId === 'p1').requiredQty).toBe(6);
+    });
+
+    it('ignores cancelled requests when counting what was already issued', async () => {
+      await service.createForOrder(user, 'ord1');
+      expect(prisma.tenant.materialIssueRequestLine.groupBy.mock.calls[0][0].where.request.status).toEqual({ not: 'CANCELLED' });
+    });
+
+    it('refuses rather than creating an empty document when nothing is outstanding', async () => {
+      prisma.tenant.materialIssueRequestLine.groupBy.mockResolvedValue([
+        { productId: 'p1', _sum: { issuedQty: 10 } },
+        { productId: 'p2', _sum: { issuedQty: 5 } },
+      ]);
+
+      await expect(service.createForOrder(user, 'ord1')).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'MATERIAL_ISSUE_REQUEST_NOTHING_OUTSTANDING' }),
+      });
+      expect(prisma.tenant.materialIssueRequest.create).not.toHaveBeenCalled();
+    });
+
+    it('freezes the article and name into the line, so a renamed product cannot change a printed sheet', async () => {
+      await service.createForOrder(user, 'ord1');
+      const created = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data;
+      expect(created.lines.create[0]).toMatchObject({ articleSnapshot: '0013', nameSnapshot: 'Болт' });
+    });
+  });
+
+  describe('issue', () => {
+    it('writes material off the warehouse — one negative movement per line, tagged to the request', async () => {
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+
+      expect(stockService.applyMovement).toHaveBeenCalledTimes(1);
+      expect(stockService.applyMovement.mock.calls[0][1]).toMatchObject({
+        productId: 'p1',
+        warehouseId: 'wMain',
+        type: 'PRODUCTION_CONSUMPTION',
+        qtyDelta: -4,
+        sourceType: 'MaterialIssueRequest',
+        sourceId: 'req1',
+      });
+    });
+
+    it('closes this order\'s hold for what went out — STOCK first, then PURCHASE', async () => {
+      stockReservationService.consume.mockResolvedValueOnce(3).mockResolvedValueOnce(1);
+
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+
+      expect(stockReservationService.consume.mock.calls[0][1]).toMatchObject({ customerOrderId: 'ord1', source: 'STOCK' });
+      expect(stockReservationService.consume.mock.calls[0][2]).toBe(4);
+      // Only the remainder is asked of the PURCHASE hold.
+      expect(stockReservationService.consume.mock.calls[1][1]).toMatchObject({ source: 'PURCHASE' });
+      expect(stockReservationService.consume.mock.calls[1][2]).toBe(1);
+    });
+
+    it('stops asking once the hold is fully consumed', async () => {
+      stockReservationService.consume.mockResolvedValueOnce(4);
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+      expect(stockReservationService.consume).toHaveBeenCalledTimes(1);
+    });
+
+    it('accumulates onto the line rather than overwriting it', async () => {
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+      expect(prisma.tenant.materialIssueRequestLine.update).toHaveBeenCalledWith({
+        where: { id: 'l1' },
+        data: { issuedQty: { increment: 4 } },
+      });
+    });
+
+    it('skips zero-quantity lines, so the UI can submit the whole sheet', async () => {
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 0 }, { lineId: 'l2', qty: 2 }] });
+      expect(stockService.applyMovement).toHaveBeenCalledTimes(1);
+      expect(stockService.applyMovement.mock.calls[0][1].productId).toBe('p2');
+    });
+
+    it('refuses a line that belongs to another request', async () => {
+      await expect(service.issue(user, 'req1', { lines: [{ lineId: 'alien', qty: 1 }] })).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'MATERIAL_ISSUE_LINE_NOT_FOUND' }),
+      });
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+    });
+
+    it('refuses to issue anything against a cancelled request', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'CANCELLED' }));
+      await expect(service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 1 }] })).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'MATERIAL_ISSUE_REQUEST_CANCELLED' }),
+      });
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Deliberate: a fitter who needs three more bolts than the BOM claims
+     * should not need a second document, and the ledger records what
+     * physically left the shelf either way.
+     */
+    it('allows issuing MORE than the line asked for', async () => {
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 12 }] });
+      expect(stockService.applyMovement.mock.calls[0][1].qtyDelta).toBe(-12);
+    });
+  });
+
+  describe('status', () => {
+    it('is PARTIALLY_ISSUED while anything is outstanding', async () => {
+      prisma.tenant.materialIssueRequestLine.findMany.mockResolvedValue([
+        { requiredQty: 10, issuedQty: 4 },
+        { requiredQty: 5, issuedQty: 0 },
+      ]);
+
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+
+      expect(prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data).toMatchObject({ status: 'PARTIALLY_ISSUED', issuedAt: null });
+    });
+
+    it('is ISSUED with a timestamp once every line is covered', async () => {
+      prisma.tenant.materialIssueRequestLine.findMany.mockResolvedValue([
+        { requiredQty: 10, issuedQty: 10 },
+        { requiredQty: 5, issuedQty: 5 },
+      ]);
+
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 10 }] });
+
+      const data = prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data;
+      expect(data.status).toBe('ISSUED');
+      expect(data.issuedAt).toBeInstanceOf(Date);
+    });
+
+    it('records the person who STARTED the pick, and does not overwrite them later', async () => {
+      prisma.tenant.materialIssueRequestLine.findMany.mockResolvedValue([{ requiredQty: 10, issuedQty: 4 }]);
+      prisma.tenant.materialIssueRequest.findUnique.mockImplementation(({ select }: any) =>
+        select ? Promise.resolve({ issuedById: 'uFirst' }) : Promise.resolve(requestWithLines()),
+      );
+
+      await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
+
+      expect(prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data.issuedById).toBe('uFirst');
+    });
+  });
+
+  describe('cancel', () => {
+    it('leaves already-issued quantities alone — the material is physically in the shop', async () => {
+      await service.cancel(user, 'req1');
+
+      expect(prisma.tenant.materialIssueRequest.update).toHaveBeenCalledWith({ where: { id: 'req1' }, data: { status: 'CANCELLED' } });
+      expect(prisma.tenant.materialIssueRequestLine.update).not.toHaveBeenCalled();
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+    });
+  });
+});

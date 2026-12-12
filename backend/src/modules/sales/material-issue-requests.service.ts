@@ -1,0 +1,322 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { RequestUser } from '../../common/decorators/current-user.decorator';
+import { CodedBadRequestException, CodedConflictException, CodedNotFoundException } from '../../common/api-exceptions';
+import { StockService } from '../inventory/stock.service';
+import { StockReservationService } from '../inventory/stock-reservation.service';
+import { CustomerOrderShortageService } from './customer-order-shortage.service';
+import { IssueMaterialDto } from './dto/material-issue-request.dto';
+
+/**
+ * Заявка на видачу в цех (2026-12-12 — "коли ми беремо якесь замовлення в
+ * роботу щоб ми могли формувати заявку на потреби для виробництва
+ * комірнику і він складав та віддавав в цех все що нам потрібно для
+ * роботи на це замовлення, бо він не буде для кожного вироба окремо
+ * збирати і віддавати зі склада а зразу на все замовлення").
+ *
+ * WHY THIS EXISTS AT ALL. Material used to leave the warehouse in exactly
+ * one place — `ProductionOrdersService#start` — unconditionally, per
+ * batch, the moment a виріб was launched. That is why launching needed
+ * stock to exist (and why `allowShortage`, used on 24 of this company's
+ * 64 batches, had to). It also meant the storekeeper was implicitly
+ * picking per виріб, which is not how anybody works: one real order here
+ * needs 100–143 distinct products, measured.
+ *
+ * So issuing moved here. One document per CUSTOMER ORDER, picked once,
+ * handed over in as many trips as it takes, and THAT is where stock is
+ * written off.
+ *
+ * WHY IT LIVES IN SalesModule, not InventoryModule, even though the
+ * storekeeper is its user: SalesModule already imports InventoryModule
+ * (reservations at order creation). The reverse import would be a cycle.
+ * The route path and the screens are free to say "Склад" regardless.
+ */
+@Injectable()
+export class MaterialIssueRequestsService {
+  private readonly logger = new Logger(MaterialIssueRequestsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly stockService: StockService,
+    private readonly stockReservationService: StockReservationService,
+    private readonly shortageService: CustomerOrderShortageService,
+  ) {}
+
+  /**
+   * Same atomic per-company counter as PurchaseOrder.number — inlined for
+   * the same reason that one is (importing DocumentNumberingService from
+   * here would close a module cycle).
+   */
+  private async nextNumber(user: RequestUser): Promise<string> {
+    const year = new Date().getFullYear();
+    const rows = await this.prisma.tenant.$queryRaw<Array<{ lastValue: number }>>(
+      Prisma.sql`
+        INSERT INTO company_document_counters ("companyId", "counterKey", "lastValue", "updatedAt")
+        VALUES (${user.companyId}::uuid, ${`MATERIAL_ISSUE_REQUEST_${year}`}, 1, now())
+        ON CONFLICT ("companyId", "counterKey")
+        DO UPDATE SET "lastValue" = company_document_counters."lastValue" + 1, "updatedAt" = now()
+        RETURNING "lastValue"
+      `,
+    );
+    return `ВЦ-${year}-${String(Number(rows[0].lastValue)).padStart(4, '0')}`;
+  }
+
+  /**
+   * Forms the document for one customer order.
+   *
+   * Quantities come from `CustomerOrderShortageService#getOrderProductRequirements`
+   * — the order-wide pool, never a fresh BOM walk — and are then frozen
+   * into the lines. What is ALREADY issued on earlier requests for the
+   * same order is subtracted, so re-forming after a partial handover asks
+   * for the remainder rather than for everything again.
+   */
+  async createForOrder(user: RequestUser, customerOrderId: string, comment?: string) {
+    const order = await this.prisma.tenant.customerOrder.findUnique({ where: { id: customerOrderId } });
+    if (!order) throw new CodedNotFoundException('CUSTOMER_ORDER_NOT_FOUND', 'Customer order not found.');
+
+    const required = await this.shortageService.getOrderProductRequirements(user, customerOrderId);
+    if (required.size === 0) {
+      throw new CodedBadRequestException(
+        'MATERIAL_ISSUE_REQUEST_EMPTY',
+        'This order needs no materials — nothing to issue.',
+      );
+    }
+
+    // Everything already handed over for this order, on any earlier
+    // request. Without this, forming a second document after a partial
+    // pick would ask the storekeeper for the full quantity twice.
+    const previous = await this.prisma.tenant.materialIssueRequestLine.groupBy({
+      by: ['productId'],
+      where: { request: { customerOrderId, status: { not: 'CANCELLED' } } },
+      _sum: { issuedQty: true },
+    });
+    const alreadyIssued = new Map(previous.map((row) => [row.productId, Number(row._sum.issuedQty ?? 0)]));
+
+    const products = await this.prisma.tenant.product.findMany({
+      where: { id: { in: [...required.keys()] } },
+      select: { id: true, article: true, name: true },
+    });
+    const productById = new Map(products.map((p) => [p.id, p]));
+
+    const lines = [...required.entries()]
+      .map(([productId, requiredQty]) => ({ productId, outstanding: requiredQty - (alreadyIssued.get(productId) ?? 0) }))
+      .filter((line) => line.outstanding > 0.0005)
+      .map((line) => {
+        const product = productById.get(line.productId);
+        return {
+          productId: line.productId,
+          requiredQty: line.outstanding,
+          articleSnapshot: product?.article ?? '—',
+          nameSnapshot: product?.name ?? '—',
+        };
+      })
+      .sort((a, b) => a.articleSnapshot.localeCompare(b.articleSnapshot, 'uk'));
+
+    if (lines.length === 0) {
+      throw new CodedBadRequestException(
+        'MATERIAL_ISSUE_REQUEST_NOTHING_OUTSTANDING',
+        'Everything this order needs has already been issued.',
+      );
+    }
+
+    const number = await this.nextNumber(user);
+    const request = await this.prisma.tenant.materialIssueRequest.create({
+      data: {
+        customerOrderId,
+        number,
+        comment: comment ?? null,
+        createdById: user.userId,
+        lines: { create: lines.map((line) => ({ ...line, companyId: user.companyId })) },
+      } as never,
+      include: { lines: true },
+    });
+
+    this.logger.log(`Material issue request ${number}: ${lines.length} line(s) for order ${order.orderNumber}.`);
+    return this.findOne(user, request.id);
+  }
+
+  async list(user: RequestUser, filters: { status?: string; customerOrderId?: string } = {}) {
+    const requests = await this.prisma.tenant.materialIssueRequest.findMany({
+      where: {
+        ...(filters.status ? { status: filters.status as never } : {}),
+        ...(filters.customerOrderId ? { customerOrderId: filters.customerOrderId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        customerOrder: { select: { id: true, orderNumber: true, clientName: true, deadline: true } },
+        lines: { select: { requiredQty: true, issuedQty: true } },
+      },
+    });
+
+    return requests.map((request) => {
+      const lines = request.lines as Array<{ requiredQty: unknown; issuedQty: unknown }>;
+      const outstanding = lines.filter((l) => Number(l.issuedQty) + 0.0005 < Number(l.requiredQty)).length;
+      return {
+        id: request.id,
+        number: request.number,
+        status: request.status,
+        createdAt: request.createdAt,
+        issuedAt: request.issuedAt,
+        customerOrder: request.customerOrder,
+        lineCount: lines.length,
+        outstandingLineCount: outstanding,
+      };
+    });
+  }
+
+  async findOne(user: RequestUser, id: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({
+      where: { id },
+      include: {
+        customerOrder: { select: { id: true, orderNumber: true, clientName: true, deadline: true } },
+        createdBy: { select: { id: true, fullName: true } },
+        issuedBy: { select: { id: true, fullName: true } },
+        lines: { orderBy: { articleSnapshot: 'asc' } },
+      },
+    });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+
+    // Stock beside every line: the storekeeper is standing at the shelf
+    // deciding what can actually go, and "скільки є" is the one number
+    // that question needs.
+    const lines = request.lines as Array<{ productId: string; requiredQty: unknown; issuedQty: unknown; [k: string]: unknown }>;
+    const products = await this.prisma.tenant.product.findMany({
+      where: { id: { in: lines.map((l) => l.productId) } },
+      select: { id: true, qty: true, unit: { select: { name: true } } },
+    });
+    const stockById = new Map(products.map((p) => [p.id, p]));
+
+    return {
+      id: request.id,
+      number: request.number,
+      status: request.status,
+      comment: request.comment,
+      createdAt: request.createdAt,
+      issuedAt: request.issuedAt,
+      customerOrder: request.customerOrder,
+      createdBy: request.createdBy,
+      issuedBy: request.issuedBy,
+      lines: lines.map((line) => ({
+        id: line.id as string,
+        productId: line.productId,
+        article: line.articleSnapshot as string,
+        name: line.nameSnapshot as string,
+        requiredQty: Number(line.requiredQty),
+        issuedQty: Number(line.issuedQty),
+        note: (line.note as string | null) ?? null,
+        stockQty: Number(stockById.get(line.productId)?.qty ?? 0),
+        unit: stockById.get(line.productId)?.unit?.name ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Hands material over — the ONE place raw material now leaves the
+   * warehouse for production.
+   *
+   * Posts a PRODUCTION_CONSUMPTION movement per line and closes this
+   * order's reservation for the same quantity, exactly as
+   * `ProductionOrdersService#start` used to do per batch. Partial by
+   * design: the storekeeper sends what they actually carried.
+   */
+  async issue(user: RequestUser, id: string, dto: IssueMaterialDto) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, include: { lines: true } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    if (request.status === 'CANCELLED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled — nothing more can be issued against it.');
+    }
+
+    const lineById = new Map((request.lines as Array<{ id: string; productId: string; requiredQty: unknown; issuedQty: unknown }>).map((l) => [l.id, l]));
+    const warehouseId = dto.warehouseId ?? (await this.resolveDefaultWarehouseId());
+
+    let issuedAnything = false;
+    for (const entry of dto.lines) {
+      const line = lineById.get(entry.lineId);
+      if (!line) {
+        throw new CodedBadRequestException('MATERIAL_ISSUE_LINE_NOT_FOUND', `Line ${entry.lineId} does not belong to this request.`);
+      }
+      if (entry.qty <= 0) continue;
+
+      // No ceiling at requiredQty on purpose: a fitter who needs three
+      // more bolts than the BOM says should not need a new document, and
+      // the ledger records what physically left either way.
+      await this.stockService.applyMovement(user, {
+        productId: line.productId,
+        warehouseId,
+        type: 'PRODUCTION_CONSUMPTION',
+        qtyDelta: -entry.qty,
+        comment: `Видача в цех ${request.number}`,
+        sourceType: 'MaterialIssueRequest',
+        sourceId: request.id,
+      });
+
+      // Close this order's hold for what just went out. STOCK first, then
+      // whatever was being held against an incoming purchase — same order
+      // production start used.
+      let remaining = entry.qty;
+      for (const source of ['STOCK', 'PURCHASE'] as const) {
+        if (remaining <= 0) break;
+        const consumed = await this.stockReservationService.consume(
+          user,
+          { productId: line.productId, warehouseId, customerOrderId: request.customerOrderId, source },
+          remaining,
+        );
+        remaining -= consumed;
+      }
+
+      await this.prisma.tenant.materialIssueRequestLine.update({
+        where: { id: line.id },
+        data: { issuedQty: { increment: entry.qty } },
+      });
+      issuedAnything = true;
+    }
+
+    if (!issuedAnything) {
+      throw new CodedBadRequestException('MATERIAL_ISSUE_NOTHING_TO_ISSUE', 'No quantity was given to issue.');
+    }
+
+    return this.refreshStatus(user, request.id);
+  }
+
+  /**
+   * Recomputes the header status from the lines. Called after every
+   * issue, so the status can never drift from what the lines say — the
+   * sort of thing that silently rots when two places maintain it.
+   */
+  private async refreshStatus(user: RequestUser, id: string) {
+    const lines = await this.prisma.tenant.materialIssueRequestLine.findMany({ where: { requestId: id } });
+    const anyIssued = lines.some((l) => Number(l.issuedQty) > 0);
+    const allIssued = lines.every((l) => Number(l.issuedQty) + 0.0005 >= Number(l.requiredQty));
+    const status = allIssued ? 'ISSUED' : anyIssued ? 'PARTIALLY_ISSUED' : 'NEW';
+
+    const current = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, select: { issuedById: true } });
+    await this.prisma.tenant.materialIssueRequest.update({
+      where: { id },
+      data: {
+        status: status as never,
+        // Stamped on the FIRST handover, not the last: the person the
+        // shop floor asks about this material is whoever started the pick.
+        issuedById: current?.issuedById ?? (anyIssued ? user.userId : null),
+        issuedAt: allIssued ? new Date() : null,
+      },
+    });
+    return this.findOne(user, id);
+  }
+
+  /** Calling the document off. Already-issued quantities stay issued — the material is physically in the shop, and pretending otherwise would be a lie to the ledger. */
+  async cancel(user: RequestUser, id: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    await this.prisma.tenant.materialIssueRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
+    return this.findOne(user, id);
+  }
+
+  private async resolveDefaultWarehouseId(): Promise<string> {
+    const warehouse = await this.prisma.tenant.warehouse.findFirst({ where: { isDefault: true, deletedAt: null } });
+    if (!warehouse) {
+      throw new CodedBadRequestException('MATERIAL_ISSUE_NO_DEFAULT_WAREHOUSE', 'No default warehouse configured — cannot determine where to issue from.');
+    }
+    return warehouse.id;
+  }
+}
