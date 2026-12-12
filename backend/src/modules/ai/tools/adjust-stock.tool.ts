@@ -46,6 +46,27 @@ export class AdjustProductStockTool implements AiTool {
   }
 
   async execute(args: Record<string, any>, context: AiToolContext): Promise<any> {
+    /*
+     * The assistant is not a way around the permission that governs this
+     * action (2026-12-12 audit). The route that reaches here,
+     * `POST /ai/confirm-action`, requires only `ai:use-critical-actions`,
+     * and this tool used to go straight to `StockService.applyMovement` —
+     * so a role holding the AI keys but NOT `stock:adjust` could move
+     * stock by asking for it, while the Склад screen refused the same
+     * person the same change.
+     *
+     * Nothing exploited it: `ai:use-critical-actions` is seeded only to
+     * Admin and Storekeeper, and both carry `stock:adjust` anyway. It
+     * would have gone off the first time somebody built a custom role —
+     * which is exactly when nobody is looking for it.
+     *
+     * Checked the same way GetPayrollSummaryTool checks `payroll:manage`:
+     * the permission set is already on the context, so this costs nothing.
+     */
+    if (!context.permissions.has('stock:adjust')) {
+      return { error: 'Змінювати залишки на складі може лише користувач із правом "stock:adjust".' };
+    }
+
     const product = await this.prisma.tenant.product.findFirst({
       where: { article: { equals: String(args.article), mode: 'insensitive' }, deletedAt: null },
     });

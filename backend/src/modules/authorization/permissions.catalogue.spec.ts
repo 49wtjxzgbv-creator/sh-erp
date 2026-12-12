@@ -47,3 +47,46 @@ describe('finance permissions in the catalogue', () => {
     expect(names).toEqual(['Admin', 'Storekeeper', 'Production', 'Sales', 'Viewer']);
   });
 });
+
+/**
+ * Receiving split out of `purchase-orders:manage` (2026-12-12). The point
+ * of the split is that the person at the shelf can book a delivery in
+ * WITHOUT being able to write or price the order — so the test that
+ * matters is which roles end up on each side of that line.
+ *
+ * Why it was split: in this company's own data, 17 RECEIVE movements had
+ * ever been posted against 656 manual ADJUST corrections. Stock was being
+ * patched by hand because the proper path sat behind a permission the
+ * storekeeper did not have.
+ */
+describe('purchase-orders:receive', () => {
+  it('exists in the catalogue with its own resource/action pair', () => {
+    const def = PERMISSIONS_CATALOGUE.find((p) => p.key === 'purchase-orders:receive');
+    expect(def).toMatchObject({ resource: 'purchase-orders', action: 'receive' });
+    expect(def!.description.length).toBeGreaterThan(0);
+  });
+
+  it('is granted to Storekeeper — the whole reason the split exists', () => {
+    const storekeeper = DEFAULT_ROLES.find((r) => r.name === 'Storekeeper')!;
+    expect(storekeeper.permissions).toContain('purchase-orders:receive');
+  });
+
+  it('does NOT give Storekeeper the right to write or delete orders', () => {
+    const storekeeper = DEFAULT_ROLES.find((r) => r.name === 'Storekeeper')!;
+    expect(storekeeper.permissions).not.toContain('purchase-orders:manage');
+    expect(storekeeper.permissions).not.toContain('purchase-orders:delete');
+    // Reading them stays, otherwise there is no order to receive against.
+    expect(storekeeper.permissions).toContain('purchase-orders:read');
+  });
+
+  it('a NEW company\'s Admin still gets it (Admin = every catalogue key)', () => {
+    const admin = DEFAULT_ROLES.find((r) => r.name === 'Admin')!;
+    expect(admin.permissions).toContain('purchase-orders:receive');
+  });
+
+  it('no other default role can receive — Production and Sales never touch the shelf', () => {
+    for (const role of DEFAULT_ROLES.filter((r) => !['Admin', 'Storekeeper'].includes(r.name))) {
+      expect(role.permissions).not.toContain('purchase-orders:receive');
+    }
+  });
+});

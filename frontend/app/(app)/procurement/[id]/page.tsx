@@ -604,6 +604,12 @@ export default function PurchaseOrderDetailPage() {
   const canDelete = useHasPermission('purchase-orders:delete');
   const canReadSuppliers = useHasPermission('suppliers:read');
 
+  /*
+   * Receiving is its own permission since 2026-12-12 — a storekeeper
+   * books a delivery in without being able to write or price the order.
+   * Everything else on this page stays on `:manage`.
+   */
+  const canReceive = useHasPermission('purchase-orders:receive');
   const [receiveQty, setReceiveQty] = useState<Record<string, string>>({});
   const [receivePrice, setReceivePrice] = useState<Record<string, string>>({});
   const [warehouseId, setWarehouseId] = useState<string | undefined>(undefined);
@@ -788,8 +794,8 @@ export default function PurchaseOrderDetailPage() {
                 <TableHead numeric>{t('supplierConfirmedPrice')}</TableHead>
                 <TableHead numeric>{t('supplierReadyQty')}</TableHead>
                 <TableHead numeric>{t('supplierShippedQty')}</TableHead>
-                {!isDelivered && canManage && <TableHead className="w-28">{t('receiveNow')}</TableHead>}
-                {!isDelivered && canManage && <TableHead className="w-28">{t('actualPrice')}</TableHead>}
+                {!isDelivered && canReceive && <TableHead className="w-28">{t('receiveNow')}</TableHead>}
+                {!isDelivered && canReceive && <TableHead className="w-28">{t('actualPrice')}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -822,7 +828,7 @@ export default function PurchaseOrderDetailPage() {
                   <TableCell numeric>{item.supplierConfirmedPrice != null ? formatEur(Number(item.supplierConfirmedPrice)) : '—'}</TableCell>
                   <TableCell numeric>{item.supplierReadyQty != null && Number(item.supplierReadyQty) > 0 ? item.supplierReadyQty : '—'}</TableCell>
                   <TableCell numeric>{item.supplierShippedQty != null && Number(item.supplierShippedQty) > 0 ? item.supplierShippedQty : '—'}</TableCell>
-                  {!isDelivered && canManage && (
+                  {!isDelivered && canReceive && (
                     <TableCell>
                       <Input
                         type="number"
@@ -833,7 +839,7 @@ export default function PurchaseOrderDetailPage() {
                       />
                     </TableCell>
                   )}
-                  {!isDelivered && canManage && (
+                  {!isDelivered && canReceive && (
                     <TableCell>
                       <Input
                         type="number"
@@ -872,7 +878,7 @@ export default function PurchaseOrderDetailPage() {
       <PurchaseOrderDocumentsPanel orderId={order.id} canManage={canManage} />
       <PurchaseOrderCommentsPanel orderId={order.id} />
 
-      {!isDelivered && canManage && (
+      {!isDelivered && canReceive && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t('receiveDelivery')}</CardTitle>

@@ -65,7 +65,10 @@ export class PurchaseOrdersController {
   }
 
   @Post(':id/receive')
-  @RequirePermissions('purchase-orders:manage')
+  // Not `:manage` — see the catalogue entry for `purchase-orders:receive`.
+  // Admin and Storekeeper both carry it; a procurement user who may write
+  // orders but never touches the shelf no longer books deliveries in.
+  @RequirePermissions('purchase-orders:receive')
   @ApiOperation({
     summary:
       'Record receiving against one or more lines — updates qtyReceived, posts RECEIVE stock movements for ' +

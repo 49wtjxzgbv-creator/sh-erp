@@ -89,7 +89,18 @@ export const PERMISSIONS_CATALOGUE: PermissionDefinition[] = [
 
   // Procurement
   { key: 'purchase-orders:read', resource: 'purchase-orders', action: 'read', description: 'View purchase orders.' },
-  { key: 'purchase-orders:manage', resource: 'purchase-orders', action: 'manage', description: 'Create/edit purchase orders and record receiving.' },
+  { key: 'purchase-orders:manage', resource: 'purchase-orders', action: 'manage', description: 'Create/edit purchase orders.' },
+  /*
+   * Receiving split out of `:manage` (2026-12-12). Booking a delivery in
+   * is the storekeeper's daily job, while creating and pricing an order
+   * is procurement's — and tying both to one key meant the only people
+   * who could record a receipt were the ones who could also write the
+   * order. Measured consequence in this company's own data: 17 RECEIVE
+   * movements ever, against 656 manual ADJUST corrections. Stock was
+   * being patched by hand because the proper path was behind a
+   * permission the people at the shelf did not have.
+   */
+  { key: 'purchase-orders:receive', resource: 'purchase-orders', action: 'receive', description: 'Record receiving against a purchase order (оприбуткування поставки).' },
   { key: 'purchase-orders:delete', resource: 'purchase-orders', action: 'delete', description: 'Permanently delete a purchase order — admin-only, not granted to any default role besides Admin.' },
   // Заявка на прорахунок постачальнику (2026-10-21) — separate from
   // purchase-orders:* since it's a distinct, non-committal entity (see
@@ -165,7 +176,8 @@ export const DEFAULT_ROLES = [
     permissions: [
       'products:read', 'products:write', 'units:manage', 'suppliers:read',
       'warehouses:manage', 'stock:read', 'stock:adjust', 'inventory-sessions:manage',
-      'purchase-orders:read', 'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read', 'files:write',
+      'purchase-orders:read', 'purchase-orders:receive',
+      'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read', 'files:write',
       'cutting:read',
       // AI: full RBAC-matrix parity with the legacy "storekeeper" role — both
       // basic AI use and confirming a critical action (Phase 1 §5's AI rows).
