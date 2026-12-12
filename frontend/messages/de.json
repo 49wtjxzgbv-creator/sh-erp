@@ -71,7 +71,8 @@
     "admin": "Administration",
     "planner": "Schedule",
     "training": "Training",
-    "quotations": "Angebote"
+    "quotations": "Angebote",
+    "issueRequests": "Materialausgaben"
   },
   "auth": {
     "loginTitle": "Anmelden",

@@ -71,7 +71,8 @@
     "admin": "Administration",
     "planner": "Schedule",
     "training": "Training",
-    "quotations": "Quotations"
+    "quotations": "Quotations",
+    "issueRequests": "Issue requests"
   },
   "auth": {
     "loginTitle": "Sign in",

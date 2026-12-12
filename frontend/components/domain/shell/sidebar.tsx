@@ -12,6 +12,7 @@ import {
   ListTree,
   Factory,
   ClipboardCheck,
+  ClipboardList,
   Truck,
   Wallet,
   ShoppingCart,
@@ -69,6 +70,14 @@ export const NAV_ITEMS = [
   { href: '/bom', labelKey: 'bom', icon: ListTree, permission: 'assemblies:read' },
   { href: '/cutting', labelKey: 'cutting', icon: Scissors, permission: 'cutting:read' },
   { href: '/inventory', labelKey: 'inventory', icon: Warehouse, permission: 'stock:read' },
+  /*
+   * A top-level entry even though it is also a tab inside Склад
+   * (2026-12-12 — "додай йому в меню окремо вкладку заявки в цех"). For
+   * a storekeeper this is not one warehouse screen among nine, it is the
+   * work: the list of what the shop is waiting for. Same route either
+   * way, so nothing is duplicated except the way in.
+   */
+  { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read' },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
   { href: '/sales', labelKey: 'sales', icon: ShoppingCart, permission: 'customer-orders:read' },
   /*
@@ -104,10 +113,21 @@ export const NAV_ITEMS = [
 
 const COLLAPSE_STORAGE_KEY = 'sh-erp-sidebar-collapsed';
 
+/**
+ * The LONGEST matching entry wins, not merely a matching one (2026-12-12).
+ * Once `/inventory/issue-requests` became its own entry, the plain prefix
+ * test lit both it and `/inventory` on the same page — two highlighted
+ * items, neither of them wrong on its own terms.
+ */
+function matchesPath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 function NavLink({ href, labelKey, icon: Icon, collapsed }: (typeof NAV_ITEMS)[number] & { collapsed: boolean }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
+  const best = NAV_ITEMS.filter((item) => matchesPath(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  const active = best?.href === href;
 
   const link = (
     <Link

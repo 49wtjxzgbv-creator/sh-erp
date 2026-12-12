@@ -71,7 +71,8 @@
     "admin": "Administration",
     "planner": "Schedule",
     "training": "Training",
-    "quotations": "Oferty"
+    "quotations": "Oferty",
+    "issueRequests": "Zlecenia wydania"
   },
   "auth": {
     "loginTitle": "Logowanie",
