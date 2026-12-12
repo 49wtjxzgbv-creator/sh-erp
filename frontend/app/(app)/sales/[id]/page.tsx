@@ -53,6 +53,7 @@ import { ProfitReportWidget } from '@/components/domain/sales/profit-report-widg
 import { CollapsibleCard } from '@/components/domain/sales/collapsible-card';
 import { EntityDocumentsField } from '@/components/domain/files/entity-documents-field';
 import { useHasPermission } from '@/lib/hooks/use-roles';
+import { CreateIssueRequestButton } from '@/components/domain/sales/create-issue-request-button';
 
 /** Live BOM cost × qty — recomputed fresh every load, same "never frozen" estimate the creation form (sales/new) already shows, since nothing about this line is frozen until its production order actually starts. */
 function EstimatedPriceCell({ assemblyId, qty }: { assemblyId: string; qty: number }) {
@@ -471,6 +472,13 @@ export default function CustomerOrderDetailPage() {
               <Link href={`/sales/${order.id}/load-plan`}>{t('loadPlanTitle')}</Link>
             </Button>
           )}
+          {/*
+            "коли ми беремо якесь замовлення в роботу щоб ми могли
+            формувати заявку на потреби для виробництва комірнику"
+            (2026-12-12) — one document for the WHOLE order, which is the
+            point: the storekeeper does not gather per виріб.
+          */}
+          {canManage && <CreateIssueRequestButton orderId={order.id} />}
           <OrderShipmentDialog orderId={order.id} />
           {canComplete && canManage && (
             <Dialog>

@@ -13,6 +13,7 @@ const TABS = [
   { href: '/inventory/finished-goods', labelKey: 'finishedGoods' },
   { href: '/inventory/warehouses', labelKey: 'warehouses' },
   { href: '/inventory/remnants', labelKey: 'remnantsTab' },
+  { href: '/inventory/issue-requests', labelKey: 'issueRequestsTab' },
   { href: '/inventory/sessions', labelKey: 'sessions' },
   { href: '/inventory/expected', labelKey: 'expectedFromSupplier' },
 ] as const;
