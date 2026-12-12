@@ -253,26 +253,48 @@ describe('ProductionOrdersService', () => {
       });
     });
 
-    it('rejects a PRODUCT line with insufficient stock, without consuming anything', async () => {
+    /*
+     * These two used to assert that a raw-material shortage BLOCKS the
+     * start. It no longer can (2026-12-12 — "запускати в роботу вироби ми
+     * могли без складу і без списання"): starting a batch stopped taking
+     * material off the shelf at all, so there is nothing to be short of.
+     * Material now leaves the warehouse against a Заявка на видачу в цех,
+     * once per customer order, when the storekeeper hands it over.
+     *
+     * They are kept, inverted, because the thing worth guarding is
+     * precisely that neither path consumes any more.
+     */
+    it('starts despite a raw-material shortage, and takes nothing off the shelf', async () => {
       prisma.tenant.assemblyVersion.findUnique.mockResolvedValue({
         id: 'v1',
         components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 10 }],
       });
       prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 5, reservedQty: 0 });
+      // These two never reached the cost pass before — they used to throw first.
+      prisma.tenant.product.findUniqueOrThrow.mockResolvedValue({ id: 'p1', article: '0013', name: 'Болт', sellPriceEur: 3 });
+      prisma.tenant.productionStage.findMany.mockResolvedValue([]);
+      prisma.tenant.productionOrder.update.mockImplementation(({ data }: any) => Promise.resolve({ ...baseOrder, ...data }));
 
-      await expect(service.start(user, 'po1', {})).rejects.toThrow(BadRequestException);
+      await service.start(user, 'po1', {});
+
       expect(stock.applyMovement).not.toHaveBeenCalled();
+      expect(prisma.tenant.productionOrder.update).toHaveBeenCalled();
     });
 
-    it('rejects a PRODUCT line whose physical stock is enough but is already reserved by another order', async () => {
+    it('starts even when the stock is entirely reserved by another order — nothing is being taken', async () => {
       prisma.tenant.assemblyVersion.findUnique.mockResolvedValue({
         id: 'v1',
         components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 10 }],
       });
-      // needed = 20; physical = 25 but 10 already reserved by another order and this batch has no order line of its own => available = 15 < 20
+      // needed = 20; physical = 25 but 10 held by another order => available 15.
       prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 25, reservedQty: 10 });
+      // These two never reached the cost pass before — they used to throw first.
+      prisma.tenant.product.findUniqueOrThrow.mockResolvedValue({ id: 'p1', article: '0013', name: 'Болт', sellPriceEur: 3 });
+      prisma.tenant.productionStage.findMany.mockResolvedValue([]);
+      prisma.tenant.productionOrder.update.mockImplementation(({ data }: any) => Promise.resolve({ ...baseOrder, ...data }));
 
-      await expect(service.start(user, 'po1', {})).rejects.toThrow(BadRequestException);
+      await service.start(user, 'po1', {});
+
       expect(stock.applyMovement).not.toHaveBeenCalled();
     });
 
@@ -319,18 +341,14 @@ describe('ProductionOrdersService', () => {
         expect(stock.applyMovement).not.toHaveBeenCalled();
       });
 
-      it('rejects a PRODUCT shortage without allowShortage (default, unchanged)', async () => {
-        prisma.tenant.assemblyVersion.findUnique.mockResolvedValue({
-          id: 'v1',
-          components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 10 }],
-        });
-        prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 5, reservedQty: 0 });
-
-        await expect(service.start(user, 'po1', {})).rejects.toThrow(BadRequestException);
-        expect(stock.applyMovement).not.toHaveBeenCalled();
-      });
-
-      it('proceeds past a PRODUCT shortage with allowShortage: true, consuming beyond what is in stock', async () => {
+      /*
+       * `allowShortage` is now accepted and ignored for raw material
+       * (2026-12-12): there is no consumption left at start for it to
+       * authorise. It stays on the DTO so existing callers — the web UI
+       * and the Telegram bot's "запустити попри дефіцит" — keep working
+       * unchanged, and the fact of the shortage is still recorded.
+       */
+      it('starts a short PRODUCT line with or without allowShortage, and still records that it was short', async () => {
         prisma.tenant.assemblyVersion.findUnique.mockResolvedValue({
           id: 'v1',
           components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 10 }],
@@ -340,11 +358,30 @@ describe('ProductionOrdersService', () => {
         prisma.tenant.productionStage.findMany.mockResolvedValue([]);
         prisma.tenant.productionOrder.update.mockImplementation(({ data }: any) => Promise.resolve({ ...baseOrder, ...data }));
 
-        await service.start(user, 'po1', { allowShortage: true });
+        await service.start(user, 'po1', {});
 
-        expect(stock.applyMovement).toHaveBeenCalledWith(user, expect.objectContaining({ productId: 'p1', qtyDelta: -20 }));
+        expect(stock.applyMovement).not.toHaveBeenCalled();
         expect(prisma.tenant.productionOrder.update).toHaveBeenCalledWith(
           expect.objectContaining({ data: expect.objectContaining({ startedWithShortage: true }) }),
+        );
+      });
+
+      /** The cost snapshot is unaffected by the move — a batch still freezes what its BOM is worth the moment it starts. */
+      it('still freezes the material cost even though no material moved', async () => {
+        prisma.tenant.assemblyVersion.findUnique.mockResolvedValue({
+          id: 'v1',
+          components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 10 }],
+        });
+        prisma.tenant.warehouseStock.findUnique.mockResolvedValue({ qty: 500, reservedQty: 0 });
+        prisma.tenant.product.findUniqueOrThrow.mockResolvedValue({ id: 'p1', article: '0013', name: 'Болт', sellPriceEur: 3 });
+        prisma.tenant.productionStage.findMany.mockResolvedValue([]);
+        prisma.tenant.productionOrder.update.mockImplementation(({ data }: any) => Promise.resolve({ ...baseOrder, ...data }));
+
+        await service.start(user, 'po1', {});
+
+        // needed = 20 units × 3 EUR
+        expect(prisma.tenant.productionOrder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ totalLocalCostEur: 60 }) }),
         );
       });
     });
@@ -454,19 +491,26 @@ describe('ProductionOrdersService', () => {
       prisma.tenant.productionOrder.update.mockImplementation(({ data }: any) => Promise.resolve({ ...baseOrder, ...data }));
     });
 
-    it('consumes PRODUCT lines through StockService with PRODUCTION_CONSUMPTION and the resolved default warehouse', async () => {
+    /*
+     * The inverse of what this test asserted until 2026-12-12. Starting a
+     * batch no longer takes raw material off the shelf — that moved to
+     * MaterialIssueRequestsService#issue, once per customer order, when
+     * the storekeeper hands the kit over. Leaving a consumption here as
+     * well would write the same material off twice, so this guards the
+     * absence.
+     */
+    it('does NOT take raw material off the shelf — issuing moved to the Заявка на видачу', async () => {
       await service.start(user, 'po1', {});
 
-      expect(stock.applyMovement).toHaveBeenCalledWith(
-        user,
-        expect.objectContaining({
-          productId: 'p1',
-          warehouseId: 'wDefault',
-          type: 'PRODUCTION_CONSUMPTION',
-          qtyDelta: -6, // unitsPlanned(2) * qtyPerUnit(3)
-          sourceType: 'ProductionOrder',
-          sourceId: 'po1',
-        }),
+      expect(stock.applyMovement).not.toHaveBeenCalled();
+    });
+
+    /** Sub-assemblies are a different thing entirely: they are FinishedGood units, not warehouse stock, and they are still consumed here. */
+    it('still consumes finished SUB-ASSEMBLIES at start', async () => {
+      await service.start(user, 'po1', {});
+
+      expect(prisma.tenant.finishedGood.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ status: 'CONSUMED' }) }),
       );
     });
 
@@ -541,18 +585,26 @@ describe('ProductionOrdersService', () => {
       expect(prisma.tenant.payrollEntry.createMany).not.toHaveBeenCalled();
     });
 
-    it('§14/§16: a batch linked to a customer order closes out THAT ORDER\'s own reservation (shared pool, order-level not line-level) as material is consumed', async () => {
+    /*
+     * §14/§16 used to be settled here: a batch closed out its order's
+     * material reservation as it consumed. Both halves moved together on
+     * 2026-12-12 — the hold is released by MaterialIssueRequestsService
+     * #issue, in the same step that writes the material off, because a
+     * hold released without a physical movement (or the reverse) is
+     * exactly how stock drifts.
+     *
+     * The order's reserved quantity is still READ here, because it feeds
+     * the availability figure shown in the shortage warning.
+     */
+    it('no longer closes the order\'s material reservation — that moved with the write-off', async () => {
       prisma.tenant.productionOrder.findUnique.mockResolvedValue({ ...baseOrder, customerOrderItemId: 'item1' });
       prisma.tenant.customerOrderItem.findUnique.mockResolvedValue({ id: 'item1', customerOrderId: 'co1' });
-      // needed = 6 (unitsPlanned 2 * qtyPerUnit 3); order had reserved 4 from stock, 0 from purchase
       stockReservationService.getReservedForOrder.mockResolvedValue({ fromStock: 4, fromPurchase: 0 });
 
       await service.start(user, 'po1', {});
 
       expect(stockReservationService.getReservedForOrder).toHaveBeenCalledWith(user, 'co1', 'p1', 'wDefault');
-      expect(stockReservationService.consume).toHaveBeenCalledWith(user, { productId: 'p1', warehouseId: 'wDefault', customerOrderId: 'co1', source: 'STOCK' }, 4);
-      // remaining 2 of the 6 needed comes from ordinary available stock — no PURCHASE-source consume call since fromPurchase was 0
-      expect(stockReservationService.consume).not.toHaveBeenCalledWith(user, expect.objectContaining({ source: 'PURCHASE' }), expect.anything());
+      expect(stockReservationService.consume).not.toHaveBeenCalled();
     });
 
     it('an ad-hoc batch with no linked customer order never touches any reservation', async () => {
@@ -572,8 +624,10 @@ describe('ProductionOrdersService', () => {
 
       await service.start(user, 'po1', {});
 
+      // Still the point of the 2026-08-28 fix: the batch RESOLVES to its
+      // own customer order rather than being mistaken for ad-hoc. What it
+      // then does with the reservation moved to the issue document.
       expect(stockReservationService.getReservedForOrder).toHaveBeenCalledWith(user, 'co1', 'p1', 'wDefault');
-      expect(stockReservationService.consume).toHaveBeenCalledWith(user, { productId: 'p1', warehouseId: 'wDefault', customerOrderId: 'co1', source: 'STOCK' }, 6);
     });
 
     it('§2026-08-27: a batch linked to a customer order shrinks THAT ORDER\'s own SubAssemblyReservation as sub-assembly units are consumed', async () => {

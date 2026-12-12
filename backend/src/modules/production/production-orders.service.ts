@@ -494,22 +494,29 @@ export class ProductionOrdersService {
       version.components,
     );
 
-    // "передавати у виробництво... коли якісь деталі відсутні на складі"
-    // (2026-11-10): an ASSEMBLY-type (sub-assembly) shortage ALWAYS blocks,
-    // `allowShortage` or not — pass 2 below consumes a sub-assembly by
-    // marking a specific, physically-existing FinishedGood row CONSUMED,
-    // and there is no such row to mark when none is IN_STOCK. A
-    // PRODUCT-type (raw-material) shortage is overridable: pass 2's own
-    // stock movement has no floor-at-zero guard (see StockService#applyMovement),
-    // so letting it proceed just lets WarehouseStock/Product.qty go
-    // negative for the short line(s) — a real, visible debt rather than a
-    // silently-blocked order.
+    /*
+     * An ASSEMBLY-type (sub-assembly) shortage ALWAYS blocks: pass 2 below
+     * consumes a sub-assembly by marking a specific, physically-existing
+     * FinishedGood row CONSUMED, and there is no such row to mark when
+     * none is IN_STOCK.
+     *
+     * A PRODUCT-type (raw-material) shortage no longer blocks at all
+     * (2026-12-12 — "запускати в роботу вироби ми могли без складу і без
+     * списання"). Starting a batch stopped taking raw material off the
+     * shelf: that now happens when the storekeeper hands the kit over,
+     * against a Заявка на видачу в цех formed for the WHOLE customer
+     * order (see MaterialIssueRequestsService). With nothing being
+     * consumed here there is nothing to be short OF, so the check is kept
+     * only to record the fact on the order and to show the warning —
+     * `dto.allowShortage` is therefore now accepted and ignored, left in
+     * place so existing callers and the Telegram bot keep working.
+     */
     const hasAssemblyShortage = shortages.some((s) => s.kind === 'ASSEMBLY');
     const hasProductShortage = shortages.some((s) => s.kind === 'PRODUCT');
-    if (hasAssemblyShortage || (hasProductShortage && !dto.allowShortage)) {
+    if (hasAssemblyShortage) {
       throw new CodedBadRequestException(
         'PRODUCTION_INSUFFICIENT_STOCK',
-        'Insufficient stock/finished goods to start this production order.',
+        'Insufficient finished goods (sub-assemblies) to start this production order.',
         { shortages },
       );
     }
@@ -544,38 +551,24 @@ export class ProductionOrdersService {
       consumedFinishedGoodIds: string[];
     }> = [];
 
+    /*
+     * RAW MATERIAL IS NO LONGER TAKEN HERE (2026-12-12). This loop used to
+     * post a PRODUCTION_CONSUMPTION movement per line and close this
+     * order's reservation — making the launch of a виріб the single
+     * moment material left the warehouse, per batch, whether or not
+     * anybody had physically fetched it.
+     *
+     * Both now happen in MaterialIssueRequestsService#issue, once per
+     * CUSTOMER ORDER, when the storekeeper actually hands the kit over.
+     * Keeping either side here would write the same material off twice.
+     *
+     * What stays is the COST snapshot: a batch still freezes what its BOM
+     * is worth at the moment it starts (Phase 1 §6.4), and the pick-list
+     * rows still record the composition that was frozen. They describe
+     * what the batch calls for — no longer what was taken.
+     */
     for (const { productId, needed } of productLines) {
       const product = await this.prisma.tenant.product.findUniqueOrThrow({ where: { id: productId } });
-      await this.stockService.applyMovement(user, {
-        productId,
-        warehouseId,
-        type: 'PRODUCTION_CONSUMPTION',
-        qtyDelta: -needed,
-        sourceType: 'ProductionOrder',
-        sourceId: order.id,
-      });
-
-      // §14: reservation is not a write-off — the physical decrement just
-      // above already happened through the normal ledger; this only closes
-      // out THIS order's own hold on the portion actually consumed, never
-      // touching what other orders have reserved. STOCK-source is closed
-      // first, then PURCHASE-source for any remainder — an arbitrary but
-      // consistent order, since both sources are equally "this order's
-      // material" once reserved.
-      if (customerOrderId) {
-        const mine = myReservedByProduct.get(productId) ?? { fromStock: 0, fromPurchase: 0 };
-        let remaining = needed;
-        const fromStockConsumed = Math.min(remaining, mine.fromStock);
-        if (fromStockConsumed > 0) {
-          await this.stockReservationService.consume(user, { productId, warehouseId, customerOrderId, source: 'STOCK' }, fromStockConsumed);
-          remaining -= fromStockConsumed;
-        }
-        const fromPurchaseConsumed = Math.min(remaining, mine.fromPurchase);
-        if (fromPurchaseConsumed > 0) {
-          await this.stockReservationService.consume(user, { productId, warehouseId, customerOrderId, source: 'PURCHASE' }, fromPurchaseConsumed);
-        }
-      }
-
       const unitPrice = Number(product.sellPriceEur ?? 0);
       materialsLocalCost += unitPrice * needed;
       materialsGermanCost += unitPrice * needed;
