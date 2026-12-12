@@ -189,6 +189,12 @@ export const DEFAULT_ROLES = [
      *                       the company's PDF editor is not warehouse work.
      *  - `ai:use` and `ai:use-critical-actions` — the assistant, asked for
      *                       by name in the second pass.
+     *  - `finished-goods:read` / `:manage` — "Готова продукція" and "В
+     *                       роботі" inside Склад, both of which read
+     *                       finished goods. Receiving a PURCHASED виріб
+     *                       against a purchase order is unaffected: that
+     *                       path runs inside PurchaseOrdersService#receive
+     *                       and is gated by `purchase-orders:receive`.
      *
      * `purchase-orders:read` STAYS even though Закупівлі left the menu:
      * booking a delivery in needs to open the order, and the storekeeper
@@ -200,7 +206,7 @@ export const DEFAULT_ROLES = [
       'products:read', 'units:manage', 'suppliers:read',
       'warehouses:manage', 'stock:read', 'stock:adjust', 'inventory-sessions:manage',
       'purchase-orders:read', 'purchase-orders:receive',
-      'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read',
+      'shipments:read', 'files:read',
     ],
   },
   {

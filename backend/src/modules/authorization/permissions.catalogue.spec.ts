@@ -92,7 +92,7 @@ describe('purchase-orders:receive', () => {
    */
   it('does not carry keys that only put extra modules in the menu', () => {
     const storekeeper = DEFAULT_ROLES.find((r) => r.name === 'Storekeeper')!;
-    for (const key of ['cutting:read', 'planner:read', 'products:write', 'files:write', 'ai:use', 'ai:use-critical-actions', 'reports:read']) {
+    for (const key of ['cutting:read', 'planner:read', 'products:write', 'files:write', 'ai:use', 'ai:use-critical-actions', 'reports:read', 'finished-goods:read', 'finished-goods:manage']) {
       expect(storekeeper.permissions).not.toContain(key);
     }
     // …while everything the job actually needs stays. `purchase-orders:read`
