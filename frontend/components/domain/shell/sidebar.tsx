@@ -42,27 +42,46 @@ import { Logo } from '@/components/domain/shell/logo';
  * complete from the first authenticated-shell task — they 404 until their
  * module task lands, same as any in-progress multi-page app.
  */
+/*
+ * Every module entry carries the permission its own pages need
+ * (2026-12-12 — "забери все не потрібне для неї бокове меню: розкрій,
+ * специфікація, пдф і так далі").
+ *
+ * Thirteen of these used to have no gate at all, so a warehouse-only
+ * user saw the full menu and discovered the limits of their role one
+ * 403 at a time. The permission on each line is the one the module's
+ * own routes already require on the backend — this hides an entry point
+ * nobody could use, it does not invent new access rules.
+ *
+ * Still deliberately ungated: /dashboard (summary counts, ungated on the
+ * backend too), /notifications, /training and /settings — personal or
+ * global, every member has them.
+ */
 export const NAV_ITEMS = [
   { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard },
-  { href: '/production-plan', labelKey: 'productionPlan', icon: ClipboardCheck },
+  // Lists customer orders (ProductionPlanOrdersList -> useCustomerOrders).
+  { href: '/production-plan', labelKey: 'productionPlan', icon: ClipboardCheck, permission: 'customer-orders:read' },
   { href: '/planner', labelKey: 'planner', icon: CalendarClock, permission: 'planner:read' },
-  { href: '/catalog', labelKey: 'catalog', icon: Package },
-  { href: '/bom', labelKey: 'bom', icon: ListTree },
+  { href: '/catalog', labelKey: 'catalog', icon: Package, permission: 'products:read' },
+  { href: '/bom', labelKey: 'bom', icon: ListTree, permission: 'assemblies:read' },
   { href: '/cutting', labelKey: 'cutting', icon: Scissors, permission: 'cutting:read' },
-  { href: '/inventory', labelKey: 'inventory', icon: Warehouse },
+  { href: '/inventory', labelKey: 'inventory', icon: Warehouse, permission: 'stock:read' },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
-  { href: '/sales', labelKey: 'sales', icon: ShoppingCart },
-  { href: '/procurement', labelKey: 'procurement', icon: Truck },
+  { href: '/sales', labelKey: 'sales', icon: ShoppingCart, permission: 'customer-orders:read' },
+  { href: '/procurement', labelKey: 'procurement', icon: Truck, permission: 'purchase-orders:read' },
   { href: '/finance', labelKey: 'finance', icon: Wallet, permission: 'finance:read' },
-  { href: '/production', labelKey: 'production', icon: Factory },
+  { href: '/production', labelKey: 'production', icon: Factory, permission: 'production-orders:read' },
   // `employees:manage`/`payroll:manage` gate EVERY route in this module,
   // including plain GET — there is no read-only view a restricted role
   // could land on, so hide the entry point outright rather than let it
   // 403 immediately.
   { href: '/hr', labelKey: 'hr', icon: Users, permission: 'employees:manage' },
-  { href: '/reports', labelKey: 'reports', icon: BarChart3 },
-  { href: '/pdf', labelKey: 'pdf', icon: FileSignature, permission: 'files:read' },
-  { href: '/ai', labelKey: 'ai', icon: Sparkles },
+  { href: '/reports', labelKey: 'reports', icon: BarChart3, permission: 'reports:read' },
+  // `files:write`, not `files:read`: this is a document EDITOR. Plenty of
+  // roles need to open an attachment on a product card without having the
+  // company's PDF tooling in their menu.
+  { href: '/pdf', labelKey: 'pdf', icon: FileSignature, permission: 'files:write' },
+  { href: '/ai', labelKey: 'ai', icon: Sparkles, permission: 'ai:use' },
   { href: '/notifications', labelKey: 'notifications', icon: Bell },
   { href: '/training', labelKey: 'training', icon: GraduationCap },
   { href: '/billing', labelKey: 'billing', icon: CreditCard, permission: 'company:billing' },

@@ -84,6 +84,23 @@ describe('purchase-orders:receive', () => {
     expect(admin.permissions).toContain('purchase-orders:receive');
   });
 
+  /**
+   * The sidebar is permission-driven (components/domain/shell/sidebar.tsx),
+   * so a key a role does not need is a module it stares at forever. These
+   * four were dropped on 2026-12-12 for exactly that reason — this test is
+   * what stops them drifting back in.
+   */
+  it('does not carry keys that only put extra modules in the menu', () => {
+    const storekeeper = DEFAULT_ROLES.find((r) => r.name === 'Storekeeper')!;
+    for (const key of ['cutting:read', 'planner:read', 'products:write', 'files:write']) {
+      expect(storekeeper.permissions).not.toContain(key);
+    }
+    // …while everything the job actually needs stays.
+    for (const key of ['products:read', 'stock:read', 'stock:adjust', 'files:read', 'purchase-orders:receive']) {
+      expect(storekeeper.permissions).toContain(key);
+    }
+  });
+
   it('no other default role can receive — Production and Sales never touch the shelf', () => {
     for (const role of DEFAULT_ROLES.filter((r) => !['Admin', 'Storekeeper'].includes(r.name))) {
       expect(role.permissions).not.toContain('purchase-orders:receive');

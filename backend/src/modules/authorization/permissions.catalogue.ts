@@ -173,15 +173,30 @@ export const DEFAULT_ROLES = [
   { name: 'Admin', permissions: PERMISSIONS_CATALOGUE.map((p) => p.key) },
   {
     name: 'Storekeeper',
+    /*
+     * Trimmed to the actual job (2026-12-12 — "забери все не потрібне для
+     * неї: бокове меню, розкрій, специфікація, пдф і так далі"). The
+     * sidebar is permission-driven, so what a role carries IS what it
+     * sees; carrying a key "just in case" puts a whole module in somebody's
+     * menu forever.
+     *
+     * Dropped, with the reason each was there:
+     *  - `cutting:read`   — розкрій is planning work, not picking.
+     *  - `planner:read`   — the План-графік board, likewise.
+     *  - `products:write` — rewriting the catalogue is not the storekeeper's
+     *                       job; reading it to find an article is.
+     *  - `files:write`    — attachments stay readable (`files:read`), but
+     *                       the company's PDF editor is not warehouse work.
+     */
     permissions: [
-      'products:read', 'products:write', 'units:manage', 'suppliers:read',
+      'products:read', 'units:manage', 'suppliers:read',
       'warehouses:manage', 'stock:read', 'stock:adjust', 'inventory-sessions:manage',
       'purchase-orders:read', 'purchase-orders:receive',
-      'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read', 'files:write',
-      'cutting:read',
-      // AI: full RBAC-matrix parity with the legacy "storekeeper" role — both
-      // basic AI use and confirming a critical action (Phase 1 §5's AI rows).
-      'ai:use', 'ai:use-critical-actions', 'planner:read',
+      'finished-goods:read', 'finished-goods:manage', 'shipments:read', 'files:read',
+      // AI: basic use plus confirming a critical action — the assistant is
+      // genuinely useful at the shelf ("скільки 0013 є?"), and the stock
+      // tool behind it checks `stock:adjust` in its own right.
+      'ai:use', 'ai:use-critical-actions',
     ],
   },
   {
