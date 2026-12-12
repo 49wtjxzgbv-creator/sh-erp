@@ -62,6 +62,18 @@ export interface RecordStockMovementInput {
   comment?: string;
 }
 
+/** One line of a manual receipt. Always positive — a receipt, not a correction. */
+export interface ReceiveStockLineInput {
+  productId: string;
+  qty: number;
+}
+
+export interface ReceiveStockInput {
+  warehouseId: string;
+  comment?: string;
+  lines: ReceiveStockLineInput[];
+}
+
 export interface MoveStockInput {
   productId: string;
   fromWarehouseId: string;
@@ -152,6 +164,14 @@ export interface PaginatedStockMovements {
 
 export function recordStockMovement(dto: RecordStockMovementInput): Promise<StockMovement> {
   return apiClient.post<StockMovement>('stock/movements', dto);
+}
+
+/**
+ * Оприбуткування вручну — a whole delivery in one call, so a rejected
+ * line can never leave half a receipt posted.
+ */
+export function receiveStock(dto: ReceiveStockInput): Promise<{ received: number }> {
+  return apiClient.post('stock/receive', dto);
 }
 
 export function moveStock(dto: MoveStockInput): Promise<{ correlationId: string; out: StockMovement; in: StockMovement }> {

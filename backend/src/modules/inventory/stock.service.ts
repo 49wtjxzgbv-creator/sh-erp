@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../audit/audit.service';
-import { MoveStockDto, QueryStockDto, QueryStockHistoryDto, RecordStockMovementDto } from './dto/stock-movement.dto';
+import { MoveStockDto, QueryStockDto, QueryStockHistoryDto, ReceiveStockDto, RecordStockMovementDto } from './dto/stock-movement.dto';
 import { StockReservationService } from './stock-reservation.service';
 
 /**
@@ -289,6 +289,45 @@ export class StockService {
       orderBy: { createdAt: 'asc' },
     });
     return first?.id ?? null;
+  }
+
+  /**
+   * Оприбуткування вручну — a delivery that arrived without a purchase
+   * order behind it (2026-12-12 — "оприбуткувати товари якщо не через
+   * постачальника а вручну").
+   *
+   * One RECEIVE movement per line, through the same `applyMovement`
+   * chokepoint as everything else: the reservation top-up, the audit
+   * record and the `Product.qty` cache all come along for free, exactly
+   * as they do when a purchase order is received.
+   *
+   * The lines are posted in one request rather than one call each so a
+   * refused line cannot leave half a delivery on the shelf — the whole
+   * point of treating this as a document instead of four separate
+   * corrections.
+   */
+  async receiveManual(user: RequestUser, dto: ReceiveStockDto) {
+    const comment = dto.comment?.trim();
+    // No explicit transaction here on purpose: TenantScopeInterceptor
+    // already runs the whole request inside one `runInTenantTransaction`,
+    // so a line that throws rolls the earlier lines back with it — the
+    // receipt is all-or-nothing. Wrapping these writes in a second,
+    // manual transaction is exactly the thing that breaks in production.
+    const movements = [];
+    for (const line of dto.lines) {
+      movements.push(
+        await this.applyMovement(user, {
+          productId: line.productId,
+          warehouseId: dto.warehouseId,
+          type: 'RECEIVE',
+          qtyDelta: line.qty,
+          // Says plainly where it came from, since there is no document
+          // number to point at.
+          comment: comment ? `Оприбуткування вручну: ${comment}` : 'Оприбуткування вручну',
+        }),
+      );
+    }
+    return { received: movements.length };
   }
 
   async getHistory(user: RequestUser, query: QueryStockHistoryDto) {

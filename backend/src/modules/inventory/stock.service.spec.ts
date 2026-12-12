@@ -267,3 +267,67 @@ describe('StockService', () => {
     });
   });
 });
+
+/**
+ * Оприбуткування вручну (2026-12-12) — a delivery with no purchase order
+ * behind it. The capability existed one line at a time; what is new is
+ * that it is a DOCUMENT, so the tests that matter are about all lines
+ * going through the same chokepoint and about the sign.
+ */
+describe('StockService#receiveManual', () => {
+  let prisma: any;
+  let audit: any;
+  let reservations: any;
+  let service: StockService;
+  const user = { userId: 'u1', companyId: 'c1', email: 'a@b.com', roleId: 'r1' } as any;
+
+  beforeEach(() => {
+    prisma = {
+      tenant: {
+        warehouseStock: { upsert: jest.fn().mockResolvedValue({ qty: 10, reservedQty: 0 }), findUnique: jest.fn() },
+        product: { update: jest.fn().mockResolvedValue({ qty: 10 }), findUnique: jest.fn().mockResolvedValue({ qty: 10 }) },
+        stockMovement: { create: jest.fn().mockResolvedValue({ id: 'm1' }) },
+      },
+    };
+    audit = { record: jest.fn() };
+    reservations = { topUp: jest.fn().mockResolvedValue(0), trimToAvailable: jest.fn().mockResolvedValue(0) };
+    service = new StockService(prisma, audit, reservations);
+  });
+
+  it('posts one positive RECEIVE per line, all to the chosen warehouse', async () => {
+    const result = await service.receiveManual(user, {
+      warehouseId: 'w1',
+      lines: [
+        { productId: 'p1', qty: 4 },
+        { productId: 'p2', qty: 2.5 },
+      ],
+    });
+
+    expect(result).toEqual({ received: 2 });
+    expect(prisma.tenant.stockMovement.create).toHaveBeenCalledTimes(2);
+    for (const call of prisma.tenant.stockMovement.create.mock.calls) {
+      expect(call[0].data).toMatchObject({ type: 'RECEIVE', warehouseId: 'w1' });
+      expect(Number(call[0].data.qtyDelta)).toBeGreaterThan(0);
+    }
+  });
+
+  /** There is no document number to point at, so the comment is where "звідки це взялось" lives. */
+  it('records where it came from in the comment', async () => {
+    await service.receiveManual(user, { warehouseId: 'w1', comment: 'привіз Петро', lines: [{ productId: 'p1', qty: 1 }] });
+
+    expect(prisma.tenant.stockMovement.create.mock.calls[0][0].data.comment).toContain('привіз Петро');
+  });
+
+  it('still says it was a manual receipt when nobody typed a reason', async () => {
+    await service.receiveManual(user, { warehouseId: 'w1', lines: [{ productId: 'p1', qty: 1 }] });
+
+    expect(prisma.tenant.stockMovement.create.mock.calls[0][0].data.comment).toBe('Оприбуткування вручну');
+  });
+
+  /** Goes through applyMovement like everything else, so a reservation waiting on this product is topped up. */
+  it('tops up reservations, same as any other stock increase', async () => {
+    await service.receiveManual(user, { warehouseId: 'w1', lines: [{ productId: 'p1', qty: 4 }] });
+
+    expect(reservations.topUp).toHaveBeenCalled();
+  });
+});

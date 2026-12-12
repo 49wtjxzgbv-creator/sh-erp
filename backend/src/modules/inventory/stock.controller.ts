@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
-import { MoveStockDto, QueryStockDto, QueryStockHistoryDto, QueryStockReservationsDto, RecordStockMovementDto } from './dto/stock-movement.dto';
+import { MoveStockDto, QueryStockDto, QueryStockHistoryDto, QueryStockReservationsDto, ReceiveStockDto, RecordStockMovementDto } from './dto/stock-movement.dto';
 import { StockReservationService } from './stock-reservation.service';
 import { StockService } from './stock.service';
 
@@ -19,6 +19,17 @@ export class StockController {
   @ApiOperation({ summary: 'Record a single-warehouse stock movement (receive/issue/adjust/write-off).' })
   async recordMovement(@CurrentUser() user: RequestUser, @Body() dto: RecordStockMovementDto) {
     return this.stockService.recordMovement(user, dto);
+  }
+
+  @Post('receive')
+  @RequirePermissions('stock:adjust')
+  @ApiOperation({
+    summary:
+      'Оприбуткувати товари вручну — коли поставка прийшла без замовлення постачальнику. ' +
+      'Один запит на всю накладну: або всі рядки, або жоден.',
+  })
+  async receiveManual(@CurrentUser() user: RequestUser, @Body() dto: ReceiveStockDto) {
+    return this.stockService.receiveManual(user, dto);
   }
 
   @Post('move')

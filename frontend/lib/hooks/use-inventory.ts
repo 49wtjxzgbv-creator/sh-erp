@@ -11,6 +11,7 @@ import {
   getStockReservationBreakdown,
   getStockShortageBreakdown,
   recordStockMovement,
+  receiveStock,
   moveStock,
   listInventorySessions,
   startInventorySession,
@@ -22,6 +23,7 @@ import {
   type QueryStockInput,
   type QueryStockHistoryInput,
   type RecordStockMovementInput,
+  type ReceiveStockInput,
   type MoveStockInput,
   type StartInventorySessionInput,
   type RecordInventoryCountInput,
@@ -89,16 +91,31 @@ export function useStockHistory(query: QueryStockHistoryInput) {
   return useQuery({ queryKey: stockHistoryKey(query), queryFn: () => getStockHistory(query) });
 }
 
-/** Invalidates both levels and history — every stock-changing mutation affects both views. */
+/**
+ * Invalidates levels, history AND the catalogue — every stock-changing
+ * mutation affects all three. `products` is in here because `product.qty`
+ * is a cached roll-up of warehouse stock, so the catalog list and every
+ * product card go stale the moment anything moves.
+ */
 function invalidateStockQueries(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['stock-levels'] });
   qc.invalidateQueries({ queryKey: ['stock-history'] });
+  qc.invalidateQueries({ queryKey: ['products'] });
 }
 
 export function useRecordStockMovement() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (dto: RecordStockMovementInput) => recordStockMovement(dto),
+    onSuccess: () => invalidateStockQueries(qc),
+  });
+}
+
+/** Оприбуткування вручну — a delivery with no purchase order behind it. */
+export function useReceiveStock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (dto: ReceiveStockInput) => receiveStock(dto),
     onSuccess: () => invalidateStockQueries(qc),
   });
 }

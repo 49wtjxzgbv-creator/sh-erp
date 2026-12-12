@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ColumnDef } from '@tanstack/react-table';
-import { ArrowLeftRight, FileUp, Plus } from 'lucide-react';
+import { ArrowLeftRight, FileUp, PackagePlus, Plus } from 'lucide-react';
 import { useStockLevels, useWarehouses, useRecordStockMovement } from '@/lib/hooks/use-inventory';
 import { useProductsByIds } from '@/lib/hooks/use-catalog';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
@@ -20,6 +20,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { RecordMovementDialog } from '@/components/domain/inventory/record-movement-dialog';
+import { ReceiveStockDialog } from '@/components/domain/inventory/receive-stock-dialog';
 import { MoveStockDialog } from '@/components/domain/inventory/move-stock-dialog';
 import { ReservationBreakdownPopover } from '@/components/domain/inventory/reservation-breakdown-popover';
 import { ShortageBreakdownPopover } from '@/components/domain/inventory/shortage-breakdown-popover';
@@ -59,6 +60,7 @@ export default function StockLevelsPage() {
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
   const [movementOpen, setMovementOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const [savingCell, setSavingCell] = useState<string | null>(null);
   const [savingQty, setSavingQty] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
@@ -323,6 +325,10 @@ export default function StockLevelsPage() {
                   {t('invoiceImportTitle')}
                 </Link>
               </Button>
+              <Button variant="outline" onClick={() => setReceiveOpen(true)}>
+                <PackagePlus className="mr-2 h-4 w-4" />
+                {t('receiveStock')}
+              </Button>
               <Button onClick={() => setMovementOpen(true)} data-tour="inventory-record-movement-button">
                 <Plus className="mr-2 h-4 w-4" />
                 {t('recordMovement')}
@@ -342,6 +348,7 @@ export default function StockLevelsPage() {
         <>
           <RecordMovementDialog open={movementOpen} onOpenChange={setMovementOpen} />
           <MoveStockDialog open={moveOpen} onOpenChange={setMoveOpen} />
+          <ReceiveStockDialog open={receiveOpen} onOpenChange={setReceiveOpen} />
         </>
       )}
     </div>
