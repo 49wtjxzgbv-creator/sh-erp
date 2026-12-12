@@ -1620,7 +1620,13 @@ model MaterialIssueRequestLine {
   productId String  @db.Uuid
   /// Snapshot, so a printed sheet and the screen never disagree.
   requiredQty Decimal @default(0) @db.Decimal(14, 3)
-  /// Running total actually handed over, summed across issues.
+  /// What the storekeeper has gathered and intends to hand over, saved as
+  /// they work. Moving the warehouse is NOT part of saving this —
+  /// (2026-12-12) "він передивиться можливо редагує якусь кількість,
+  /// збере на складі що видати, і після того аж як сам підтвердить
+  /// списання воно спишеться зі складу". Reset to 0 once confirmed.
+  pickedQty   Decimal @default(0) @db.Decimal(14, 3)
+  /// Running total actually handed over, summed across confirmations. This is the one that cost the warehouse stock.
   issuedQty   Decimal @default(0) @db.Decimal(14, 3)
   /// Frozen at creation so a renamed/deleted product still prints correctly, same stance as PurchaseOrderItem's own snapshots.
   articleSnapshot String
@@ -1640,8 +1646,10 @@ model MaterialIssueRequestLine {
 }
 
 enum MaterialIssueRequestStatus {
-  /// Formed, nothing handed over yet.
+  /// Formed, the storekeeper has not touched it yet.
   NEW
+  /// Being gathered: quantities saved, nothing written off yet.
+  PICKING
   /// Some lines issued, some outstanding — the normal state of a 143-line sheet.
   PARTIALLY_ISSUED
   /// Every line issued in full.

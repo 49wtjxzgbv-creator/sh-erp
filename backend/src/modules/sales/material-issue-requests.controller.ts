@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { MaterialIssueRequestsService } from './material-issue-requests.service';
-import { CreateMaterialIssueRequestDto, IssueMaterialDto } from './dto/material-issue-request.dto';
+import { CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12). Two audiences, two permissions:
@@ -48,12 +48,23 @@ export class MaterialIssueRequestsController {
     return this.service.createForOrder(user, customerOrderId, dto.comment);
   }
 
+  @Post(':id/picked')
+  @RequirePermissions('stock:adjust')
+  @ApiOperation({
+    summary:
+      'Зберегти зібране — скільки комірник набрав, виправлену потребу й примітки. ' +
+      'Складу НЕ чіпає: списання відбувається лише окремим підтвердженням.',
+  })
+  async savePicked(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: SavePickedDto) {
+    return this.service.savePicked(user, id, dto);
+  }
+
   @Post(':id/issue')
   @RequirePermissions('stock:adjust')
   @ApiOperation({
     summary:
-      'Видати матеріал у цех — списує зі складу рухом PRODUCTION_CONSUMPTION і закриває бронь цього замовлення. ' +
-      'Часткова видача дозволена: передаються лише ті рядки, які реально понесли.',
+      'Підтвердити видачу — ЦЕ той момент, коли матеріал списується зі складу рухом PRODUCTION_CONSUMPTION ' +
+      'і закривається бронь замовлення. Без явних рядків підтверджується рівно те, що було зібрано.',
   })
   async issue(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: IssueMaterialDto) {
     return this.service.issue(user, id, dto);

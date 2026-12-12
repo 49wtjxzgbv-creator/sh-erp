@@ -9,6 +9,37 @@ export class CreateMaterialIssueRequestDto {
   comment?: string;
 }
 
+export class SavePickedLineDto {
+  @ApiProperty({ description: 'Рядок заявки.' })
+  @IsUUID()
+  lineId!: string;
+
+  @ApiProperty({ description: 'Скільки комірник зібрав і планує видати. Складу не чіпає.' })
+  @IsNumber()
+  @Min(0)
+  pickedQty!: number;
+
+  @ApiPropertyOptional({ description: 'Виправлена потреба — коли видно, що в заявці попросили не стільки.' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  requiredQty?: number;
+
+  @ApiPropertyOptional({ description: 'Примітка до рядка — наприклад, чому видано менше.' })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
+export class SavePickedDto {
+  @ApiProperty({ type: [SavePickedLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => SavePickedLineDto)
+  lines!: SavePickedLineDto[];
+}
+
 export class IssueMaterialLineDto {
   @ApiProperty({ description: 'Рядок заявки.' })
   @IsUUID()
@@ -33,10 +64,16 @@ export class IssueMaterialDto {
   @IsUUID()
   warehouseId?: string;
 
-  @ApiProperty({ type: [IssueMaterialLineDto] })
+  /**
+   * Omit to confirm exactly what was gathered (`pickedQty` on every line)
+   * — the normal path, and the one the Підтвердити видачу button uses.
+   * Pass explicit lines only to hand over something other than what was
+   * saved.
+   */
+  @ApiPropertyOptional({ type: [IssueMaterialLineDto] })
+  @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => IssueMaterialLineDto)
-  lines!: IssueMaterialLineDto[];
+  lines?: IssueMaterialLineDto[];
 }

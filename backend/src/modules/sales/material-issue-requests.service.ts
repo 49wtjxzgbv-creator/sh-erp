@@ -6,7 +6,7 @@ import { CodedBadRequestException, CodedConflictException, CodedNotFoundExceptio
 import { StockService } from '../inventory/stock.service';
 import { StockReservationService } from '../inventory/stock-reservation.service';
 import { CustomerOrderShortageService } from './customer-order-shortage.service';
-import { IssueMaterialDto } from './dto/material-issue-request.dto';
+import { IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12 — "коли ми беремо якесь замовлення в
@@ -203,12 +203,49 @@ export class MaterialIssueRequestsService {
         article: line.articleSnapshot as string,
         name: line.nameSnapshot as string,
         requiredQty: Number(line.requiredQty),
+        pickedQty: Number(line.pickedQty),
         issuedQty: Number(line.issuedQty),
         note: (line.note as string | null) ?? null,
         stockQty: Number(stockById.get(line.productId)?.qty ?? 0),
         unit: stockById.get(line.productId)?.unit?.name ?? null,
       })),
     };
+  }
+
+  /**
+   * The storekeeper's working copy: what they have gathered, their
+   * corrections to the asked-for quantity, and their notes.
+   *
+   * TOUCHES NO STOCK, deliberately (2026-12-12 — "він передивиться
+   * можливо редагує якусь кількість, збере на складі що видати, і після
+   * того аж як сам підтвердить списання воно спишеться зі складу"). The
+   * first cut of this feature wrote material off on every submit, which
+   * made "save my progress" and "hand it over" the same irreversible
+   * act. Saving can now be done as many times as the pick takes.
+   */
+  async savePicked(user: RequestUser, id: string, dto: SavePickedDto) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, include: { lines: true } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    if (request.status === 'CANCELLED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled.');
+    }
+
+    const known = new Set((request.lines as Array<{ id: string }>).map((l) => l.id));
+    for (const line of dto.lines) {
+      if (!known.has(line.lineId)) {
+        throw new CodedBadRequestException('MATERIAL_ISSUE_LINE_NOT_FOUND', `Line ${line.lineId} does not belong to this request.`);
+      }
+      await this.prisma.tenant.materialIssueRequestLine.update({
+        where: { id: line.lineId },
+        data: {
+          pickedQty: line.pickedQty,
+          ...(line.requiredQty !== undefined ? { requiredQty: line.requiredQty } : {}),
+          ...(line.note !== undefined ? { note: line.note || null } : {}),
+        },
+      });
+    }
+
+    return this.refreshStatus(user, id);
   }
 
   /**
@@ -227,11 +264,20 @@ export class MaterialIssueRequestsService {
       throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled — nothing more can be issued against it.');
     }
 
-    const lineById = new Map((request.lines as Array<{ id: string; productId: string; requiredQty: unknown; issuedQty: unknown }>).map((l) => [l.id, l]));
+    const lines = request.lines as Array<{ id: string; productId: string; requiredQty: unknown; pickedQty: unknown; issuedQty: unknown }>;
+    const lineById = new Map(lines.map((l) => [l.id, l]));
     const warehouseId = dto.warehouseId ?? (await this.resolveDefaultWarehouseId());
 
+    // No explicit lines means "confirm what I gathered" — the button the
+    // storekeeper actually presses. Explicit lines stay supported for
+    // handing over something other than the saved figure.
+    const entries = dto.lines ?? lines.filter((l) => Number(l.pickedQty) > 0).map((l) => ({ lineId: l.id, qty: Number(l.pickedQty) }));
+    if (entries.length === 0) {
+      throw new CodedBadRequestException('MATERIAL_ISSUE_NOTHING_TO_ISSUE', 'Nothing has been gathered to issue.');
+    }
+
     let issuedAnything = false;
-    for (const entry of dto.lines) {
+    for (const entry of entries) {
       const line = lineById.get(entry.lineId);
       if (!line) {
         throw new CodedBadRequestException('MATERIAL_ISSUE_LINE_NOT_FOUND', `Line ${entry.lineId} does not belong to this request.`);
@@ -267,7 +313,9 @@ export class MaterialIssueRequestsService {
 
       await this.prisma.tenant.materialIssueRequestLine.update({
         where: { id: line.id },
-        data: { issuedQty: { increment: entry.qty } },
+        // The working copy is spent once it is confirmed, so a second
+        // confirmation cannot hand the same material over twice.
+        data: { issuedQty: { increment: entry.qty }, pickedQty: 0 },
       });
       issuedAnything = true;
     }
@@ -287,8 +335,11 @@ export class MaterialIssueRequestsService {
   private async refreshStatus(user: RequestUser, id: string) {
     const lines = await this.prisma.tenant.materialIssueRequestLine.findMany({ where: { requestId: id } });
     const anyIssued = lines.some((l) => Number(l.issuedQty) > 0);
+    const anyPicked = lines.some((l) => Number(l.pickedQty) > 0);
     const allIssued = lines.every((l) => Number(l.issuedQty) + 0.0005 >= Number(l.requiredQty));
-    const status = allIssued ? 'ISSUED' : anyIssued ? 'PARTIALLY_ISSUED' : 'NEW';
+    // PICKING is the state that makes the two steps visible from the
+    // list: somebody is gathering this, and the warehouse has not moved.
+    const status = allIssued ? 'ISSUED' : anyIssued ? 'PARTIALLY_ISSUED' : anyPicked ? 'PICKING' : 'NEW';
 
     const current = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, select: { issuedById: true } });
     await this.prisma.tenant.materialIssueRequest.update({

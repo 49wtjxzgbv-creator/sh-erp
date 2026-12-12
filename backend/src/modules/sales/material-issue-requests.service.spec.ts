@@ -24,8 +24,8 @@ describe('MaterialIssueRequestsService', () => {
       status: 'NEW',
       issuedById: null,
       lines: [
-        { id: 'l1', productId: 'p1', requiredQty: 10, issuedQty: 0, articleSnapshot: '0013', nameSnapshot: 'Болт' },
-        { id: 'l2', productId: 'p2', requiredQty: 5, issuedQty: 0, articleSnapshot: '0020', nameSnapshot: 'Гайка' },
+        { id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 0, issuedQty: 0, articleSnapshot: '0013', nameSnapshot: 'Болт' },
+        { id: 'l2', productId: 'p2', requiredQty: 5, pickedQty: 0, issuedQty: 0, articleSnapshot: '0020', nameSnapshot: 'Гайка' },
       ],
       ...overrides,
     };
@@ -146,11 +146,11 @@ describe('MaterialIssueRequestsService', () => {
       expect(stockReservationService.consume).toHaveBeenCalledTimes(1);
     });
 
-    it('accumulates onto the line rather than overwriting it', async () => {
+    it('accumulates onto the line rather than overwriting it, and clears the working copy', async () => {
       await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
       expect(prisma.tenant.materialIssueRequestLine.update).toHaveBeenCalledWith({
         where: { id: 'l1' },
-        data: { issuedQty: { increment: 4 } },
+        data: { issuedQty: { increment: 4 }, pickedQty: 0 },
       });
     });
 
@@ -220,6 +220,95 @@ describe('MaterialIssueRequestsService', () => {
       await service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 4 }] });
 
       expect(prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data.issuedById).toBe('uFirst');
+    });
+  });
+
+  /**
+   * The two steps the storekeeper actually works in (2026-12-12 — "він
+   * передивиться можливо редагує якусь кількість, збере на складі що
+   * видати, і після того аж як сам підтвердить списання воно спишеться
+   * зі складу"). The first cut had only one, and saving progress wrote
+   * stock off — these tests exist so it cannot quietly become one again.
+   */
+  describe('savePicked', () => {
+    it('saves the gathered quantity WITHOUT touching the warehouse', async () => {
+      await service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', pickedQty: 7 }] });
+
+      expect(prisma.tenant.materialIssueRequestLine.update).toHaveBeenCalledWith({
+        where: { id: 'l1' },
+        data: { pickedQty: 7 },
+      });
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+      expect(stockReservationService.consume).not.toHaveBeenCalled();
+    });
+
+    it('lets the storekeeper correct the asked-for quantity and leave a note', async () => {
+      await service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', pickedQty: 4, requiredQty: 6, note: 'більше немає' }] });
+
+      expect(prisma.tenant.materialIssueRequestLine.update.mock.calls[0][0].data).toEqual({
+        pickedQty: 4,
+        requiredQty: 6,
+        note: 'більше немає',
+      });
+    });
+
+    it('puts the request into PICKING — visible from the list, warehouse untouched', async () => {
+      prisma.tenant.materialIssueRequestLine.findMany.mockResolvedValue([
+        { requiredQty: 10, pickedQty: 7, issuedQty: 0 },
+        { requiredQty: 5, pickedQty: 0, issuedQty: 0 },
+      ]);
+
+      await service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', pickedQty: 7 }] });
+
+      expect(prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data.status).toBe('PICKING');
+    });
+
+    it('refuses to edit a cancelled request', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'CANCELLED' }));
+      await expect(service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', pickedQty: 1 }] })).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'MATERIAL_ISSUE_REQUEST_CANCELLED' }),
+      });
+    });
+  });
+
+  describe('issue — the confirmation step', () => {
+    it('confirms exactly what was gathered when no explicit lines are given', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(
+        requestWithLines({
+          lines: [
+            { id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 7, issuedQty: 0, articleSnapshot: '0013', nameSnapshot: 'Болт' },
+            { id: 'l2', productId: 'p2', requiredQty: 5, pickedQty: 0, issuedQty: 0, articleSnapshot: '0020', nameSnapshot: 'Гайка' },
+          ],
+        }),
+      );
+
+      await service.issue(user, 'req1', {});
+
+      // Only the gathered line moves, and by the gathered amount.
+      expect(stockService.applyMovement).toHaveBeenCalledTimes(1);
+      expect(stockService.applyMovement.mock.calls[0][1]).toMatchObject({ productId: 'p1', qtyDelta: -7 });
+    });
+
+    it('spends the working copy on confirmation, so the same material cannot go out twice', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(
+        requestWithLines({
+          lines: [{ id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 7, issuedQty: 0, articleSnapshot: '0013', nameSnapshot: 'Болт' }],
+        }),
+      );
+
+      await service.issue(user, 'req1', {});
+
+      expect(prisma.tenant.materialIssueRequestLine.update).toHaveBeenCalledWith({
+        where: { id: 'l1' },
+        data: { issuedQty: { increment: 7 }, pickedQty: 0 },
+      });
+    });
+
+    it('refuses to confirm when nothing was gathered', async () => {
+      await expect(service.issue(user, 'req1', {})).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'MATERIAL_ISSUE_NOTHING_TO_ISSUE' }),
+      });
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
     });
   });
 
