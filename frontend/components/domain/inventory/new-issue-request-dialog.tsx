@@ -11,6 +11,8 @@ import {
 import { CustomerOrderPicker } from '@/components/domain/sales/customer-order-picker';
 import { useApiErrorMessage } from '@/lib/api-error-message';
 import { ProductPicker } from '@/components/domain/catalog/product-picker';
+import { Avatar } from '@/components/ui/avatar';
+import { useFilesForEntities } from '@/lib/hooks/use-files';
 import { ALL } from '@/components/domain/inventory/facet-filter';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -81,6 +83,17 @@ export function NewIssueRequestDialog({ open, onOpenChange, onCreated }: NewIssu
   const [supplier, setSupplier] = useState(ALL);
 
   const orderLines = preview?.lines ?? [];
+  /*
+   * Photos beside the lines (2026-12-13 — "також потрібно щоб у цьому
+   * списку були і фото товарів"). One batch call for the whole sheet,
+   * the same shape Залишки uses — a метиз is recognised by sight long
+   * before anybody reads its article.
+   */
+  const { data: photosByProduct } = useFilesForEntities(
+    'Product',
+    orderLines.map((line) => line.productId),
+    'PRODUCT_PHOTO',
+  );
   const visibleOrderLines = orderLines.filter((line) => {
     const q = search.trim().toLowerCase();
     if (q && !line.article.toLowerCase().includes(q) && !line.name.toLowerCase().includes(q)) return false;
@@ -313,6 +326,7 @@ export function NewIssueRequestDialog({ open, onOpenChange, onCreated }: NewIssu
                           )}
                         >
                           <input type="checkbox" checked={isChosen} onChange={() => toggle(line.productId)} className="h-4 w-4" />
+                          <Avatar src={photosByProduct?.[line.productId]?.[0]?.downloadUrl} size="sm" className="shrink-0" />
                           <span className="w-20 shrink-0 font-medium tabular-nums">{line.article}</span>
                           <span className="min-w-0 flex-1 truncate">
                             {line.name}
