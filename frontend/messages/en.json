@@ -669,7 +669,11 @@
     "deleteConfirmDescription": "The assembly will be marked deleted.",
     "searchPlaceholder": "Search by name or article…",
     "fullComposition": "Full composition (with sub-assemblies)",
-    "qtyNeeded": "Qty needed"
+    "qtyNeeded": "Qty needed",
+    "germanPriceExclVatOnlyTitle": "{count} component(s) are priced excl. VAT only",
+    "germanPriceExclVatOnlyHint": "The comparison is based on the German price incl. VAT, and these products only have the ex-VAT figure filled in — so they contribute 0 and the total is understated. Enter the incl-VAT price on the product card. We can't derive it automatically: the VAT rate would be a guess.",
+    "germanPriceExclVatOnlyValue": "excl. VAT: {price}",
+    "germanPriceExclVatOnlyBadge": "Excl. VAT only"
   },
   "cutting": {
     "specSectionTitle": "Cutting stock",

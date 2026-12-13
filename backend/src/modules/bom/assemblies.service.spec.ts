@@ -392,6 +392,41 @@ describe('AssembliesService', () => {
       expect(result.complete).toBe(false);
     });
 
+    /**
+     * "порівнювати ціну продажу з ціною німецькою з пдв" (2026-12-13) made
+     * the comparison read germanPriceInclVat, which turned five real
+     * catalogue products — priced ONLY ex-VAT — into rows that looked
+     * exactly like products nobody had ever priced. The distinction is the
+     * whole point: one needs somebody to go find a price, the other needs
+     * somebody to move a number into the right field.
+     */
+    it('reports the ex-VAT price a product does have when its incl-VAT one is missing', async () => {
+      prisma.tenant.assembly.findUnique.mockResolvedValue({
+        id: 'a1',
+        components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 3 }],
+      });
+      prisma.tenant.product.findUnique.mockResolvedValue({ germanPriceInclVat: null, germanPriceExclVat: 9.65 });
+
+      const result = await service.calculateGermanPriceFromBom(user, 'a1');
+
+      expect(result.breakdown[0]).toMatchObject({ unitGermanPrice: null, unitGermanPriceExclVatOnly: 9.65 });
+      // Still 0, never grossed up by an assumed VAT rate.
+      expect(result.germanPricePerUnit).toBe(0);
+      expect(result.complete).toBe(false);
+    });
+
+    it('does not claim an ex-VAT-only price when the incl-VAT price is present', async () => {
+      prisma.tenant.assembly.findUnique.mockResolvedValue({
+        id: 'a1',
+        components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 1 }],
+      });
+      prisma.tenant.product.findUnique.mockResolvedValue({ germanPriceInclVat: 11.49, germanPriceExclVat: 9.65 });
+
+      const result = await service.calculateGermanPriceFromBom(user, 'a1');
+
+      expect(result.breakdown[0].unitGermanPriceExclVatOnly).toBeNull();
+    });
+
     it('flags complete=false when a sub-assembly has no germanPriceEur set, while still summing known lines', async () => {
       prisma.tenant.assembly.findUnique
         .mockResolvedValueOnce({
@@ -492,6 +527,25 @@ describe('AssembliesService', () => {
       expect(result.freshGermanPriceComplete).toBe(false);
       expect(result.storedGermanPriceEur).toBeNull();
       expect(result.isStoredGermanPriceStale).toBe(false); // nothing stored, so nothing to call stale
+    });
+
+    /** Same distinction as in calculateGermanPriceFromBom above — this is the report people actually read. */
+    it('surfaces an ex-VAT-only price in the comparison, so the gap is explained rather than blank', async () => {
+      prisma.tenant.assembly.findUnique.mockResolvedValue({
+        id: 'a1',
+        laborCostPerUnit: 0,
+        packagingCostPerUnit: 0,
+        deliveryCostPerUnit: 0,
+        otherCostPerUnit: 0,
+        germanPriceEur: null,
+        components: [{ componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 2 }],
+      });
+      prisma.tenant.product.findUnique.mockResolvedValue({ sellPriceEur: 5, germanPriceInclVat: null, germanPriceExclVat: 71.69 });
+
+      const result = await service.compareCostToGermanPrice(user, 'a1');
+
+      expect(result.lines[0]).toMatchObject({ germanPriceMissing: true, unitGermanPriceExclVatOnly: 71.69 });
+      expect(result.lines[0].lineGermanPrice).toBe(0);
     });
 
     it('does not flag staleness for a cent of rounding drift', async () => {

@@ -57,6 +57,15 @@ export interface GermanPriceBreakdownLine {
   qtyPerUnit: number;
   /** PRODUCT line: Product.germanPriceInclVat as-is. ASSEMBLY line: the sub-assembly's OWN manually-entered germanPriceEur, read directly — NOT a further recursive rollup of ITS components (see calcAssemblyGermanPriceFromBom's own header comment for why one level is correct here, unlike cost/weight). `null` = not set, not a confirmed zero. */
   unitGermanPrice: number | null;
+  /**
+   * The ex-VAT German price this product DOES carry while its incl-VAT one
+   * is missing (2026-12-14). Only ever set when `unitGermanPrice` is null,
+   * and only for PRODUCT lines — the point is to tell "nobody ever looked
+   * this price up" apart from "somebody did, but entered it in the other
+   * field", which the comparison silently understates. Never grossed up to
+   * a VAT-inclusive figure: the rate is not ours to assume.
+   */
+  unitGermanPriceExclVatOnly?: number | null;
   lineGermanPrice: number;
   complete: boolean;
 }
@@ -83,6 +92,8 @@ export interface CostVsGermanPriceLine {
   /** lineGermanPrice − lineCost — positive means this line's German reference is above what it actually costs us; negative means the opposite (a real signal worth investigating, not just rounding noise). */
   lineDelta: number;
   germanPriceMissing: boolean;
+  /** See GermanPriceBreakdownLine.unitGermanPriceExclVatOnly — set only when the incl-VAT price is missing but the ex-VAT one is not. */
+  unitGermanPriceExclVatOnly?: number | null;
 }
 
 /**
@@ -864,6 +875,8 @@ export class AssembliesService {
           productId: line.productId,
           qtyPerUnit,
           unitGermanPrice,
+          unitGermanPriceExclVatOnly:
+            unitGermanPrice == null && product.germanPriceExclVat != null ? Number(product.germanPriceExclVat) : null,
           lineGermanPrice,
           complete: unitGermanPrice != null,
         });
@@ -954,6 +967,8 @@ export class AssembliesService {
           lineGermanPrice,
           lineDelta: round2(lineGermanPrice - lineCost),
           germanPriceMissing: unitGermanPrice == null,
+          unitGermanPriceExclVatOnly:
+            unitGermanPrice == null && product.germanPriceExclVat != null ? Number(product.germanPriceExclVat) : null,
         });
       } else if (line.componentType === 'ASSEMBLY' && line.subAssemblyId) {
         const subAssembly = await this.prisma.tenant.assembly.findUnique({ where: { id: line.subAssemblyId } });

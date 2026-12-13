@@ -669,7 +669,11 @@
     "deleteConfirmTitle": "Видалити специфікацію?",
     "deleteConfirmDescription": "Специфікацію буде позначено як видалену.",
     "searchPlaceholder": "Пошук за назвою або артикулом…",
-    "fullComposition": "Повний склад (з підвиробами)"
+    "fullComposition": "Повний склад (з підвиробами)",
+    "germanPriceExclVatOnlyTitle": "{count} компонент(ів) мають ціну лише без ПДВ",
+    "germanPriceExclVatOnlyHint": "Порівняння рахується з німецькою ціною з ПДВ, а в цих товарах заповнена лише ціна без ПДВ — тому вони дають 0, і підсумок занижений. Внесіть ціну з ПДВ у картці товару. Автоматично перерахувати її ми не можемо: ставка ПДВ була б здогадкою.",
+    "germanPriceExclVatOnlyValue": "без ПДВ: {price}",
+    "germanPriceExclVatOnlyBadge": "Лише без ПДВ"
   },
   "cutting": {
     "specSectionTitle": "Розкрій",

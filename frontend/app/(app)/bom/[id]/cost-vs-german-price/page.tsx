@@ -41,6 +41,19 @@ export default function AssemblyCostVsGermanPricePage() {
   const diffPct = diff !== null && data.costPerUnit ? (diff / data.costPerUnit) * 100 : null;
   const ownCost = data.ownLaborCost + data.ownPackagingCost + data.ownDeliveryCost + data.ownOtherCost;
 
+  /*
+   * "порівнювати ціну продажу з ціною німецькою з пдв" (2026-12-13): the
+   * comparison reads germanPriceInclVat, so a component that only ever had
+   * its EX-VAT price filled in contributes nothing and drags the whole
+   * figure down. On the real catalogue that is five components across ten
+   * BOM lines — invisible before this, because the row looked exactly like
+   * a component nobody had priced at all.
+   *
+   * Deliberately NOT grossed up at 19%: the rate is an assumption, and a
+   * fabricated price in a comparison report is worse than a flagged gap.
+   */
+  const exVatOnlyLines = data.lines.filter((line) => line.unitGermanPriceExclVatOnly != null);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-4">
@@ -76,6 +89,26 @@ export default function AssemblyCostVsGermanPricePage() {
           <div>
             <p className="font-medium">{t('germanPriceStale')}</p>
             <p className="text-muted-foreground">{t('germanPriceStaleHint', { fresh: formatEur(data.freshGermanPricePerUnit) })}</p>
+          </div>
+        </div>
+      )}
+
+      {exVatOnlyLines.length > 0 && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+          <div className="min-w-0">
+            <p className="font-medium">{t('germanPriceExclVatOnlyTitle', { count: exVatOnlyLines.length })}</p>
+            <p className="text-muted-foreground">{t('germanPriceExclVatOnlyHint')}</p>
+            <ul className="mt-1 space-y-0.5">
+              {exVatOnlyLines.map((line, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-x-2 text-xs">
+                  <BomComponentCell line={line} />
+                  <span className="text-muted-foreground">
+                    {t('germanPriceExclVatOnlyValue', { price: formatEur(line.unitGermanPriceExclVatOnly as number) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
@@ -128,7 +161,15 @@ export default function AssemblyCostVsGermanPricePage() {
                 </TableCell>
                 <TableCell>{line.qtyPerUnit}</TableCell>
                 <TableCell>{formatEur(line.lineCost)}</TableCell>
-                <TableCell>{line.germanPriceMissing ? <Badge variant="warning">{t('germanPriceNotSet')}</Badge> : formatEur(line.lineGermanPrice)}</TableCell>
+                <TableCell>
+                  {line.germanPriceMissing ? (
+                    <Badge variant="warning">
+                      {line.unitGermanPriceExclVatOnly != null ? t('germanPriceExclVatOnlyBadge') : t('germanPriceNotSet')}
+                    </Badge>
+                  ) : (
+                    formatEur(line.lineGermanPrice)
+                  )}
+                </TableCell>
                 <TableCell className={line.germanPriceMissing ? undefined : line.lineDelta >= 0 ? 'text-success' : 'text-destructive'}>
                   {line.germanPriceMissing ? '—' : `${line.lineDelta >= 0 ? '+' : ''}${formatEur(line.lineDelta)}`}
                 </TableCell>

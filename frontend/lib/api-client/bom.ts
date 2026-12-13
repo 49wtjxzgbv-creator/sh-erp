@@ -271,6 +271,8 @@ export interface GermanPriceBreakdownLine {
   qtyPerUnit: number;
   /** PRODUCT line: Product.germanPriceInclVat. ASSEMBLY line: the sub-assembly's own germanPriceEur, read directly (NOT a further recursive rollup — see the backend's own header comment on calculateGermanPriceFromBom for why). `null` = not set, not a confirmed zero. */
   unitGermanPrice: number | null;
+  /** See CostVsGermanPriceLine.unitGermanPriceExclVatOnly — the ex-VAT price a component carries while its incl-VAT one is missing. */
+  unitGermanPriceExclVatOnly?: number | null;
   lineGermanPrice: number;
   complete: boolean;
 }
@@ -301,6 +303,15 @@ export interface CostVsGermanPriceLine {
   /** lineGermanPrice − lineCost. */
   lineDelta: number;
   germanPriceMissing: boolean;
+  /**
+   * The ex-VAT German price this component DOES carry while the incl-VAT
+   * one — the figure the comparison actually reads — is missing. Set only
+   * on PRODUCT lines, and only when `germanPriceMissing` is true. Lets the
+   * report say "priced, but in the wrong field" instead of lumping it in
+   * with "never priced"; never grossed up to an incl-VAT figure, because
+   * the VAT rate would be our assumption, not a fact.
+   */
+  unitGermanPriceExclVatOnly?: number | null;
 }
 
 /** "додай можливість робити такий звіт у будь якій специфікації" (2026-10-17) — the exact cost-vs-German-price line-by-line breakdown worked out by hand for article 279785, available for any assembly. See the backend's own header comment on compareCostToGermanPrice for why cost stays fully recursive while the German side stays one level deep, and for the staleness-detection reasoning. */
