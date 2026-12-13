@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Check, Plus, Printer, Save, Send, Trash2, X } from 'lucide-react';
+import { Check, Plus, Save, Send, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 import { useApiErrorMessage } from '@/lib/api-error-message';
 import { useHasPermission } from '@/lib/hooks/use-roles';
 import { ProductPicker } from '@/components/domain/catalog/product-picker';
+import { IssueRequestPrint } from '@/components/domain/inventory/issue-request-print';
 import {
   useAddMaterialIssueLine,
   useCancelMaterialIssueRequest,
@@ -192,10 +193,11 @@ export default function MaterialIssueRequestPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => window.print()}>
-            <Printer className="mr-1.5 h-4 w-4" />
-            {t('issueRequestPrint')}
-          </Button>
+          {/* «Друкувати» + «Переглянути», both from IssueRequestPrint —
+              this button used to call window.print() on a page with no
+              print area at all, which the app's print CSS turns into a
+              blank sheet. */}
+          <IssueRequestPrint request={request} />
           {/* While it is a draft the only two buttons that make sense are
               "save my edits" and "hand it over" — issuing belongs to the
               storekeeper, who does not have this document yet. */}

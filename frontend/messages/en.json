@@ -498,7 +498,12 @@
     "incomingDocumentWithdrawConfirm": "Withdraw “{title}”? The document and its attached file will be deleted, and this cannot be undone.",
     "incomingDocumentClosedByReceipt": "The document has been marked processed.",
     "invoiceImportFromSentDocument": "Recognizing the delivery note that was sent to you — nothing to upload.",
-    "invoiceImportRecognizing": "Recognizing…"
+    "invoiceImportRecognizing": "Recognizing…",
+    "issueRequestPrintTitle": "Pick sheet for request",
+    "issueRequestPrintOutstanding": "To pick",
+    "issueRequestPrintPickedBlank": "Picked",
+    "issueRequestPrintNote": "Note",
+    "issueRequestPrintOnlyOutstanding": "Only what is still owed"
   },
   "bom": {
     "title": "Bill of Materials",

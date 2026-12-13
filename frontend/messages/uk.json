@@ -499,7 +499,12 @@
     "incomingDocumentWithdrawConfirm": "Відкликати «{title}»? Документ і прикріплений файл буде видалено, це не можна скасувати.",
     "incomingDocumentClosedByReceipt": "Документ позначено опрацьованим.",
     "invoiceImportFromSentDocument": "Розпізнаємо накладну, надіслану вам — завантажувати нічого не потрібно.",
-    "invoiceImportRecognizing": "Розпізнаємо…"
+    "invoiceImportRecognizing": "Розпізнаємо…",
+    "issueRequestPrintTitle": "Аркуш збирання за заявкою",
+    "issueRequestPrintOutstanding": "Зібрати",
+    "issueRequestPrintPickedBlank": "Зібрано",
+    "issueRequestPrintNote": "Примітка",
+    "issueRequestPrintOnlyOutstanding": "Лише те, що ще не видано"
   },
   "bom": {
     "title": "Специфікації (BOM)",

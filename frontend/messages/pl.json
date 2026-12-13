@@ -498,7 +498,12 @@
     "incomingDocumentWithdrawConfirm": "Wycofać „{title}”? Dokument i załączony plik zostaną usunięte, tego nie można cofnąć.",
     "incomingDocumentClosedByReceipt": "Dokument oznaczono jako opracowany.",
     "invoiceImportFromSentDocument": "Rozpoznajemy dowód dostawy wysłany do Ciebie — nie trzeba nic wgrywać.",
-    "invoiceImportRecognizing": "Rozpoznawanie…"
+    "invoiceImportRecognizing": "Rozpoznawanie…",
+    "issueRequestPrintTitle": "Arkusz kompletacji do zapotrzebowania",
+    "issueRequestPrintOutstanding": "Do skompletowania",
+    "issueRequestPrintPickedBlank": "Skompletowano",
+    "issueRequestPrintNote": "Uwaga",
+    "issueRequestPrintOnlyOutstanding": "Tylko to, czego jeszcze nie wydano"
   },
   "bom": {
     "title": "Bill of Materials",

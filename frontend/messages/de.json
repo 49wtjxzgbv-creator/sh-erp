@@ -498,7 +498,12 @@
     "incomingDocumentWithdrawConfirm": "„{title}“ zurückziehen? Dokument und angehängte Datei werden gelöscht, das lässt sich nicht rückgängig machen.",
     "incomingDocumentClosedByReceipt": "Das Dokument wurde als bearbeitet markiert.",
     "invoiceImportFromSentDocument": "Der an Sie geschickte Lieferschein wird erkannt — nichts hochzuladen.",
-    "invoiceImportRecognizing": "Wird erkannt…"
+    "invoiceImportRecognizing": "Wird erkannt…",
+    "issueRequestPrintTitle": "Kommissionierliste zur Anforderung",
+    "issueRequestPrintOutstanding": "Zu kommissionieren",
+    "issueRequestPrintPickedBlank": "Kommissioniert",
+    "issueRequestPrintNote": "Hinweis",
+    "issueRequestPrintOnlyOutstanding": "Nur was noch offen ist"
   },
   "bom": {
     "title": "Bill of Materials",
