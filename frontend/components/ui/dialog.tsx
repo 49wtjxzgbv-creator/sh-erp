@@ -3,6 +3,14 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+/*
+ * Dismissing the photo viewer must not dismiss the dialog underneath it
+ * (2026-12-13 — "фото відкривається але коли його закриваю то
+ * закривається і сама заявка"): the viewer portals to <body>, so its X
+ * and its backdrop both land "outside" the dialog content. See
+ * isPhotoLightboxEvent for why a DOM check alone is not enough.
+ */
+import { isPhotoLightboxEvent } from '@/components/ui/photo-lightbox';
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
@@ -38,10 +46,34 @@ const dialogContentVariants = cva(
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & VariantProps<typeof dialogContentVariants>
->(({ className, size, children, ...props }, ref) => (
+>(({ className, size, children, onPointerDownOutside, onInteractOutside, onFocusOutside, onEscapeKeyDown, ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogOverlay />
-    <DialogPrimitive.Content ref={ref} className={cn(dialogContentVariants({ size }), className)} {...props}>
+    <DialogPrimitive.Content
+      ref={ref}
+      className={cn(dialogContentVariants({ size }), className)}
+      // Each guard still forwards to whatever the caller passed, so a
+      // dialog with its own outside-click rules keeps them.
+      onPointerDownOutside={(e) => {
+        if (isPhotoLightboxEvent(e.target)) e.preventDefault();
+        onPointerDownOutside?.(e);
+      }}
+      onInteractOutside={(e) => {
+        if (isPhotoLightboxEvent(e.target)) e.preventDefault();
+        onInteractOutside?.(e);
+      }}
+      onFocusOutside={(e) => {
+        if (isPhotoLightboxEvent(e.target)) e.preventDefault();
+        onFocusOutside?.(e);
+      }}
+      // One Escape should close one thing: the photo on top, not the
+      // dialog beneath it.
+      onEscapeKeyDown={(e) => {
+        if (isPhotoLightboxEvent(e.target)) e.preventDefault();
+        onEscapeKeyDown?.(e);
+      }}
+      {...props}
+    >
       {children}
       <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-1 focus:ring-ring">
         <X className="h-4 w-4" />

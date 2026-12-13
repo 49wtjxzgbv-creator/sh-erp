@@ -4,6 +4,23 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
+/**
+ * When the viewer last closed. An enclosing Dialog needs this because of
+ * an ordering problem that is not obvious (2026-12-13 — "фото
+ * відкривається але коли його закриваю то закривається і сама заявка"):
+ * this component closes on the CAPTURE-phase document click, so by the
+ * time Radix's dismissable layer evaluates that very same click, the
+ * viewer's DOM node is already gone and `target.closest()` can no longer
+ * recognise it. A click arriving right after a close IS that close.
+ */
+let lastClosedAt = 0;
+
+/** True when an event belongs to the photo viewer — open now, or closed by this very interaction. */
+export function isPhotoLightboxEvent(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest('[data-photo-lightbox]')) return true;
+  return Date.now() - lastClosedAt < 350;
+}
+
 export interface PhotoLightboxProps {
   src: string;
   alt?: string;
@@ -39,6 +56,11 @@ export interface PhotoLightboxProps {
 export function PhotoLightbox({ src, alt = '', onClose }: PhotoLightboxProps) {
   const imgRef = useRef<HTMLImageElement>(null);
 
+  // Stamped on unmount, read by isPhotoLightboxEvent above.
+  useEffect(() => () => {
+    lastClosedAt = Date.now();
+  }, []);
+
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -64,6 +86,11 @@ export function PhotoLightbox({ src, alt = '', onClose }: PhotoLightboxProps) {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
       role="dialog"
       aria-modal="true"
+      // Lets an enclosing Dialog recognise clicks that belong to this
+      // viewer rather than treating them as "clicked outside me"
+      // (2026-12-13 — "фото відкривається але коли його закриваю то
+      // закривається і сама заявка"). See components/ui/dialog.tsx.
+      data-photo-lightbox=""
     >
       <button
         type="button"
