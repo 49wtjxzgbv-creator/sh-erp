@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { MaterialIssueRequestsService } from './material-issue-requests.service';
-import { AddIssueLineDto, CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
+import { AddIssueLineDto, CreateAdHocIssueRequestDto, CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12). Two audiences, two permissions:
@@ -43,6 +43,17 @@ export class MaterialIssueRequestsController {
   @ApiOperation({ summary: 'Одна заявка з рядками, залишком на складі по кожному та одиницями.' })
   async findOne(@CurrentUser() user: RequestUser, @Param('id') id: string) {
     return this.service.findOne(user, id);
+  }
+
+  @Post()
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({
+    summary:
+      'Сформувати заявку без замовлення — просто перелік того, що треба видати в цех. ' +
+      'Далі так само: чернетка → редагування → «Надіслати».',
+  })
+  async createAdHoc(@CurrentUser() user: RequestUser, @Body() dto: CreateAdHocIssueRequestDto) {
+    return this.service.createAdHoc(user, dto);
   }
 
   @Post('for-order/:customerOrderId')

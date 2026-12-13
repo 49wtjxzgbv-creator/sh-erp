@@ -175,10 +175,18 @@ export default function MaterialIssueRequestPage() {
             </Badge>
           </h2>
           <p className="text-sm text-muted-foreground">
-            <Link className="underline" href={`/sales/${request.customerOrder.id}`}>
-              {request.customerOrder.orderNumber}
-            </Link>
-            {request.customerOrder.clientName ? ` · ${request.customerOrder.clientName}` : ''}
+            {request.customerOrder ? (
+              <>
+                <Link className="underline" href={`/sales/${request.customerOrder.id}`}>
+                  {request.customerOrder.orderNumber}
+                </Link>
+                {request.customerOrder.clientName ? ` · ${request.customerOrder.clientName}` : ''}
+              </>
+            ) : (
+              // Raised on its own — there is no order to link to, and
+              // saying so beats an empty line.
+              t('issueRequestNoOrder')
+            )}
           </p>
           {request.comment && <p className="mt-1 text-sm">{request.comment}</p>}
         </div>

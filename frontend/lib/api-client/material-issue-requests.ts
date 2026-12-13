@@ -22,7 +22,8 @@ export interface MaterialIssueRequestListRow {
   status: MaterialIssueRequestStatus;
   createdAt: string;
   issuedAt: string | null;
-  customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null };
+  /** Null for a заявка raised on its own, with no order behind it. */
+  customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null } | null;
   lineCount: number;
   /** How many lines still owe something — the number that says whether this is worth walking over for. */
   outstandingLineCount: number;
@@ -52,7 +53,7 @@ export interface MaterialIssueRequestDetail {
   comment: string | null;
   createdAt: string;
   issuedAt: string | null;
-  customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null };
+  customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null } | null;
   createdBy: { id: string; fullName: string } | null;
   issuedBy: { id: string; fullName: string } | null;
   lines: MaterialIssueRequestLine[];
@@ -113,4 +114,12 @@ export function removeMaterialIssueLine(id: string, lineId: string) {
 /** Скільки заявок ще не видано — для позначки в меню. One integer, deliberately not the list. */
 export function getOpenMaterialIssueRequestCount() {
   return apiClient.get<{ count: number }>('material-issue-requests/open-count');
+}
+
+/** Заявка зібрана вручну, без замовлення — далі живе так само, як будь-яка інша. */
+export function createAdHocMaterialIssueRequest(input: {
+  comment?: string;
+  lines: Array<{ productId: string; requiredQty: number; note?: string }>;
+}) {
+  return apiClient.post<MaterialIssueRequestDetail>('material-issue-requests', input);
 }

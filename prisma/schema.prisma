@@ -1579,7 +1579,12 @@ model OrderMaterialRequirement {
 model MaterialIssueRequest {
   id              String                     @id @default(uuid()) @db.Uuid
   companyId       String                     @db.Uuid
-  customerOrderId String                     @db.Uuid
+  /// Null for a заявка somebody raised on its own (2026-12-13 — "щоб
+  /// адміністратор міг відправляти заявку комірнику не тільки з
+  /// замовлень а й просто вибираючи те що потрібно"). An order-less
+  /// request issues material exactly the same way; it simply has no
+  /// reservation to close and no requirements pool behind its lines.
+  customerOrderId String?                    @db.Uuid
   /// Human-readable, per company, assigned on create — the number the shop floor and the warehouse say out loud.
   number          String
   status          MaterialIssueRequestStatus @default(NEW)
@@ -1595,7 +1600,7 @@ model MaterialIssueRequest {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   company       Company                    @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  customerOrder CustomerOrder              @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Cascade) // composite — the document has no meaning without its order, same as OrderMaterialRequirement
+  customerOrder CustomerOrder?             @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Cascade) // composite; optional since 2026-12-13 — see customerOrderId
   createdBy     User                       @relation("MaterialIssueRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   issuedBy      User?                      @relation("MaterialIssueRequestIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
   lines         MaterialIssueRequestLine[]

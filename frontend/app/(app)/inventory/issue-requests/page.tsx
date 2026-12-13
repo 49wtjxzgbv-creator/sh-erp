@@ -1,8 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useHasPermission } from '@/lib/hooks/use-roles';
+import { NewIssueRequestDialog } from '@/components/domain/inventory/new-issue-request-dialog';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useMaterialIssueRequests } from '@/lib/hooks/use-material-issue-requests';
 import type { MaterialIssueRequestStatus } from '@/lib/api-client/material-issue-requests';
@@ -29,12 +34,28 @@ export default function MaterialIssueRequestsPage() {
   const t = useTranslations('inventory');
   const router = useRouter();
   const { data: requests, isLoading } = useMaterialIssueRequests();
+  const canCreate = useHasPermission('customer-orders:manage');
+  const [createOpen, setCreateOpen] = useState(false);
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">{t('issueRequestsTitle')}</h2>
-        <p className="text-sm text-muted-foreground">{t('issueRequestsSubtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">{t('issueRequestsTitle')}</h2>
+          <p className="text-sm text-muted-foreground">{t('issueRequestsSubtitle')}</p>
+        </div>
+        {/*
+         * A заявка does not have to come from an order (2026-12-13 — "щоб
+         * адміністратор міг відправляти заявку комірнику не тільки з
+         * замовлень а й просто вибираючи те що потрібно"). Same right as
+         * forming one from an order, since it is the same document.
+         */}
+        {canCreate && (
+          <Button type="button" onClick={() => setCreateOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            {t('issueRequestNew')}
+          </Button>
+        )}
       </div>
 
       <Table>
@@ -56,8 +77,8 @@ export default function MaterialIssueRequestsPage() {
               onClick={() => router.push(`/inventory/issue-requests/${request.id}`)}
             >
               <TableCell className="font-medium">{request.number}</TableCell>
-              <TableCell>{request.customerOrder.orderNumber}</TableCell>
-              <TableCell className="text-muted-foreground">{request.customerOrder.clientName ?? '—'}</TableCell>
+              <TableCell>{request.customerOrder?.orderNumber ?? t('issueRequestNoOrder')}</TableCell>
+              <TableCell className="text-muted-foreground">{request.customerOrder?.clientName ?? '—'}</TableCell>
               <TableCell numeric>{request.lineCount}</TableCell>
               {/* The number that decides whether this is worth walking over for. */}
               <TableCell numeric>{request.outstandingLineCount > 0 ? request.outstandingLineCount : '—'}</TableCell>
@@ -75,6 +96,14 @@ export default function MaterialIssueRequestsPage() {
           )}
         </TableBody>
       </Table>
+    
+      {canCreate && (
+        <NewIssueRequestDialog
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          onCreated={(id) => router.push(`/inventory/issue-requests/${id}`)}
+        />
+      )}
     </div>
   );
 }

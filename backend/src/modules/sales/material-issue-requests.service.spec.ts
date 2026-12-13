@@ -479,4 +479,64 @@ describe('MaterialIssueRequestsService', () => {
     });
   });
 
+
+  /**
+   * Заявка без замовлення (2026-12-13). Downstream it behaves exactly
+   * like any other — the tests here are about what IS different: lines
+   * come from the picker rather than a requirements pool, and nothing
+   * reserved this material, so the handover has no hold to close.
+   */
+  describe('createAdHoc', () => {
+    beforeEach(() => {
+      prisma.tenant.product.findMany.mockResolvedValue([
+        { id: 'p1', article: '0013', name: 'Болт' },
+        { id: 'p2', article: '0020', name: 'Гайка' },
+      ]);
+    });
+
+    it('creates a DRAFT with no order behind it', async () => {
+      await service.createAdHoc(user, { lines: [{ productId: 'p1', requiredQty: 4 }] } as any);
+
+      const data = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data;
+      expect(data.status).toBe('DRAFT');
+      expect(data.customerOrderId).toBeUndefined();
+      expect(data.lines.create).toEqual([
+        expect.objectContaining({ productId: 'p1', requiredQty: 4, articleSnapshot: '0013' }),
+      ]);
+    });
+
+    /** Two rows for one product is a slip, and the unique index would reject it anyway. */
+    it('merges a product listed twice instead of failing on the unique index', async () => {
+      await service.createAdHoc(user, {
+        lines: [
+          { productId: 'p1', requiredQty: 4 },
+          { productId: 'p1', requiredQty: 6 },
+        ],
+      } as any);
+
+      const lines = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data.lines.create;
+      expect(lines).toHaveLength(1);
+      expect(lines[0].requiredQty).toBe(10);
+    });
+
+    it('refuses a product that does not exist rather than snapshotting a dash', async () => {
+      prisma.tenant.product.findMany.mockResolvedValue([]);
+
+      await expect(service.createAdHoc(user, { lines: [{ productId: 'ghost', requiredQty: 1 }] } as any)).rejects.toMatchObject(
+        { response: { code: 'PRODUCT_NOT_FOUND' } },
+      );
+    });
+
+    it('issues without touching reservations when there is no order', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(
+        requestWithLines({ customerOrderId: null, lines: [{ id: 'l1', productId: 'p1', requiredQty: 4, pickedQty: 4, issuedQty: 0 }] }),
+      );
+
+      await service.issue(user, 'req1', {} as any);
+
+      expect(stockService.applyMovement).toHaveBeenCalled();
+      expect(stockReservationService.consume).not.toHaveBeenCalled();
+    });
+  });
+
 });

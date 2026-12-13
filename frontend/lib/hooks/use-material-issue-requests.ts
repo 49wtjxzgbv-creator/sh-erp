@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelMaterialIssueRequest,
   createMaterialIssueRequestForOrder,
+  createAdHocMaterialIssueRequest,
   getMaterialIssueRequest,
   issueMaterialIssueRequest,
   listMaterialIssueRequests,
@@ -124,5 +125,14 @@ export function useOpenMaterialIssueRequestCount(enabled: boolean) {
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     staleTime: 30_000,
+  });
+}
+
+export function useCreateAdHocMaterialIssueRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { comment?: string; lines: Array<{ productId: string; requiredQty: number }> }) =>
+      createAdHocMaterialIssueRequest(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
   });
 }

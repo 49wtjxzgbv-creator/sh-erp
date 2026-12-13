@@ -6,7 +6,7 @@ import { CodedBadRequestException, CodedConflictException, CodedNotFoundExceptio
 import { StockService } from '../inventory/stock.service';
 import { StockReservationService } from '../inventory/stock-reservation.service';
 import { CustomerOrderShortageService } from './customer-order-shortage.service';
-import { AddIssueLineDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
+import { AddIssueLineDto, CreateAdHocIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12 — "коли ми беремо якесь замовлення в
@@ -175,6 +175,60 @@ export class MaterialIssueRequestsService {
       include: { permissions: { include: { permission: true } } },
     });
     return Boolean(role?.permissions.some((rp) => rp.permission.key === 'customer-orders:manage'));
+  }
+
+  /**
+   * Заявка без замовлення (2026-12-13 — "щоб адміністратор міг
+   * відправляти заявку комірнику не тільки з замовлень а й просто
+   * вибираючи те що потрібно").
+   *
+   * Everything downstream is identical to an order-based request —
+   * draft, edit, send, pick, issue — and the handover posts the same
+   * PRODUCTION_CONSUMPTION movement. The two differences are structural,
+   * not procedural: the lines are whatever was chosen rather than what a
+   * requirements pool produced, and there is no reservation to close
+   * when the material goes out.
+   */
+  async createAdHoc(user: RequestUser, dto: CreateAdHocIssueRequestDto) {
+    const productIds = [...new Set(dto.lines.map((l) => l.productId))];
+    const products = await this.prisma.tenant.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, article: true, name: true },
+    });
+    const productById = new Map(products.map((p) => [p.id, p]));
+    const missing = productIds.filter((id) => !productById.has(id));
+    if (missing.length > 0) {
+      throw new CodedBadRequestException('PRODUCT_NOT_FOUND', `Product ${missing[0]} not found.`);
+    }
+
+    // The same product twice in one sheet is a slip, not two requests —
+    // and the (requestId, productId) unique index would reject it anyway.
+    const merged = new Map<string, number>();
+    for (const line of dto.lines) {
+      merged.set(line.productId, (merged.get(line.productId) ?? 0) + line.requiredQty);
+    }
+
+    const lines = [...merged.entries()]
+      .map(([productId, requiredQty]) => {
+        const product = productById.get(productId)!;
+        return { productId, requiredQty, articleSnapshot: product.article, nameSnapshot: product.name };
+      })
+      .sort((a, b) => a.articleSnapshot.localeCompare(b.articleSnapshot, 'uk'));
+
+    const number = await this.nextNumber(user);
+    const request = await this.prisma.tenant.materialIssueRequest.create({
+      data: {
+        number,
+        status: 'DRAFT',
+        comment: dto.comment ?? null,
+        createdById: user.userId,
+        // No companyId on the nested lines — see createForOrder.
+        lines: { create: lines },
+      } as never,
+    });
+
+    this.logger.log(`Material issue request ${number} (no order): ${lines.length} line(s).`);
+    return this.findOne(user, request.id);
   }
 
   async list(user: RequestUser, filters: { status?: string; customerOrderId?: string } = {}) {
@@ -456,15 +510,21 @@ export class MaterialIssueRequestsService {
       // Close this order's hold for what just went out. STOCK first, then
       // whatever was being held against an incoming purchase — same order
       // production start used.
-      let remaining = entry.qty;
-      for (const source of ['STOCK', 'PURCHASE'] as const) {
-        if (remaining <= 0) break;
-        const consumed = await this.stockReservationService.consume(
-          user,
-          { productId: line.productId, warehouseId, customerOrderId: request.customerOrderId, source },
-          remaining,
-        );
-        remaining -= consumed;
+      //
+      // An order-less заявка (2026-12-13) has no hold to close: nothing
+      // ever reserved this material for anything, so the movement above
+      // is the whole story.
+      if (request.customerOrderId) {
+        let remaining = entry.qty;
+        for (const source of ['STOCK', 'PURCHASE'] as const) {
+          if (remaining <= 0) break;
+          const consumed = await this.stockReservationService.consume(
+            user,
+            { productId: line.productId, warehouseId, customerOrderId: request.customerOrderId, source },
+            remaining,
+          );
+          remaining -= consumed;
+        }
       }
 
       await this.prisma.tenant.materialIssueRequestLine.update({

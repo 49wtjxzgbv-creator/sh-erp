@@ -99,3 +99,21 @@ export class AddIssueLineDto {
   @IsString()
   note?: string;
 }
+
+/**
+ * Заявка, яку збирають вручну, без замовлення (2026-12-13). Lines are
+ * whatever was picked; `AddIssueLineDto` already describes one of them.
+ */
+export class CreateAdHocIssueRequestDto {
+  @ApiPropertyOptional({ description: 'Вільний коментар комірнику — наприклад, куди нести або на коли.' })
+  @IsOptional()
+  @IsString()
+  comment?: string;
+
+  @ApiProperty({ type: [AddIssueLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AddIssueLineDto)
+  lines!: AddIssueLineDto[];
+}
