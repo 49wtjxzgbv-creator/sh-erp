@@ -1,0 +1,125 @@
+<!doctype html>
+<!--
+  Served by Nginx (NOT by Next.js) whenever the frontend upstream is
+  unreachable — which in practice means the ~10 seconds of a deploy, when
+  sh-erp-frontend/sh-erp-backend are restarting and the browser would
+  otherwise get a bare "502 Bad Gateway".
+
+  Hard rule for this file: it must be completely self-contained. No
+  stylesheet, no font, no logo image — every one of those would be served
+  by the very process that is down, so the page would render broken at
+  exactly the moment it is needed. Everything is inline, on purpose.
+
+  It reloads itself as soon as the app answers again (a HEAD poll every
+  3s), with a <meta refresh> as the no-JavaScript fallback, so nobody has
+  to sit there pressing F5.
+
+  Deployed to /var/www/sh-erp-maintenance/maintenance.html by
+  ops/deploy.sh — edit it here, not there.
+-->
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="15" />
+    <title>Технічні роботи — SH ERP</title>
+    <style>
+      :root {
+        --bg: hsl(240 20% 99%);
+        --fg: hsl(240 10% 9%);
+        --muted: hsl(240 5% 45%);
+        --card: hsl(0 0% 100%);
+        --border: hsl(240 6% 90%);
+        --primary: hsl(262 83% 58%);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: hsl(240 10% 6%);
+          --fg: hsl(0 0% 98%);
+          --muted: hsl(240 5% 65%);
+          --card: hsl(240 8% 10%);
+          --border: hsl(240 6% 18%);
+          --primary: hsl(262 83% 68%);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        line-height: 1.5;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        padding: 32px;
+        text-align: center;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+      }
+      .brand {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--primary);
+      }
+      h1 { margin: 16px 0 8px; font-size: 22px; font-weight: 600; }
+      p { margin: 0; color: var(--muted); font-size: 15px; }
+      .spinner {
+        width: 28px;
+        height: 28px;
+        margin: 24px auto 0;
+        border: 3px solid var(--border);
+        border-top-color: var(--primary);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner { animation-duration: 3s; }
+      }
+      .hint { margin-top: 20px; font-size: 13px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">SH ERP</div>
+      <h1>Технічні роботи</h1>
+      <p>Оновлюємо систему — це займає кілька секунд. Сторінка відкриється сама, щойно все буде готово.</p>
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="hint">Якщо нічого не змінилось — оновіть сторінку вручну.</p>
+    </main>
+    <script>
+      // Polls the app itself rather than counting down a guessed duration:
+      // the page comes back exactly when the app does, not a fixed 30s later.
+      (function () {
+        var tries = 0;
+        function check() {
+          tries += 1;
+          fetch(window.location.href, { method: 'HEAD', cache: 'no-store' })
+            .then(function (res) {
+              // Nginx answers 503 from this very page while the app is still
+              // down — anything else means the upstream is serving again.
+              if (res.status !== 503) window.location.reload();
+              else schedule();
+            })
+            .catch(schedule);
+        }
+        function schedule() {
+          // Backs off a little after the first half-minute so a longer
+          // outage does not turn into a request flood.
+          setTimeout(check, tries < 10 ? 3000 : 10000);
+        }
+        schedule();
+      })();
+    </script>
+  </body>
+</html>

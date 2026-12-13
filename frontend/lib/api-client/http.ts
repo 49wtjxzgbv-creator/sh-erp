@@ -1,6 +1,7 @@
 import { ApiError, type ApiErrorBody, type ApiRequestOptions } from './types';
 import { getAccessToken } from '../auth/session-store';
 import { restoreSession } from '../auth/actions';
+import { isServiceUnavailableStatus, reportServiceUnavailable } from '../service-status';
 
 /**
  * Backend base URL — points directly at the NestJS API (`/api/v1` prefix
@@ -35,12 +36,26 @@ class ApiClient {
       if (token) headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(url.toString(), {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: options.signal,
-    });
+    let res: Response;
+    try {
+      res = await fetch(url.toString(), {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: options.signal,
+      });
+    } catch (err) {
+      // `fetch` only rejects when the request never got an answer — the
+      // backend being mid-restart looks exactly like this. An aborted
+      // request is the caller's own doing and must stay silent.
+      if (!options.signal?.aborted) reportServiceUnavailable();
+      throw err;
+    }
+
+    // Nginx's reply while an upstream is restarting (see lib/service-status.ts).
+    // Still throws below like any other failure — this only raises the
+    // app-wide "технічні роботи" overlay on the way past.
+    if (isServiceUnavailableStatus(res.status)) reportServiceUnavailable();
 
     if (res.status === 401 && !options.skipAuth && !options.skipRefreshRetry) {
       const refreshed = await this.trySilentRefresh();

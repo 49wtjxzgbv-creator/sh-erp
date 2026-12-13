@@ -49,6 +49,9 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # An API client gets JSON, never the HTML page — see @api_maintenance.
+        error_page 502 503 504 = @api_maintenance;
     }
 
     location / {
@@ -58,6 +61,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_intercept_errors on;
+        error_page 502 503 504 =503 /maintenance.html;
         # No WebSocket endpoint exists anywhere in this app today (confirmed
         # by grep across backend/frontend during the 2026-08-05 audit — no
         # socket.io, no ws, no EventSource/SSE). Upgrade/Connection headers
@@ -67,5 +72,40 @@ server {
         # load-bearing for anything that exists yet.
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
+    }
+
+    # Деплой-заглушка (2026-12-13 — "щоб була якась заглушка на сайт типу
+    # технічні роботи"). `systemctl restart sh-erp-frontend` leaves this
+    # upstream refusing connections for a few seconds, and the browser used
+    # to show Nginx's bare "502 Bad Gateway" for the whole window.
+    #
+    # `proxy_intercept_errors` covers the other half of the restart: a
+    # Next.js process that is listening but not yet serving answers 502/503
+    # itself, and that reply would otherwise pass through untouched.
+    #
+    # The page is served with `=503` rather than the original status: that
+    # is what marks the outage as temporary to crawlers, and maintenance.html
+    # polls for any status OTHER than 503 to decide the app is back. Do NOT
+    # route this through a named location that returns 503 and maps it to
+    # the file — that is a second internal redirect and silently falls
+    # through to Nginx's own grey 503 page unless recursive_error_pages is
+    # on. One direct error_page needs no such flag.
+    #
+    # ops/deploy.sh installs the file from ops/nginx/maintenance.html on
+    # every deploy; edit it there.
+    location = /maintenance.html {
+        root /var/www/sh-erp-maintenance;
+        internal;
+        add_header Cache-Control "no-store" always;
+        add_header Retry-After 10 always;
+    }
+
+    # Same outage, API shape. The frontend raises its own "технічні роботи"
+    # overlay on this status (frontend/lib/service-status.ts) instead of
+    # showing a wall of failed requests.
+    location @api_maintenance {
+        default_type application/json;
+        add_header Retry-After 10 always;
+        return 503 '{"code":"SERVICE_MAINTENANCE","message":"Оновлення системи. Спробуйте за кілька секунд."}';
     }
 }

@@ -5,6 +5,7 @@ import { MobileNavProvider } from '@/components/domain/shell/mobile-nav-context'
 import { TrainingProvider } from '@/components/domain/training/training-provider';
 import { COURSES } from '@/components/domain/training/courses';
 import { AppShellOrPrintPreview } from '@/components/domain/shell/app-shell-or-print-preview';
+import { MaintenanceOverlay } from '@/components/domain/shell/maintenance-overlay';
 
 /** Real customer data behind auth — never indexable, regardless of whether a crawler somehow gets past the sign-in redirect. */
 export const metadata: Metadata = {
@@ -33,6 +34,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <SessionBoundary>
       <MobileNavProvider>
         <TrainingProvider courses={COURSES}>
+          {/* Above the shell, not inside it: a restarting backend must be
+              announced on every screen, including the print preview. */}
+          <MaintenanceOverlay />
           <Suspense fallback={null}>
             <AppShellOrPrintPreview>{children}</AppShellOrPrintPreview>
           </Suspense>

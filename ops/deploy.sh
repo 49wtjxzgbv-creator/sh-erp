@@ -129,6 +129,15 @@ if [ ! -f "$REPO_ROOT/frontend/.next/standalone/server.js" ]; then
   exit 1
 fi
 
+# The page Nginx shows for the ~10 seconds below, instead of a bare 502
+# (2026-12-13 — "щоб була якась заглушка на сайт типу технічні роботи").
+# Installed BEFORE the restart, so a changed page is already in place for
+# the outage it describes. Nginx's own config points at this path; nothing
+# is reloaded here, only the file is refreshed.
+echo "--- Refreshing the maintenance page Nginx serves during the restart ---"
+sudo install -d -m 755 /var/www/sh-erp-maintenance
+sudo install -m 644 "$REPO_ROOT/ops/nginx/maintenance.html" /var/www/sh-erp-maintenance/maintenance.html
+
 echo "=== 5. Restarting services ==="
 sudo systemctl restart sh-erp-backend
 sudo systemctl restart sh-erp-frontend
