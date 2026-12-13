@@ -35,6 +35,20 @@ import { cn } from '@/lib/utils';
 // day-to-day warehouse work, unlike BOM's optional cost breakdown columns).
 const HIDDEN_COLUMNS_KEY = 'sh-erp-inventory-hidden-columns-v1';
 
+/**
+ * Sentinels for the Категорія/Товарна група selects. A Select item cannot
+ * carry an empty value, and "not filtered" and "filtered to the products
+ * with nothing filled in" are two different things that both need one.
+ */
+const ALL = '__all__';
+const NONE = '__none__';
+
+function matchesFacet(value: string | null | undefined, selected: string): boolean {
+  if (selected === ALL) return true;
+  const own = value?.trim() ?? '';
+  return selected === NONE ? own === '' : own === selected;
+}
+
 function loadHiddenColumns(): Set<string> {
   if (typeof window === 'undefined') return new Set();
   try {
@@ -58,6 +72,8 @@ export default function StockLevelsPage() {
   // article text goes right into this same client-side name/article filter
   // (see filteredLevels below), no separate id-based highlighting needed.
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  const [category, setCategory] = useState<string>(ALL);
+  const [productGroup, setProductGroup] = useState<string>(ALL);
   const [movementOpen, setMovementOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -116,17 +132,48 @@ export default function StockLevelsPage() {
   const { data: productsById } = useProductsByIds(productIds);
   const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
 
+  /*
+   * Категорія / Товарна група filters (2026-12-13 — "зроби на складі
+   * також фільтр пошуку по категоріях і товарних групах").
+   *
+   * The option lists are derived from the products actually on this
+   * screen rather than from a fixed list, because `category` and
+   * `productGroup` are free-text columns on Product — there is no
+   * category table to read, and whatever someone typed into the
+   * catalogue is the only truth about what exists.
+   *
+   * «Без категорії»/«Без групи» are real options on purpose: on this
+   * company's data 228 of 471 products have no category and 348 have no
+   * group, so "show me the ones nobody filled in" is the filter most
+   * likely to get used first.
+   */
+  const { categories, productGroups } = useMemo(() => {
+    const cats = new Set<string>();
+    const groups = new Set<string>();
+    for (const productId of productIds) {
+      const p = productsById?.get(productId);
+      if (p?.category?.trim()) cats.add(p.category.trim());
+      if (p?.productGroup?.trim()) groups.add(p.productGroup.trim());
+    }
+    const byName = (a: string, b: string) => a.localeCompare(b, 'uk');
+    return { categories: Array.from(cats).sort(byName), productGroups: Array.from(groups).sort(byName) };
+  }, [productIds, productsById]);
+
   // Client-side, same reason `levels` is resolved against Product client-side
   // above: GET /stock/levels has no Product join to filter by name/article
   // server-side against.
   const filteredLevels = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return levels ?? [];
+    if (!q && category === ALL && productGroup === ALL) return levels ?? [];
     return (levels ?? []).filter((l) => {
       const p = productsById?.get(l.productId);
-      return Boolean(p && (p.article.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
+      if (!p) return false;
+      if (q && !(p.article.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))) return false;
+      if (!matchesFacet(p.category, category)) return false;
+      if (!matchesFacet(p.productGroup, productGroup)) return false;
+      return true;
     });
-  }, [levels, productsById, search]);
+  }, [levels, productsById, search, category, productGroup]);
 
   // `cell` ("Комірка" — bin/shelf location) lives on `Product`, not per
   // warehouse (schema.prisma), so editing it here is a plain
@@ -309,6 +356,40 @@ export default function StockLevelsPage() {
               ))}
             </SelectContent>
           </Select>
+          {/* Hidden outright when the catalogue has no values to offer —
+              an empty dropdown is worse than no dropdown. */}
+          {categories.length > 0 && (
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger className="max-w-xs">
+                <SelectValue placeholder={tCatalog('category')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t('allCategories')}</SelectItem>
+                <SelectItem value={NONE}>{t('withoutCategory')}</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          {productGroups.length > 0 && (
+            <Select value={productGroup} onValueChange={setProductGroup}>
+              <SelectTrigger className="max-w-xs">
+                <SelectValue placeholder={tCatalog('productGroup')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>{t('allProductGroups')}</SelectItem>
+                <SelectItem value={NONE}>{t('withoutProductGroup')}</SelectItem>
+                {productGroups.map((g) => (
+                  <SelectItem key={g} value={g}>
+                    {g}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <ColumnVisibilityMenu columns={columnOptions} hidden={hiddenColumns} onToggle={toggleColumn} />
         </div>
         <div className="flex flex-wrap gap-2">
