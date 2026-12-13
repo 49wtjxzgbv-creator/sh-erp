@@ -282,7 +282,9 @@ export function NewIssueRequestDialog({ open, onOpenChange, onCreated }: NewIssu
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>{t('issueRequestChosenCount', { chosen: chosen.length, total: orderLines.length })}</span>
+                    <span className="font-medium text-foreground">
+                      {t('issueRequestChosenCount', { chosen: chosen.length, total: orderLines.length })}
+                    </span>
                     <Button type="button" size="sm" variant="ghost" className="h-7" onClick={keepOnlyVisible}>
                       {t('issueRequestOnlyShown')}
                     </Button>
@@ -293,6 +295,10 @@ export function NewIssueRequestDialog({ open, onOpenChange, onCreated }: NewIssu
                       {t('issueRequestClearShown')}
                     </Button>
                   </div>
+                  {/* 2026-12-13 — "що таке лише показані обрати показані
+                      і зняти показані": the labels cannot carry the one
+                      fact that makes them make sense. */}
+                  <p className="text-xs text-muted-foreground">{t('issueRequestBulkHint')}</p>
 
                   <div className="max-h-64 overflow-auto rounded-md border border-border">
                     {visibleOrderLines.map((line) => {
