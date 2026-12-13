@@ -44,6 +44,13 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
   const [preview, setPreview] = useState<GermanPricePreviewResult | null>(null);
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
   const [applied, setApplied] = useState<number | null>(null);
+  /*
+   * Print-only option, same as the label sheet's size/photo/QR controls —
+   * it shapes the printout, not the table you are deciding from. Off by
+   * default so the button keeps printing everything it recognized unless
+   * asked otherwise.
+   */
+  const [printOnlyChanged, setPrintOnlyChanged] = useState(false);
 
   function reset() {
     setFile(null);
@@ -51,6 +58,7 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
     setPreview(null);
     setExcluded(new Set());
     setApplied(null);
+    setPrintOnlyChanged(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
@@ -96,6 +104,9 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
    * definition, not a product in this catalog, so there is no photo to
    * show next to it.
    */
+  /** Mirrors the print sheet's own rule: only an exactly-unchanged price is dropped, a first-ever price counts as changed. */
+  const changedCount = preview ? preview.matched.filter((m) => m.diff !== 0).length : 0;
+
   const matchedProductIds = useMemo(() => (preview?.matched ?? []).map((m) => m.productId), [preview]);
   const { data: photosByProduct } = useFilesForEntities('Product', matchedProductIds, 'PRODUCT_PHOTO');
   const photoUrls = useMemo(
@@ -118,6 +129,12 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
         {applied !== null ? (
           <div className="space-y-4">
             <p className="text-sm">{t('germanPriceImportApplied', { count: applied })}</p>
+            <PrintOnlyChangedToggle
+              checked={printOnlyChanged}
+              onChange={setPrintOnlyChanged}
+              label={t('germanPriceImportOnlyChanged')}
+              hint={t('germanPriceImportOnlyChangedCount', { count: changedCount, total: preview?.matched.length ?? 0 })}
+            />
             <DialogFooter>
               {/* Still printable after the write — "ось що я оновила" is the sheet worth keeping. */}
               <PrintButton label={tp('printRecognized')} className="mr-auto" />
@@ -199,6 +216,12 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
                 </ul>
               </details>
             )}
+            <PrintOnlyChangedToggle
+              checked={printOnlyChanged}
+              onChange={setPrintOnlyChanged}
+              label={t('germanPriceImportOnlyChanged')}
+              hint={t('germanPriceImportOnlyChangedCount', { count: changedCount, total: preview.matched.length })}
+            />
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
               <PrintButton label={tp('printRecognized')} className="mr-auto" />
@@ -241,9 +264,40 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
           excluded={excluded}
           photoUrls={photoUrls}
           fileName={file?.name}
+          onlyChanged={printOnlyChanged}
         />
       </PrintArea>
     )}
     </>
+  );
+}
+
+/**
+ * "галочку щоб можна було друкувати тільки те де ціна змінилася"
+ * (2026-12-14). A print-only option, deliberately shown right above the
+ * print button rather than over the table: re-importing last month's file
+ * recognizes hundreds of rows of which a handful actually moved, and
+ * paper is where that hurts. The on-screen decision table stays whole.
+ *
+ * The count next to it is what makes the checkbox honest — you can see
+ * how much shorter the sheet gets before you press Print.
+ */
+function PrintOnlyChangedToggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <label className="no-print flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{label}</span>
+      <span className="text-xs text-muted-foreground">{hint}</span>
+    </label>
   );
 }

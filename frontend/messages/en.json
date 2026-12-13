@@ -301,7 +301,10 @@
     "priceHistorySourceImport": "Import",
     "priceHistoryNoPrice": "not set",
     "priceHistoryCleared": "cleared",
-    "germanPriceImportApplyColumn": "Update"
+    "germanPriceImportApplyColumn": "Update",
+    "germanPriceImportOnlyChanged": "Print only changed prices",
+    "germanPriceImportOnlyChangedCount": "{count} of {total} changed",
+    "germanPriceImportOnlyChangedNote": "Only lines whose price changed are printed: {shown} of {total}."
   },
   "settings": {
     "title": "Company settings",

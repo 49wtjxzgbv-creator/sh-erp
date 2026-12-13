@@ -301,7 +301,10 @@
     "priceHistorySourceImport": "Import",
     "priceHistoryNoPrice": "nicht gesetzt",
     "priceHistoryCleared": "gelöscht",
-    "germanPriceImportApplyColumn": "Aktualisieren"
+    "germanPriceImportApplyColumn": "Aktualisieren",
+    "germanPriceImportOnlyChanged": "Nur geänderte Preise drucken",
+    "germanPriceImportOnlyChangedCount": "{count} von {total} geändert",
+    "germanPriceImportOnlyChangedNote": "Gedruckt werden nur Positionen mit geändertem Preis: {shown} von {total}."
   },
   "settings": {
     "title": "Unternehmenseinstellungen",

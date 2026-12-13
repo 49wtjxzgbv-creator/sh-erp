@@ -26,17 +26,32 @@ export function GermanPriceImportPrintContent({
   excluded,
   photoUrls,
   fileName,
+  onlyChanged = false,
 }: {
   preview: GermanPricePreviewResult;
   excluded: Set<string>;
   photoUrls?: Record<string, string | undefined>;
   fileName?: string;
+  /** Print only the rows whose price actually moved — see `rows` below for what counts as moved. */
+  onlyChanged?: boolean;
 }) {
   const t = useTranslations('catalog');
   const tc = useTranslations('common');
   const tp = useTranslations('print');
 
   const includedCount = preview.matched.length - excluded.size;
+
+  /*
+   * "галочку щоб можна було друкувати тільки те де ціна змінилася"
+   * (2026-12-14). Only `diff === 0` is dropped — a row the document
+   * repeats at exactly the price already stored, which is what makes a
+   * re-imported file 50 pages of noise.
+   *
+   * A row with NO previous price (`diff === null`) is kept: its price is
+   * going from nothing to something, which is a change, and it is usually
+   * the row most worth checking by hand.
+   */
+  const rows = onlyChanged ? preview.matched.filter((m) => m.diff !== 0) : preview.matched;
 
   return (
     <div>
@@ -50,7 +65,14 @@ export function GermanPriceImportPrintContent({
         })}
       </p>
 
-      {preview.matched.length > 0 && (
+      {/* Stated on the sheet itself — a printout that silently omits rows is a printout nobody can trust. */}
+      {onlyChanged && (
+        <p className="mb-2 text-xs font-medium">
+          {t('germanPriceImportOnlyChangedNote', { shown: rows.length, total: preview.matched.length })}
+        </p>
+      )}
+
+      {rows.length > 0 && (
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-black text-left">
@@ -65,7 +87,7 @@ export function GermanPriceImportPrintContent({
             </tr>
           </thead>
           <tbody>
-            {preview.matched.map((m, i) => {
+            {rows.map((m, i) => {
               const photoUrl = photoUrls?.[m.productId];
               return (
                 <tr key={m.productId} className="border-b border-gray-300 align-middle">

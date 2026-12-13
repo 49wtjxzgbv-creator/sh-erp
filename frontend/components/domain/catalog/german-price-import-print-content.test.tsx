@@ -102,6 +102,55 @@ describe('GermanPriceImportPrintContent', () => {
     expect(diffCell).toHaveTextContent('-3.00');
   });
 
+  /**
+   * "галочку щоб можна було друкувати тільки те де ціна змінилася"
+   * (2026-12-14). Re-importing a file the catalogue already matches is how
+   * you get 50 pages of rows that all say "+0.00"; this is the switch that
+   * drops exactly those, and nothing else.
+   */
+  describe('onlyChanged', () => {
+    const withUnchanged: GermanPricePreviewResult = {
+      matched: [
+        { article: 'MOVED', productId: 'p1', productName: 'Ролик', recognizedPrice: 12.5, currentPrice: 10, diff: 2.5 },
+        { article: 'SAME', productId: 'p2', productName: 'Профіль', recognizedPrice: 8, currentPrice: 8, diff: 0 },
+        { article: 'FIRST', productId: 'p3', productName: 'Вал', recognizedPrice: 4, currentPrice: null, diff: null },
+      ],
+      unmatched: [{ article: 'X-9', recognizedPrice: 4.2 }],
+      ambiguous: [{ article: 'Z-3', prices: [1.5, 1.75] }],
+    };
+
+    const renderFiltered = (onlyChanged: boolean) =>
+      render(<GermanPriceImportPrintContent preview={withUnchanged} excluded={new Set()} onlyChanged={onlyChanged} />);
+
+    it('drops a row the document repeats at exactly the stored price', () => {
+      renderFiltered(true);
+      expect(screen.queryByText('SAME')).not.toBeInTheDocument();
+      expect(screen.getByText('MOVED')).toBeInTheDocument();
+    });
+
+    it('keeps a first-ever price — going from nothing to something is a change', () => {
+      renderFiltered(true);
+      expect(screen.getByText('FIRST')).toBeInTheDocument();
+    });
+
+    it('says on the sheet how many rows it is hiding, so the printout cannot mislead', () => {
+      renderFiltered(true);
+      expect(screen.getByText('germanPriceImportOnlyChangedNote:{"shown":2,"total":3}')).toBeInTheDocument();
+    });
+
+    it('still prints the unmatched and ambiguous sections — those are not price changes to filter', () => {
+      renderFiltered(true);
+      expect(screen.getByText(/X-9/)).toBeInTheDocument();
+      expect(screen.getByText(/Z-3/)).toBeInTheDocument();
+    });
+
+    it('prints every row and no note when the box is unticked', () => {
+      renderFiltered(false);
+      expect(screen.getByText('SAME')).toBeInTheDocument();
+      expect(screen.queryByText(/germanPriceImportOnlyChangedNote/)).not.toBeInTheDocument();
+    });
+  });
+
   it('prints an em dash where there was no previous price, not a zero', () => {
     renderSheet();
     const rows = screen.getAllByRole('row').slice(1);

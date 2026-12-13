@@ -301,7 +301,10 @@
     "priceHistorySourceImport": "Імпорт",
     "priceHistoryNoPrice": "не було",
     "priceHistoryCleared": "очищено",
-    "germanPriceImportApplyColumn": "Оновити"
+    "germanPriceImportApplyColumn": "Оновити",
+    "germanPriceImportOnlyChanged": "Друкувати лише змінені ціни",
+    "germanPriceImportOnlyChangedCount": "змінилося {count} з {total}",
+    "germanPriceImportOnlyChangedNote": "Надруковано лише позиції зі зміненою ціною: {shown} з {total}."
   },
   "settings": {
     "title": "Налаштування компанії",
