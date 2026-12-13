@@ -14,13 +14,7 @@ import { useTraining } from './training-provider';
  */
 export function TrainingWelcomeBanner() {
   const t = useTranslations('training');
-  const { hasSeenWelcome, dismissWelcome, startCourse, courses } = useTraining();
-  /*
-   * The first course THIS person has, not a hard-coded 'full-cycle'
-   * (2026-12-13): courses are filtered by permission now, and the
-   * warehouse does not have that one — the button silently did nothing.
-   */
-  const firstCourse = courses.find((course) => course.id === 'full-cycle') ?? courses[0];
+  const { hasSeenWelcome, dismissWelcome, startEverything, courses } = useTraining();
 
   return (
     <Dialog open={!hasSeenWelcome} onOpenChange={(open) => { if (!open) dismissWelcome(); }}>
@@ -37,10 +31,16 @@ export function TrainingWelcomeBanner() {
             {t('skipTraining')}
           </Button>
           <Button
-            disabled={!firstCourse}
+            /*
+             * The whole training, like the dashboard's recommendation
+             * (2026-12-13). It used to start a hard-coded 'full-cycle',
+             * which the warehouse does not have since courses became
+             * role-filtered — so the button silently did nothing for her.
+             */
+            disabled={courses.length === 0}
             onClick={() => {
               dismissWelcome();
-              if (firstCourse) startCourse(firstCourse.id);
+              startEverything();
             }}
           >
             {t('startTraining')}

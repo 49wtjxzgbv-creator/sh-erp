@@ -2698,7 +2698,11 @@
     "nudgeStartTitle": "Радимо пройти навчання",
     "nudgeResumeTitle": "Продовжте навчання",
     "nudgeProgress": "{done} із {total} кроків",
-    "nudgeAllCourses": "Усі курси"
+    "nudgeAllCourses": "Усі курси",
+    "nudgeStartAll": "Почати навчання",
+    "nudgeContinueAll": "Продовжити навчання",
+    "allCoursesTitle": "Усе навчання підряд",
+    "allCoursesDescription": "Пройти всі ваші курси один за одним, починаючи з того, що ще не зроблено."
   },
   "customers": {
     "customerHeader": "Дані клієнта",

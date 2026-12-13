@@ -11,6 +11,9 @@ import { useTraining } from './training-provider';
  * «Пройдіть навчання» on the landing page (2026-12-13 — "додай також на
  * дашборд рекомендацію пройти навчання").
  *
+ * Pressing it runs the whole training, course after course — starting
+ * at the first thing not yet done.
+ *
  * The welcome dialog shows once per browser and is then gone forever;
  * the Навчання menu item is easy to never click. This sits where the day
  * starts and names the ONE course that comes next, because "finish the
@@ -23,7 +26,7 @@ import { useTraining } from './training-provider';
  */
 export function TrainingNudge() {
   const t = useTranslations('training');
-  const { courses, courseProgress, overallProgress, startCourse } = useTraining();
+  const { courses, courseProgress, overallProgress, startEverything } = useTraining();
   const { done, total } = overallProgress();
 
   if (total === 0 || done >= total) return null;
@@ -59,9 +62,15 @@ export function TrainingNudge() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => startCourse(next.id, nextProgress.done)}>
+          {/*
+            * The WHOLE training, not just this one course (2026-12-13 —
+            * "там тільки по пунктах а не все навчання загалом"): it starts
+            * where the person left off and rolls on course after course.
+            * The next course's name above is context, not the scope.
+            */}
+          <Button size="sm" onClick={startEverything}>
             <PlayCircle className="mr-1.5 h-4 w-4" />
-            {started ? t('continueCourse') : t('startCourse')}
+            {started ? t('nudgeContinueAll') : t('nudgeStartAll')}
           </Button>
           <Button asChild size="sm" variant="outline">
             <Link href="/training">

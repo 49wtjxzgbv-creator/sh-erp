@@ -2511,7 +2511,11 @@
     "nudgeStartTitle": "We recommend the training",
     "nudgeResumeTitle": "Continue your training",
     "nudgeProgress": "{done} of {total} steps",
-    "nudgeAllCourses": "All courses"
+    "nudgeAllCourses": "All courses",
+    "nudgeStartAll": "Start the training",
+    "nudgeContinueAll": "Continue the training",
+    "allCoursesTitle": "The whole training, in order",
+    "allCoursesDescription": "Walk through all of your courses one after another, starting where you left off."
   },
   "customers": {
     "customerHeader": "Customer details",

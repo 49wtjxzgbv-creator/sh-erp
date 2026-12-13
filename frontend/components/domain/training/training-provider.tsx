@@ -21,6 +21,13 @@ interface TrainingContextValue {
   activeStepIndex: number;
   progress: ProgressMap;
   startCourse: (courseId: string, fromStepIndex?: number) => void;
+  /**
+   * Run the WHOLE training, course after course (2026-12-13 — "коли
+   * натискаю почати навчання там тільки по пунктах а не все навчання
+   * загалом"). The Training Center's own buttons stay single-course; this
+   * is what the dashboard's recommendation starts.
+   */
+  startEverything: () => void;
   next: () => void;
   back: () => void;
   exit: () => void;
@@ -39,6 +46,9 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
 
   const [activeCourseId, setActiveCourseId] = useState<string | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
+  // Set only by `startEverything`: the last step of a course then rolls
+  // into the first unfinished step of the next one instead of exiting.
+  const [runEverything, setRunEverything] = useState(false);
   const [progress, setProgress] = useState<ProgressMap>({});
   const [hasSeenWelcome, setHasSeenWelcome] = useState(true); // default true until we've checked, so the banner never flashes for a returning user
 
@@ -74,9 +84,10 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
   const activeStep = activeCourse?.steps[activeStepIndex] ?? null;
 
   const startCourse = useCallback(
-    (courseId: string, fromStepIndex = 0) => {
+    (courseId: string, fromStepIndex = 0, { chain = false } = {}) => {
       const course = courses.find((c) => c.id === courseId);
       if (!course) return;
+      setRunEverything(chain);
       setActiveCourseId(courseId);
       setActiveStepIndex(Math.min(Math.max(fromStepIndex, 0), course.steps.length - 1));
     },
@@ -108,14 +119,42 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
     markCurrentDone();
     setActiveStepIndex((i) => {
       if (i + 1 < activeCourse.steps.length) return i + 1;
+      /*
+       * End of a course. In a whole-training run the next course picks up
+       * where this one left off; otherwise the overlay closes, which is
+       * what a single-course run has always done.
+       */
+      const following = runEverything
+        ? courses
+            .slice(courses.findIndex((c) => c.id === activeCourse.id) + 1)
+            // Already-finished courses are skipped: a whole-training run
+            // is meant to teach what is left, not replay what is done.
+            .find((c) => c.steps.length > 0 && (progress[c.id]?.completedStepIds.length ?? 0) < c.steps.length)
+        : undefined;
+      if (following) {
+        setActiveCourseId(following.id);
+        return 0;
+      }
       setActiveCourseId(null);
+      setRunEverything(false);
       return i;
     });
-  }, [activeCourse, markCurrentDone]);
+  }, [activeCourse, markCurrentDone, runEverything, courses, progress]);
 
   const back = useCallback(() => {
     setActiveStepIndex((i) => Math.max(0, i - 1));
   }, []);
+
+  /**
+   * The whole training in one run: start at the first course that still
+   * has anything left, and keep going course after course.
+   */
+  const startEverything = useCallback(() => {
+    const first =
+      courses.find((course) => (progress[course.id]?.completedStepIds.length ?? 0) < course.steps.length) ?? courses[0];
+    if (!first) return;
+    startCourse(first.id, progress[first.id]?.completedStepIds.length ?? 0, { chain: true });
+  }, [courses, progress, startCourse]);
 
   const exit = useCallback(() => {
     if (activeCourse) {
@@ -123,6 +162,7 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
       persist({ ...progress, [activeCourse.id]: { ...existing, lastStepIndex: activeStepIndex } });
     }
     setActiveCourseId(null);
+    setRunEverything(false);
   }, [activeCourse, activeStepIndex, progress, persist]);
 
   // Drive real navigation whenever the active STEP changes (not on every
@@ -176,6 +216,7 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
       activeStepIndex,
       progress,
       startCourse,
+      startEverything,
       next,
       back,
       exit,

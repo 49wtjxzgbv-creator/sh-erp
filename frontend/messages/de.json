@@ -2511,7 +2511,11 @@
     "nudgeStartTitle": "Wir empfehlen die Schulung",
     "nudgeResumeTitle": "Schulung fortsetzen",
     "nudgeProgress": "{done} von {total} Schritten",
-    "nudgeAllCourses": "Alle Kurse"
+    "nudgeAllCourses": "Alle Kurse",
+    "nudgeStartAll": "Schulung starten",
+    "nudgeContinueAll": "Schulung fortsetzen",
+    "allCoursesTitle": "Die ganze Schulung am Stück",
+    "allCoursesDescription": "Alle Ihre Kurse nacheinander durchgehen, beginnend bei dem, was noch offen ist."
   },
   "customers": {
     "customerHeader": "Kundendaten",

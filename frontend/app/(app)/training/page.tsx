@@ -20,7 +20,7 @@ import { useTrainingCleanup } from '@/components/domain/training/training-sandbo
 
 export default function TrainingCenterPage() {
   const t = useTranslations('training');
-  const { courses, startCourse, courseProgress } = useTraining();
+  const { courses, startCourse, startEverything, courseProgress, overallProgress } = useTraining();
   const { hasSandboxData, cleanup, isCleaning } = useTrainingCleanup();
 
   const fullCycle = courses.find((c) => c.id === 'full-cycle');
@@ -34,6 +34,29 @@ export default function TrainingCenterPage() {
       </div>
 
       <TrainingOverallProgress />
+
+      {/*
+        * Whoever has no «повний цикл» course — the warehouse, since
+        * courses became role-filtered — had no way to run the training
+        * as a whole from here either (2026-12-13). This is that way.
+        */}
+      {!fullCycle && overallProgress().total > 0 && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <GraduationCap className="h-5 w-5 text-primary" />
+              <CardTitle className="text-base">{t('allCoursesTitle')}</CardTitle>
+            </div>
+            <CardDescription>{t('allCoursesDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button size="sm" onClick={startEverything}>
+              <PlayCircle className="mr-2 h-4 w-4" />
+              {overallProgress().done > 0 ? t('nudgeContinueAll') : t('nudgeStartAll')}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {fullCycle && (
         <Card className="border-primary/40 bg-primary/5">
