@@ -1,8 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { usePreviewInvoiceStockImport, useApplyInvoiceStockImport } from '@/lib/hooks/use-invoice-stock-import';
+import {
+  usePreviewInvoiceStockImport,
+  usePreviewInvoiceStockImportFromFile,
+  useApplyInvoiceStockImport,
+} from '@/lib/hooks/use-invoice-stock-import';
+import { useSetIncomingDocumentProcessed } from '@/lib/hooks/use-incoming-documents';
 import { useWarehouses } from '@/lib/hooks/use-inventory';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
 import type { InvoiceImportPreviewResult } from '@/lib/api-client/invoice-stock-import';
@@ -27,6 +34,12 @@ import { CreateProductDialog } from '@/components/domain/catalog/create-product-
  * user's own choice, and with a per-row EDITABLE qty — the fast parser's
  * quantity extraction is a heuristic, this is its safety net before
  * anything is actually written to stock.
+ *
+ * `?fileId=&documentId=` (2026-12-13): the same screen, but recognizing a
+ * накладна the admin already sent to the warehouse — the storekeeper
+ * opens it from Вхідні документи instead of hunting for the PDF on their
+ * own machine. Applying it also closes that document, because receiving
+ * against it IS what "опрацьовано" means.
  */
 export default function InvoiceStockImportPage() {
   const t = useTranslations('inventory');
@@ -36,8 +49,13 @@ export default function InvoiceStockImportPage() {
   const canCreateProduct = useHasPermission('products:write');
   const { data: warehouses } = useWarehouses();
   const previewMutation = usePreviewInvoiceStockImport();
+  const previewFromFileMutation = usePreviewInvoiceStockImportFromFile();
   const applyMutation = useApplyInvoiceStockImport();
+  const setProcessedMutation = useSetIncomingDocumentProcessed();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchParams = useSearchParams();
+  const sentFileId = searchParams.get('fileId');
+  const sentDocumentId = searchParams.get('documentId');
 
   const [file, setFile] = useState<File | null>(null);
   const [warehouseId, setWarehouseId] = useState<string | undefined>(undefined);
@@ -53,6 +71,30 @@ export default function InvoiceStockImportPage() {
       setWarehouseId(warehouses.find((w) => w.isDefault)?.id ?? warehouses[0].id);
     }
   }, [warehouses, warehouseId]);
+
+  /*
+   * Recognize the sent накладна as soon as the screen opens — the
+   * storekeeper arrived here by pressing «Оприбуткувати» on it, so asking
+   * them to press another button first would be asking twice. Guarded on
+   * the mutation's own state so React's double-invoked effects in dev (and
+   * any re-render) cannot fire the recognition twice.
+   */
+  const sentPreviewStarted = useRef(false);
+  useEffect(() => {
+    if (!sentFileId || sentPreviewStarted.current) return;
+    sentPreviewStarted.current = true;
+    (async () => {
+      setError(null);
+      try {
+        const result = await previewFromFileMutation.mutateAsync(sentFileId);
+        setPreview(result);
+        setEditedQty(Object.fromEntries(result.matched.map((m) => [m.productId, m.qty])));
+      } catch (err) {
+        setError(apiErrorMessage(err, tc('error')));
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sentFileId]);
 
   function reset() {
     setFile(null);
@@ -85,6 +127,16 @@ export default function InvoiceStockImportPage() {
     try {
       const res = await applyMutation.mutateAsync({ warehouseId, lines });
       setApplied(res.applied);
+      // Receiving against a sent document is what closes it. Best-effort:
+      // the stock движение already happened, so a failure here must not
+      // read as "nothing was received".
+      if (sentDocumentId) {
+        try {
+          await setProcessedMutation.mutateAsync({ id: sentDocumentId, processed: true });
+        } catch {
+          /* leave it in the new pile; the storekeeper can close it by hand */
+        }
+      }
     } catch (err) {
       setError(apiErrorMessage(err, tc('error')));
     }
@@ -114,18 +166,23 @@ export default function InvoiceStockImportPage() {
           <CardDescription>{t('invoiceImportDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/pdf"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setPreview(null);
-              setApplied(null);
-              setError(null);
-            }}
-            className="text-sm file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm"
-          />
+          {/* Arrived from Вхідні документи — the paper is already in the system, there is nothing to pick. */}
+          {sentFileId ? (
+            <p className="text-sm text-muted-foreground">{t('invoiceImportFromSentDocument')}</p>
+          ) : (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setPreview(null);
+                setApplied(null);
+                setError(null);
+              }}
+              className="text-sm file:mr-2 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm"
+            />
+          )}
           <Select value={warehouseId} onValueChange={setWarehouseId}>
             <SelectTrigger className="max-w-xs">
               <SelectValue placeholder={t('warehouse')} />
@@ -139,12 +196,22 @@ export default function InvoiceStockImportPage() {
             </SelectContent>
           </Select>
           <div className="flex gap-2">
-            <Button onClick={handlePreview} loading={previewMutation.isPending} disabled={!file || !warehouseId}>
-              {t('invoiceImportRecognize')}
-            </Button>
-            {(file || preview) && (
+            {!sentFileId && (
+              <Button onClick={handlePreview} loading={previewMutation.isPending} disabled={!file || !warehouseId}>
+                {t('invoiceImportRecognize')}
+              </Button>
+            )}
+            {sentFileId && previewFromFileMutation.isPending && (
+              <span className="text-sm text-muted-foreground">{t('invoiceImportRecognizing')}</span>
+            )}
+            {!sentFileId && (file || preview) && (
               <Button variant="outline" onClick={reset}>
                 {tc('cancel')}
+              </Button>
+            )}
+            {sentFileId && (
+              <Button asChild variant="outline">
+                <Link href="/inventory/incoming-documents">{t('incomingDocumentsBack')}</Link>
               </Button>
             )}
           </div>
@@ -153,7 +220,12 @@ export default function InvoiceStockImportPage() {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
-      {applied !== null && <p className="text-sm">{t('invoiceImportApplied', { count: applied })}</p>}
+      {applied !== null && (
+        <div className="space-y-2">
+          <p className="text-sm">{t('invoiceImportApplied', { count: applied })}</p>
+          {sentDocumentId && <p className="text-sm text-muted-foreground">{t('incomingDocumentClosedByReceipt')}</p>}
+        </div>
+      )}
 
       {preview && applied === null && (
         <div className="space-y-4">

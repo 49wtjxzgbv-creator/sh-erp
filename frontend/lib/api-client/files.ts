@@ -22,7 +22,8 @@ export type FileDomain =
   | 'BRANDING'
   | 'FINANCE_DOCUMENT'
   | 'PRODUCTION_EXECUTION_PHOTO'
-  | 'ASSEMBLY_3D_MODEL';
+  | 'ASSEMBLY_3D_MODEL'
+  | 'INCOMING_DOCUMENT';
 
 export type FileConversionStatus = 'NONE' | 'PENDING' | 'DONE' | 'FAILED';
 

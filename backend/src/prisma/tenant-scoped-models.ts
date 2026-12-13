@@ -120,5 +120,6 @@ export const TENANT_SCOPED_MODELS = new Set<string>([
   'SourcingAppAccessLog',
   // Заявка на видачу в цех (2026-12-12)
   'MaterialIssueRequest',
+  'IncomingDocument',
   'MaterialIssueRequestLine',
 ]);

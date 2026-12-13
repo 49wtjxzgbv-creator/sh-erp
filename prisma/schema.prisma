@@ -194,6 +194,7 @@ model Company {
   productionOrderWorkers         ProductionOrderWorker[]
   productionScheduleSlots        ProductionScheduleSlot[]
   productSuppliers               ProductSupplier[]
+  incomingDocuments              IncomingDocument[]
   assemblySuppliers              AssemblySupplier[]
   stockReservations              StockReservation[]
   orderMaterialRequirements      OrderMaterialRequirement[]
@@ -323,6 +324,8 @@ model User {
   // actually handed the material over; both matter when the shop floor
   // asks "а хто це видавав".
   materialIssueRequestsCreated MaterialIssueRequest[] @relation("MaterialIssueRequestCreatedBy")
+  incomingDocumentsSent        IncomingDocument[]     @relation("IncomingDocumentSentBy")
+  incomingDocumentsProcessed   IncomingDocument[]     @relation("IncomingDocumentProcessedBy")
   materialIssueRequestsIssued  MaterialIssueRequest[] @relation("MaterialIssueRequestIssuedBy")
 
   @@map("users")
@@ -793,6 +796,11 @@ enum FileDomain {
   // reused from CUSTOMER_ORDER_DOCUMENT (wrong entity family) or
   // FINANCE_DOCUMENT (that one is specifically PO financial paperwork).
   QUOTATION_DOCUMENT
+  /// Накладна/інвойс, надіслані комірнику (2026-12-13 — "щоб адміністратор
+  /// міг надсилати комірнику накладні і інвойси щоб він міг мати їх в
+  /// системі а не тільки завантажувати ... з свого компютера").
+  /// entityType "IncomingDocument", entityId = IncomingDocument.id.
+  INCOMING_DOCUMENT
   // Telegram bot (2026-10-01) — entityType "ProductionExecution", entityId
   // = ProductionExecution.id. Optional proof-of-work photo an employee
   // attaches right after a bot submission (TelegramBotService), downloaded
@@ -1053,6 +1061,7 @@ model Supplier {
   connection                    SupplierConnection?
   inviteTokens                  SupplierInviteToken[]
   productLinks                  ProductSupplier[]
+  incomingDocuments             IncomingDocument[]
   assemblyLinks                 AssemblySupplier[]
   sourcingPriceProposals        SourcingPriceProposal[]
   // Finance module (2026-08-24) — counterparty on a PurchaseOrderDocument.
@@ -1069,6 +1078,7 @@ model Supplier {
   customerOrderFinanceDocuments CustomerOrderDocument[]
 
   @@unique([companyId, legacyId]) // idempotent migration load (Phase 4 §6)
+  @@unique([companyId, id]) // composite-FK target (IncomingDocument.supplier, 2026-12-13)
   @@index([companyId])
   @@map("suppliers")
 }
@@ -5035,4 +5045,68 @@ model SourcingAppAccessLog {
   @@index([companyId, createdAt])
   @@index([companyId, userId, createdAt])
   @@map("sourcing_app_access_logs")
+}
+
+/// Накладна чи інвойс, НАДІСЛАНІ комірнику (2026-12-13 —
+/// "щоб адміністратор міг надсилати комірнику накладні і інвойси щоб він
+/// міг мати їх в системі а не тільки завантажувати для оприходування
+/// через завантаження з свого компютера").
+///
+/// The act being modelled is SENDING, not filing ("логіка не саме в
+/// систему адміністратор надсилає накладну/інвойс у систему, а саме
+/// надсилає комірнику"): the document lands in the storekeeper's own
+/// list, counts as new until they act on it, and is received against
+/// from there. Hence `sentById`/`sentAt` rather than a plain upload
+/// record.
+///
+/// Deliberately NOT a PurchaseOrder document: these arrive before, or
+/// without, any order of ours — a driver hands over a накладна, somebody
+/// photographs an invoice. The file itself lives in FileAsset
+/// (entityType "IncomingDocument", domain INCOMING_DOCUMENT); this row
+/// is the envelope.
+model IncomingDocument {
+  id         String                 @id @default(uuid()) @db.Uuid
+  companyId  String                 @db.Uuid
+  /// Вільний заголовок — номер накладної чи просто "від Метизбуду, 13.12".
+  title      String
+  kind       IncomingDocumentKind   @default(DELIVERY_NOTE)
+  status     IncomingDocumentStatus @default(NEW)
+  /// Хто привіз/виставив, якщо відомо. Optional: the point is to get the paper in fast.
+  supplierId String?                @db.Uuid
+  note       String?
+
+  sentById      String    @db.Uuid
+  /// Коли надіслано комірнику — не те саме, що createdAt, якщо колись зʼявиться чернетка.
+  sentAt        DateTime  @default(now()) @db.Timestamptz(3)
+  /// Хто оприбуткував за цим документом, і коли.
+  processedById String?   @db.Uuid
+  processedAt   DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  supplier    Supplier? @relation(fields: [companyId, supplierId], references: [companyId, id], onDelete: Restrict) // composite; Restrict because suppliers are soft-deleted here, never dropped out from under their paperwork
+  sentBy      User      @relation("IncomingDocumentSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+  processedBy User?     @relation("IncomingDocumentProcessedBy", fields: [processedById], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, id]) // composite-FK target, same convention as every other document here
+  @@index([companyId, status])
+  @@index([companyId, createdAt])
+  @@map("incoming_documents")
+}
+
+enum IncomingDocumentKind {
+  /// Накладна.
+  DELIVERY_NOTE
+  /// Рахунок/інвойс.
+  INVOICE
+  OTHER
+}
+
+enum IncomingDocumentStatus {
+  /// Лежить у комірника, за ним ще не оприбутковували.
+  NEW
+  /// За ним уже оприбуткували (або його просто закрили як опрацьований).
+  PROCESSED
 }

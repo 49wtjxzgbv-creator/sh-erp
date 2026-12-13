@@ -39,6 +39,16 @@ export function previewInvoiceStockImport(file: File): Promise<InvoiceImportPrev
   return apiClient.postFile<InvoiceImportPreviewResult>('stock/invoice-import/preview', file);
 }
 
+/**
+ * Same recognition, but on a file that is already in the system — a
+ * накладна the admin sent to the warehouse (2026-12-13). The storekeeper
+ * never downloads and re-uploads it: the backend reads the bytes from R2
+ * and runs the identical preview.
+ */
+export function previewInvoiceStockImportFromFile(fileId: string): Promise<InvoiceImportPreviewResult> {
+  return apiClient.post<InvoiceImportPreviewResult>('stock/invoice-import/preview-from-file', { fileId });
+}
+
 export function applyInvoiceStockImport(input: ApplyInvoiceStockImportInput): Promise<ApplyInvoiceStockImportResult> {
   return apiClient.post<ApplyInvoiceStockImportResult>('stock/invoice-import/apply', input);
 }

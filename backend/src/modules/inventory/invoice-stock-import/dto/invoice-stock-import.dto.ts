@@ -31,3 +31,10 @@ export class ApplyInvoiceStockImportDto {
   @Type(() => InvoiceImportApplyLineDto)
   lines!: InvoiceImportApplyLineDto[];
 }
+
+/** Файл, який уже лежить у системі — напр. накладна, надіслана комірнику. */
+export class PreviewFromFileDto {
+  @ApiProperty()
+  @IsUUID()
+  fileId!: string;
+}

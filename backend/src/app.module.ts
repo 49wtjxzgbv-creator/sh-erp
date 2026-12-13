@@ -16,6 +16,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { InvoiceStockImportModule } from './modules/inventory/invoice-stock-import/invoice-stock-import.module';
+import { IncomingDocumentsModule } from './modules/inventory/incoming-documents/incoming-documents.module';
 import { BomModule } from './modules/bom/bom.module';
 import { CuttingModule } from './modules/cutting/cutting.module';
 import { ProductionModule } from './modules/production/production.module';
@@ -78,6 +79,7 @@ import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
     SettingsModule,
     InventoryModule,
     InvoiceStockImportModule,
+    IncomingDocumentsModule,
     BomModule,
     CuttingModule,
     ProductionModule,

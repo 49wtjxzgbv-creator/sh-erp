@@ -6,6 +6,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { RequestUser } from '../../../common/decorators/current-user.decorator';
 import { AuditService } from '../../audit/audit.service';
 import { StockService } from '../stock.service';
+import { FilesService } from '../../files/files.service';
 import { AiService } from '../../ai/ai.service';
 
 export interface InvoiceImportMatchedRow {
@@ -79,6 +80,9 @@ export class InvoiceStockImportService {
     private readonly stockService: StockService,
     private readonly aiService: AiService,
     private readonly auditService: AuditService,
+    // Only for previewFromFile — reading the bytes of a document that is
+    // already in the system.
+    private readonly filesService: FilesService,
   ) {}
 
   async preview(user: RequestUser, fileBuffer: Buffer, originalName: string, mimeType: string): Promise<InvoiceImportPreviewResult> {
@@ -104,6 +108,18 @@ export class InvoiceStockImportService {
    * an otherwise-confirmed batch. All rows in one call share a single
    * `sourceId` so the resulting `StockMovement`s can be correlated later.
    */
+  /**
+   * Same recognition, different source: a FileAsset already stored here
+   * rather than a multipart upload (2026-12-13). Everything downstream —
+   * fast parse, AI fallback, the preview shape — is literally the same
+   * code path, so what the storekeeper sees cannot differ depending on
+   * where the PDF came from.
+   */
+  async previewFromFile(user: RequestUser, fileId: string): Promise<InvoiceImportPreviewResult> {
+    const { bytes, mimeType, originalName } = await this.filesService.getFileAssetBytes(user, fileId);
+    return this.preview(user, bytes, originalName, mimeType);
+  }
+
   async apply(
     user: RequestUser,
     input: { warehouseId: string; lines: { productId: string; qty: number }[] },

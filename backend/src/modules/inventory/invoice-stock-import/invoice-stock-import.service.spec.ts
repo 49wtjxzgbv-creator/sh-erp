@@ -16,6 +16,7 @@ describe('InvoiceStockImportService', () => {
   let stock: any;
   let ai: any;
   let audit: any;
+  let files: any;
   const user = { userId: 'u1', companyId: 'c1', email: 'admin@b.com', roleId: 'r1' };
 
   beforeEach(() => {
@@ -30,7 +31,8 @@ describe('InvoiceStockImportService', () => {
     stock = { applyMovement: jest.fn().mockResolvedValue({ id: 'm1' }) };
     ai = { recognizeInvoice: jest.fn() };
     audit = { record: jest.fn() };
-    service = new InvoiceStockImportService(prisma, stock, ai, audit);
+    files = { getFileAssetBytes: jest.fn() };
+    service = new InvoiceStockImportService(prisma, stock, ai, audit, files);
   });
 
   describe('preview — fast parser', () => {

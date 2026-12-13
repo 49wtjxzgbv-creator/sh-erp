@@ -33,11 +33,13 @@ import {
   FileUp,
   PackagePlus,
   ListChecks,
+  Inbox,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMobileNav } from '@/components/domain/shell/mobile-nav-context';
 import { useMyPermissions } from '@/lib/hooks/use-roles';
 import { useOpenMaterialIssueRequestCount } from '@/lib/hooks/use-material-issue-requests';
+import { useNewIncomingDocumentCount } from '@/lib/hooks/use-incoming-documents';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Logo } from '@/components/domain/shell/logo';
 
@@ -107,6 +109,16 @@ export const NAV_ITEMS = [
    */
   { href: '/inventory/issue-requests', labelKey: 'issueRequestForStorekeeper', icon: ClipboardList, permission: 'customer-orders:manage' },
   { href: '/inventory/invoice-import', labelKey: 'invoiceImport', icon: FileUp, permission: 'stock:adjust', hideIfAnyOf: ['customer-orders:manage'] },
+  /*
+   * Вхідні документи — накладні та інвойси, надіслані комірнику
+   * (2026-12-13). One screen, two ways in, same split as заявки above:
+   * the warehouse WORKS the list (badge included, since a document nobody
+   * opened is work waiting), procurement SENDS into it. Hidden from each
+   * other by the broader right the other side holds, so neither menu
+   * carries the other's shortcut.
+   */
+  { href: '/inventory/incoming-documents', labelKey: 'incomingDocuments', icon: Inbox, permission: 'stock:read', badge: 'new-incoming-documents', hideIfAnyOf: ['purchase-orders:manage'] },
+  { href: '/inventory/incoming-documents', labelKey: 'incomingDocumentsForStorekeeper', icon: Inbox, permission: 'purchase-orders:manage' },
   { href: '/inventory/receive', labelKey: 'receiveStock', icon: PackagePlus, permission: 'stock:adjust', hideIfAnyOf: ['customer-orders:manage'] },
   { href: '/inventory/sessions', labelKey: 'inventorySessions', icon: ListChecks, permission: 'inventory-sessions:manage', hideIfAnyOf: ['customer-orders:manage'] },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
@@ -240,6 +252,8 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   // is nothing to badge, so polling once a minute would be pure waste.
   const showsIssueRequests = visible.some((item) => 'badge' in item && item.badge === 'open-issue-requests');
   const { data: openIssueRequests } = useOpenMaterialIssueRequestCount(showsIssueRequests);
+  const showsIncomingDocuments = visible.some((item) => 'badge' in item && item.badge === 'new-incoming-documents');
+  const { data: newIncomingDocuments } = useNewIncomingDocumentCount(showsIncomingDocuments);
 
   return (
     <nav data-tour="sidebar-nav" className="flex-1 space-y-0.5 overflow-y-auto p-2">
@@ -248,7 +262,13 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
           key={`${item.href}:${item.labelKey}`}
           {...item}
           collapsed={collapsed}
-          badgeCount={'badge' in item && item.badge === 'open-issue-requests' ? (openIssueRequests?.count ?? 0) : 0}
+          badgeCount={
+            'badge' in item && item.badge === 'open-issue-requests'
+              ? (openIssueRequests?.count ?? 0)
+              : 'badge' in item && item.badge === 'new-incoming-documents'
+                ? (newIncomingDocuments?.count ?? 0)
+                : 0
+          }
         />
       ))}
     </nav>
