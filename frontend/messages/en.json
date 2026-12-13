@@ -274,7 +274,13 @@
     "usedInAssembliesTitle": "Used in specifications",
     "usedInAssembliesDescription": "Specifications (BOMs) that include this product",
     "usedInAssembliesEmpty": "This product is not used in any specification",
-    "usedInAssembliesCountColumn": "In specs"
+    "usedInAssembliesCountColumn": "In specs",
+    "labelSize": "Label size",
+    "labelSizeMm": "mm",
+    "labelsPerPage": "per page: {count}",
+    "labelsTotal": "Labels: {labels} · pages: {pages}",
+    "labelsScaleHint": "print at 100% scale with default margins",
+    "labelCopies": "Number of labels"
   },
   "settings": {
     "title": "Company settings",

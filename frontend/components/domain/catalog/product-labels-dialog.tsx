@@ -6,27 +6,23 @@ import { ExternalLink, X } from 'lucide-react';
 import { useProducts } from '@/lib/hooks/use-catalog';
 import { PrintArea, PrintButton, openInPopup } from '@/components/domain/print/print-area';
 import { ProductLabelsPrintContent } from './product-labels-print-content';
+import {
+  expandLabelCopies,
+  LABEL_SIZES,
+  DEFAULT_LABEL_SIZE,
+  labelsPerPage,
+  type LabelSizeId,
+  type SelectedLabel,
+} from './product-labels';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 export interface ProductLabelsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-}
-
-export interface SelectedLabel {
-  productId: string;
-  article: string;
-  code: string | null;
-  name: string;
-  cell: string | null;
-  copies: number;
-}
-
-/** Pure — repeats each selected product `copies` times into a flat print-ready list. Extracted so it's unit-testable without mounting the dialog. */
-export function expandLabelCopies(selected: SelectedLabel[]): SelectedLabel[] {
-  return selected.flatMap((s) => Array.from({ length: s.copies }, () => s));
 }
 
 /**
@@ -42,12 +38,29 @@ export function expandLabelCopies(selected: SelectedLabel[]): SelectedLabel[] {
  * (which has no row-selection support — adding it there would touch every
  * other list page using DataTable; this is a self-contained picker instead,
  * same reasoning as ProductPicker/AssemblyPicker/etc.).
+ *
+ * 2026-12-13 ("пропрацюй друк етикеток щоб працював нормально") — three
+ * things were wrong, all of them in how it PRINTED rather than in the
+ * picking:
+ *
+ *  1. `<PrintArea>` sat INSIDE `<DialogContent>`, which is
+ *     `position: fixed`, translated, `max-h-[85vh] overflow-y-auto`. The
+ *     print CSS makes the active print area `position: absolute; inset: 0`
+ *     — resolved against that dialog box, not the page — so the sheet came
+ *     out as a small block in the middle of the paper with everything past
+ *     the dialog's own height clipped off. It now renders as a sibling of
+ *     the dialog, in the ordinary page flow.
+ *  2. Labels were sized in CSS pixels, so their real size depended on the
+ *     printer and the scale setting. They are millimetres now, picked from
+ *     real sticker sizes, and no label may be split by a page break.
+ *  3. Printing with nothing selected produced a blank page.
  */
 export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogProps) {
   const t = useTranslations('catalog');
   const tp = useTranslations('print');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<SelectedLabel[]>([]);
+  const [size, setSize] = useState<LabelSizeId>(DEFAULT_LABEL_SIZE);
   const { data } = useProducts({ search, limit: 20 });
 
   function addProduct(p: { id: string; article: string; code: string | null; name: string; cell: string | null }) {
@@ -72,13 +85,15 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
   }
 
   const labelInstances = expandLabelCopies(selected);
+  const perPage = labelsPerPage(size);
+  const pages = Math.ceil(labelInstances.length / perPage);
 
   /**
    * Unlike every other print entry point, this dialog's selection (which
-   * products, how many copies each) lives only in local React state, not a
-   * URL a fresh tab could reload — so the preview serializes it into the
-   * URL itself (`productId:copies`, comma-separated) instead of just
-   * reopening the current route with `?print=1` the way PreviewButton
+   * products, how many copies each, which size) lives only in local React
+   * state, not a URL a fresh tab could reload — so the preview serializes
+   * it into the URL itself (`productId:copies`, comma-separated) instead of
+   * just reopening the current route with `?print=1` the way PreviewButton
    * does. catalog/page.tsx's own `?print=1&labels=...` branch decodes this
    * and renders ProductLabelsPrintContent from real product data.
    */
@@ -87,76 +102,115 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
     const url = new URL(window.location.origin + '/catalog');
     url.searchParams.set('print', '1');
     url.searchParams.set('labels', payload);
+    url.searchParams.set('labelSize', size);
     openInPopup(url.toString());
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{t('printLabelsTitle')}</DialogTitle>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t('printLabelsTitle')}</DialogTitle>
+          </DialogHeader>
 
-        <div className="no-print space-y-4">
-          <Input placeholder={t('searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          {search && (
-            <div className="max-h-40 overflow-auto rounded-md border border-border">
-              {data?.items.length ? (
-                data.items.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => addProduct(p)}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-secondary"
-                  >
-                    <span>{p.article} — {p.name}</span>
-                    <span className="text-xs text-muted-foreground">+</span>
-                  </button>
-                ))
-              ) : (
-                <div className="px-3 py-2 text-sm text-muted-foreground">—</div>
-              )}
-            </div>
-          )}
+          <div className="no-print space-y-4">
+            <Input placeholder={t('searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            {search && (
+              <div className="max-h-40 overflow-auto rounded-md border border-border">
+                {data?.items.length ? (
+                  data.items.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => addProduct(p)}
+                      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-secondary"
+                    >
+                      <span>{p.article} — {p.name}</span>
+                      <span className="text-xs text-muted-foreground">+</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-3 py-2 text-sm text-muted-foreground">—</div>
+                )}
+              </div>
+            )}
 
-          {selected.length > 0 && (
-            <div className="space-y-2">
-              {selected.map((s) => (
-                <div key={s.productId} className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{s.article}</p>
-                    <p className="truncate text-xs text-muted-foreground">{s.name}</p>
+            {selected.length > 0 && (
+              <div className="space-y-2">
+                {selected.map((s) => (
+                  <div key={s.productId} className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{s.article}</p>
+                      <p className="truncate text-xs text-muted-foreground">{s.name}</p>
+                    </div>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={s.copies}
+                      onChange={(e) => updateCopies(s.productId, Number(e.target.value))}
+                      className="w-20"
+                      aria-label={t('labelCopies')}
+                    />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeProduct(s.productId)}>
+                      <X className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <Input
-                    type="number"
-                    min={1}
-                    value={s.copies}
-                    onChange={(e) => updateCopies(s.productId, Number(e.target.value))}
-                    className="w-20"
-                  />
-                  <Button type="button" variant="ghost" size="sm" onClick={() => removeProduct(s.productId)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label>{t('labelSize')}</Label>
+              <Select value={size} onValueChange={(next) => setSize(next as LabelSizeId)}>
+                <SelectTrigger className="max-w-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(LABEL_SIZES) as LabelSizeId[]).map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {LABEL_SIZES[id].width}×{LABEL_SIZES[id].height} {t('labelSizeMm')} · {t('labelsPerPage', { count: labelsPerPage(id) })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          )}
-        </div>
 
-        <PrintArea>
-          <ProductLabelsPrintContent labelInstances={labelInstances} />
-        </PrintArea>
+            {labelInstances.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('labelsTotal', { labels: labelInstances.length, pages })}
+                {' · '}
+                {t('labelsScaleHint')}
+              </p>
+            )}
+          </div>
 
-        <DialogFooter className="no-print">
-          <PrintButton label={tp('printLabels')} />
-          {selected.length > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={openPreview}>
+          <DialogFooter className="no-print">
+            <PrintButton label={tp('printLabels')} disabled={labelInstances.length === 0} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openPreview}
+              disabled={selected.length === 0}
+            >
               <ExternalLink className="mr-2 h-4 w-4" />
               {tp('previewAction')}
             </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/*
+       * OUTSIDE the dialog on purpose — see this component's own header
+       * comment. The dialog is fixed/translated and scroll-clipped; a print
+       * area inside it prints clipped too.
+       */}
+      {open && labelInstances.length > 0 && (
+        <PrintArea className="print-area--labels">
+          <ProductLabelsPrintContent labelInstances={labelInstances} size={size} />
+        </PrintArea>
+      )}
+    </>
   );
 }

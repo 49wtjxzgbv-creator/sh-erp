@@ -75,7 +75,7 @@ export function useIsPrintPreview(): boolean {
   return searchParams.get('print') === '1';
 }
 
-function PrintAreaInner({ children, printAreaId }: { children: ReactNode; printAreaId: string }) {
+function PrintAreaInner({ children, printAreaId, className }: { children: ReactNode; printAreaId: string; className?: string }) {
   const isPreview = usePrintPreviewMode(printAreaId);
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
 
@@ -101,7 +101,10 @@ function PrintAreaInner({ children, printAreaId }: { children: ReactNode; printA
   }, [isPreview]);
 
   const content = (
-    <div data-print-area-id={printAreaId} className={`print-area print-area--active print:block ${isPreview ? 'block' : 'hidden'}`}>
+    <div
+      data-print-area-id={printAreaId}
+      className={`print-area print-area--active print:block ${isPreview ? 'block' : 'hidden'} ${className ?? ''}`}
+    >
       <PrintAreaContext.Provider value={true}>
         <PdfBranding>{children}</PdfBranding>
       </PrintAreaContext.Provider>
@@ -130,27 +133,38 @@ function PrintAreaInner({ children, printAreaId }: { children: ReactNode; printA
  * its own stable per-instance id, which is never deactivated by anything
  * since it's the only print area on its page.
  */
-export function PrintArea({ children, printAreaId }: { children: ReactNode; printAreaId?: string }) {
+export function PrintArea({
+  children,
+  printAreaId,
+  className,
+}: {
+  children: ReactNode;
+  printAreaId?: string;
+  /** Extra class on the print area itself — `print-area--labels` (globals.css) drops the 12mm document padding for a sheet of stickers. */
+  className?: string;
+}) {
   const fallbackId = useId();
   const resolvedId = printAreaId ?? fallbackId;
   return (
     <Suspense
       fallback={
-        <div data-print-area-id={resolvedId} className="print-area print-area--active hidden print:block">
+        <div data-print-area-id={resolvedId} className={`print-area print-area--active hidden print:block ${className ?? ''}`}>
           <PrintAreaContext.Provider value={true}>
             <PdfBranding>{children}</PdfBranding>
           </PrintAreaContext.Provider>
         </div>
       }
     >
-      <PrintAreaInner printAreaId={resolvedId}>{children}</PrintAreaInner>
+      <PrintAreaInner printAreaId={resolvedId} className={className}>
+        {children}
+      </PrintAreaInner>
     </Suspense>
   );
 }
 
-export function PrintButton({ label, className }: { label: string; className?: string }) {
+export function PrintButton({ label, className, disabled }: { label: string; className?: string; disabled?: boolean }) {
   return (
-    <Button type="button" variant="outline" size="sm" className={className} onClick={() => window.print()}>
+    <Button type="button" variant="outline" size="sm" className={className} disabled={disabled} onClick={() => window.print()}>
       <Printer className="mr-2 h-4 w-4" />
       {label}
     </Button>

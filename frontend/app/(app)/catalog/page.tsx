@@ -34,10 +34,15 @@ import {
 import { ImportProductsDialog } from '@/components/domain/catalog/import-products-dialog';
 import { GermanPriceImportDialog } from '@/components/domain/catalog/german-price-import-dialog';
 import { ProductLabelsDialog } from '@/components/domain/catalog/product-labels-dialog';
-import { ProductLabelsPrintContent, expandLabelCopies } from '@/components/domain/catalog/product-labels-print-content';
+import { ProductLabelsPrintContent } from '@/components/domain/catalog/product-labels-print-content';
+import {
+  expandLabelCopies,
+  isLabelSizeId,
+  DEFAULT_LABEL_SIZE,
+  type SelectedLabel,
+} from '@/components/domain/catalog/product-labels';
 import { PrintArea } from '@/components/domain/print/print-area';
 import { ColumnVisibilityMenu } from '@/components/domain/data-table/column-visibility-menu';
-import type { SelectedLabel } from '@/components/domain/catalog/product-labels-dialog';
 
 const PAGE_SIZE = 50;
 // Same reasoning as bom/page.tsx's own HIDDEN_COLUMNS_KEY/DEFAULT_HIDDEN_COLUMNS
@@ -88,9 +93,11 @@ function loadHiddenColumns(): Set<string> {
  * ProductLabelsDialog's own "Переглянути" button opens (see that file's
  * openPreview). Re-resolves each productId against real product data
  * (article/name/cell can't be trusted from the URL) and renders the exact
- * same ProductLabelsPrintContent the dialog itself prints from.
+ * same ProductLabelsPrintContent the dialog itself prints from, at the
+ * same `labelSize` — a preview of 70×37 labels for a sheet that will
+ * print at 38×21 is worse than no preview.
  */
-function CatalogLabelsPreview({ payload }: { payload: string }) {
+function CatalogLabelsPreview({ payload, size }: { payload: string; size: string | null }) {
   const parsed = useMemo(
     () =>
       payload
@@ -114,8 +121,11 @@ function CatalogLabelsPreview({ payload }: { payload: string }) {
     .filter((s): s is SelectedLabel => s !== null);
 
   return (
-    <PrintArea>
-      <ProductLabelsPrintContent labelInstances={expandLabelCopies(selected)} />
+    <PrintArea className="print-area--labels">
+      <ProductLabelsPrintContent
+        labelInstances={expandLabelCopies(selected)}
+        size={isLabelSizeId(size) ? size : DEFAULT_LABEL_SIZE}
+      />
     </PrintArea>
   );
 }
@@ -329,7 +339,7 @@ export default function CatalogPage() {
   );
 
   if (labelsPreviewPayload) {
-    return <CatalogLabelsPreview payload={labelsPreviewPayload} />;
+    return <CatalogLabelsPreview payload={labelsPreviewPayload} size={searchParams.get('labelSize')} />;
   }
 
   return (

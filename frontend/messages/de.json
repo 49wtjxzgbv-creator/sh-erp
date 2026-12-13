@@ -274,7 +274,13 @@
     "usedInAssembliesTitle": "Used in specifications",
     "usedInAssembliesDescription": "Specifications (BOMs) that include this product",
     "usedInAssembliesEmpty": "This product is not used in any specification",
-    "usedInAssembliesCountColumn": "In specs"
+    "usedInAssembliesCountColumn": "In specs",
+    "labelSize": "Etikettengröße",
+    "labelSizeMm": "mm",
+    "labelsPerPage": "pro Blatt: {count}",
+    "labelsTotal": "Etiketten: {labels} · Blätter: {pages}",
+    "labelsScaleHint": "ohne Skalierung (100%) mit Standardrändern drucken",
+    "labelCopies": "Anzahl der Etiketten"
   },
   "settings": {
     "title": "Unternehmenseinstellungen",

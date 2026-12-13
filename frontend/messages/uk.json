@@ -275,7 +275,13 @@
     "usedInAssembliesTitle": "Використання у специфікаціях",
     "usedInAssembliesDescription": "Специфікації (BOM), до яких входить цей товар",
     "usedInAssembliesEmpty": "Цей товар не входить у жодну специфікацію",
-    "usedInAssembliesCountColumn": "У специфікаціях"
+    "usedInAssembliesCountColumn": "У специфікаціях",
+    "labelSize": "Розмір етикетки",
+    "labelSizeMm": "мм",
+    "labelsPerPage": "на аркуші: {count}",
+    "labelsTotal": "Етикеток: {labels} · аркушів: {pages}",
+    "labelsScaleHint": "друкуйте без масштабування (100%), поля — стандартні",
+    "labelCopies": "Кількість етикеток"
   },
   "settings": {
     "title": "Налаштування компанії",

@@ -274,7 +274,13 @@
     "usedInAssembliesTitle": "Used in specifications",
     "usedInAssembliesDescription": "Specifications (BOMs) that include this product",
     "usedInAssembliesEmpty": "This product is not used in any specification",
-    "usedInAssembliesCountColumn": "In specs"
+    "usedInAssembliesCountColumn": "In specs",
+    "labelSize": "Rozmiar etykiety",
+    "labelSizeMm": "mm",
+    "labelsPerPage": "na arkuszu: {count}",
+    "labelsTotal": "Etykiet: {labels} · arkuszy: {pages}",
+    "labelsScaleHint": "drukuj w skali 100% ze standardowymi marginesami",
+    "labelCopies": "Liczba etykiet"
   },
   "settings": {
     "title": "Ustawienia firmy",

@@ -187,6 +187,17 @@
   body * {
     visibility: hidden;
   }
+  /* A print area may live on a page with an OPEN modal dialog (the label
+   * sheet is printed from one — product-labels-dialog.tsx). Radix's scroll
+   * lock pins `overflow: hidden` on the document while that dialog is
+   * open, and a hidden overflow is free to swallow everything past the
+   * first page of an absolutely-positioned print area. Printing is never
+   * scrolled, so nothing here needs a scroll lock. */
+  html,
+  body {
+    overflow: visible !important;
+    height: auto !important;
+  }
   /* Real regression (2026-08-25): a page can host more than one `.print-area`
    * at once (production/[id]/page.tsx's assembly-spec + pick-list prints).
    * These two rules used to target the bare `.print-area` class, so
@@ -294,6 +305,13 @@
   }
   .print-area .print-page-break {
     page-break-after: always;
+  }
+  /* A sheet of stickers is not a document: the 12mm padding above would
+   * push the first row down and the last column off the page, and the
+   * labels are already sized in real millimetres (product-labels.ts). The
+   * printer's own unprintable margin is the only inset there should be. */
+  .print-area--active.print-area--labels {
+    padding: 0;
   }
   .no-print {
     display: none !important;
@@ -467,6 +485,15 @@
   --input: 240 8% 89%;
   --ring: 262 83% 58%;
 }
+/* Same zero padding in the on-screen preview — see the @media print rule.
+ * The width drops to the PRINTABLE area (A4 less Chrome's default 10mm
+ * margins) rather than the full 210mm: a preview that fits three 70mm
+ * labels per row while the printer fits two is not a preview. */
+.print-preview-mode .print-area--labels {
+  padding: 0;
+  width: 190mm;
+}
+
 .print-preview-mode .print-area table {
   width: 100%;
   table-layout: fixed;
