@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { setSessionCookies, clearSessionCookies } from '@/lib/auth/server-cookies';
+import { callBackendRefresh, serviceUnavailableResponse } from '@/lib/auth/refresh-proxy';
 import { forwardClientMetaHeaders } from '@/lib/auth/forward-client-meta';
 import {
   REFRESH_COOKIE_NAME,
@@ -32,25 +33,29 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  const backendRes = await fetch(`${API_BASE}/auth/refresh`, {
+  const outcome = await callBackendRefresh(`${API_BASE}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...forwardClientMetaHeaders(request) },
     body: JSON.stringify({ refreshToken }),
     cache: 'no-store',
   });
 
-  const data = await backendRes.json().catch(() => undefined);
+  // The backend is restarting, not refusing us. Cookies MUST survive this
+  // — see lib/auth/refresh-proxy.ts for the incident that taught us.
+  if (outcome.kind === 'unavailable') return serviceUnavailableResponse();
 
-  if (!backendRes.ok) {
+  if (outcome.kind === 'rejected') {
     // Expired, revoked, or reused-and-family-revoked (auth.service.ts's
     // reuse-detection) — either way, the session is gone, so drop cookies
     // rather than leaving a dead refresh token sitting in the browser.
-    const response = NextResponse.json(data ?? { statusCode: backendRes.status, message: 'Refresh failed.' }, {
-      status: backendRes.status,
+    const response = NextResponse.json(outcome.data ?? { statusCode: outcome.status, message: 'Refresh failed.' }, {
+      status: outcome.status,
     });
     clearSessionCookies(response);
     return response;
   }
+
+  const data = outcome.data;
 
   const { accessToken, refreshToken: newRefreshToken, impersonatedBy } = data as {
     accessToken: string;

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { callBackendRefresh, serviceUnavailableResponse } from '@/lib/auth/refresh-proxy';
 import { setSupplierPortalSessionCookie, clearSupplierPortalSessionCookie } from '@/lib/supplier-portal/server-cookies';
 import { SUPPLIER_PORTAL_REFRESH_COOKIE_NAME } from '@/lib/supplier-portal/cookie-names';
 
@@ -19,22 +20,26 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  const backendRes = await fetch(`${API_BASE}/supplier-portal/auth/refresh`, {
+  const outcome = await callBackendRefresh(`${API_BASE}/supplier-portal/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
     cache: 'no-store',
   });
 
-  const data = await backendRes.json().catch(() => undefined);
+  // A restarting backend says nothing about this session — keep the
+  // cookie (lib/auth/refresh-proxy.ts).
+  if (outcome.kind === 'unavailable') return serviceUnavailableResponse();
 
-  if (!backendRes.ok) {
-    const response = NextResponse.json(data ?? { statusCode: backendRes.status, message: 'Refresh failed.' }, {
-      status: backendRes.status,
+  if (outcome.kind === 'rejected') {
+    const response = NextResponse.json(outcome.data ?? { statusCode: outcome.status, message: 'Refresh failed.' }, {
+      status: outcome.status,
     });
     clearSupplierPortalSessionCookie(response);
     return response;
   }
+
+  const data = outcome.data;
 
   const { accessToken, refreshToken: newRefreshToken, expiresIn, supplierId, companyId, companyName, activeConnectionId, email } = data as {
     accessToken: string;

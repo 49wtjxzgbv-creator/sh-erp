@@ -3,6 +3,7 @@ import { serializedRefresh } from './refresh-mutex';
 import { ApiError, type ApiErrorBody } from '../api-client/types';
 import { queryClient } from '@/app/providers';
 import { toast } from '@/lib/hooks/use-toast';
+import { isServiceUnavailableStatus, reportServiceUnavailable } from '@/lib/service-status';
 
 /**
  * Client-side auth actions. These call our own same-origin app/api/auth/*
@@ -103,15 +104,33 @@ export async function logout(): Promise<void> {
  * this tab's own cached query data is for the PREVIOUS account and must
  * be dropped too, not just the session identity fields.
  */
-export async function restoreSession(): Promise<boolean> {
+/**
+ * Three outcomes, not two (2026-12-13). `false` used to mean both "this
+ * session is over" and "the backend did not answer", and the only caller
+ * that mattered — SessionBoundary — read it as the first and sent the
+ * user to /login. A ten-second deploy therefore logged everyone out and
+ * left a white screen on the way ("був просто білий екран"). The outage
+ * case now says so, and is waited out rather than acted on.
+ */
+export type RestoreOutcome = 'ok' | 'unauthenticated' | 'unavailable';
+
+export async function restoreSession(): Promise<RestoreOutcome> {
   const previousUserId = useSessionStore.getState().userId;
   const previousCompanyId = useSessionStore.getState().companyId;
   try {
     const result = await serializedRefresh('sh-erp-auth-refresh', '/api/auth/refresh');
     if (!result.ok) {
+      // The route handler keeps the refresh cookie alive for this case and
+      // answers 503 (lib/auth/refresh-proxy.ts) — so the session is still
+      // there to come back to once the backend does. Leave the store
+      // untouched: clearing it is what triggers the /login redirect.
+      if (isServiceUnavailableStatus(result.status)) {
+        reportServiceUnavailable();
+        return 'unavailable';
+      }
       useSessionStore.getState().clearSession();
       queryClient.clear();
-      return false;
+      return 'unauthenticated';
     }
     const session = result.body as SessionResponse;
     if (previousUserId && previousUserId !== session.userId) queryClient.clear();
@@ -131,14 +150,15 @@ export async function restoreSession(): Promise<boolean> {
       useSessionStore.getState().clearSession();
       queryClient.clear();
       toast.error('В іншій вкладці відбувся вхід в інший акаунт чи компанію — увійдіть у цій вкладці ще раз.', 'Сесію змінено в іншій вкладці');
-      return false;
+      return 'unauthenticated';
     }
 
     useSessionStore.getState().setSession(session);
-    return true;
+    return 'ok';
   } catch {
-    useSessionStore.getState().clearSession();
-    queryClient.clear();
-    return false;
+    // `serializedRefresh` only throws when the request itself never
+    // completed — the same "no answer" case, not a rejected session.
+    reportServiceUnavailable();
+    return 'unavailable';
   }
 }

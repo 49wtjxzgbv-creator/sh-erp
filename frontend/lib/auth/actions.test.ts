@@ -37,21 +37,22 @@ describe('lib/auth/actions', () => {
 
       const ok = await restoreSession();
 
-      expect(ok).toBe(true);
+      expect(ok).toBe('ok');
       expect(useSessionStore.getState().accessToken).toBe('tok');
       expect(useSessionStore.getState().companyId).toBe('c1');
       expect(toast.error).not.toHaveBeenCalled();
     });
 
-    it('on failure (no/expired cookie), clears the session and returns false', async () => {
+    it("on a refused refresh (no/expired cookie), clears the session and says so", async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: false,
+        status: 401,
         text: async () => JSON.stringify({ message: 'No active session.' }),
       }) as unknown as typeof fetch;
 
       const ok = await restoreSession();
 
-      expect(ok).toBe(false);
+      expect(ok).toBe('unauthenticated');
       expect(useSessionStore.getState().accessToken).toBeNull();
       expect(useSessionStore.getState().isHydrated).toBe(true);
     });
@@ -70,7 +71,7 @@ describe('lib/auth/actions', () => {
 
         const ok = await restoreSession();
 
-        expect(ok).toBe(false);
+        expect(ok).toBe('unauthenticated');
         expect(useSessionStore.getState().accessToken).toBeNull();
         expect(useSessionStore.getState().companyId).toBeNull();
         expect(toast.error).toHaveBeenCalledTimes(1);
@@ -87,16 +88,35 @@ describe('lib/auth/actions', () => {
 
       const ok = await restoreSession();
 
-      expect(ok).toBe(true);
+      expect(ok).toBe('ok');
       expect(useSessionStore.getState().accessToken).toBe('rotated-tok');
       expect(toast.error).not.toHaveBeenCalled();
     });
 
-    it('on a network error, clears the session and returns false rather than throwing', async () => {
+    /**
+     * The deploy case (2026-12-13 — "був просто білий екран"). A request
+     * that never got an answer says nothing about the session, so the
+     * store must survive it: clearing it is what sends SessionBoundary to
+     * /login, and a ten-second restart is not a logout.
+     */
+    it('on a network error, keeps the session and reports a temporary outage rather than logging out', async () => {
+      useSessionStore.getState().setSession({ accessToken: 'tok', userId: 'u1', companyId: 'c1', companySlug: 'acme' });
       global.fetch = jest.fn().mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
 
-      await expect(restoreSession()).resolves.toBe(false);
-      expect(useSessionStore.getState().isHydrated).toBe(true);
+      await expect(restoreSession()).resolves.toBe('unavailable');
+      expect(useSessionStore.getState().accessToken).toBe('tok');
+    });
+
+    it('on 503 from the refresh route (backend restarting), keeps the session too', async () => {
+      useSessionStore.getState().setSession({ accessToken: 'tok', userId: 'u1', companyId: 'c1', companySlug: 'acme' });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        text: async () => JSON.stringify({ code: 'SERVICE_MAINTENANCE' }),
+      }) as unknown as typeof fetch;
+
+      await expect(restoreSession()).resolves.toBe('unavailable');
+      expect(useSessionStore.getState().accessToken).toBe('tok');
     });
   });
 

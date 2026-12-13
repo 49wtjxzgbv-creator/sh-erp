@@ -23,11 +23,33 @@ export function SessionBoundary({ children }: { children: React.ReactNode }) {
   const isHydrated = useSessionStore((s) => s.isHydrated);
   const accessToken = useSessionStore((s) => s.accessToken);
 
+  /*
+   * A failed restore is NOT automatically a dead session (2026-12-13 —
+   * "був просто білий екран" after a deploy). While the backend is
+   * restarting, restoreSession() returns 'unavailable': the refresh
+   * cookie is still good, so this keeps retrying and the app comes back
+   * on its own. MaintenanceOverlay, mounted above this boundary, is what
+   * explains the wait; without it this was a blank screen on the way to
+   * a /login nobody asked for.
+   */
   useEffect(() => {
     if (isHydrated) return;
-    restoreSession().then((ok) => {
-      if (!ok) router.replace('/login');
-    });
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const attempt = () => {
+      restoreSession().then((outcome) => {
+        if (cancelled) return;
+        if (outcome === 'unauthenticated') router.replace('/login');
+        else if (outcome === 'unavailable') timer = setTimeout(attempt, 3000);
+      });
+    };
+    attempt();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHydrated]);
 

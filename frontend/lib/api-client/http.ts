@@ -87,7 +87,7 @@ class ApiClient {
    * clears it on failure — no need to duplicate that here.
    */
   private async trySilentRefresh(): Promise<boolean> {
-    return restoreSession();
+    return (await restoreSession()) === 'ok';
   }
 
   get<T>(path: string, options?: ApiRequestOptions): Promise<T> {
