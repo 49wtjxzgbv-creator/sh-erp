@@ -2702,7 +2702,12 @@
     "nudgeStartAll": "Почати навчання",
     "nudgeContinueAll": "Продовжити навчання",
     "allCoursesTitle": "Усе навчання підряд",
-    "allCoursesDescription": "Пройти всі ваші курси один за одним, починаючи з того, що ще не зроблено."
+    "allCoursesDescription": "Пройти всі ваші курси один за одним, починаючи з того, що ще не зроблено.",
+    "resetProgressTitle": "Прогрес навчання",
+    "resetProgressButton": "Пройти навчання спочатку",
+    "resetProgressDescription": "Прогрес зберігається в цьому браузері, тож скидається теж тільки тут.",
+    "resetProgressConfirmTitle": "Обнулити прогрес навчання?",
+    "resetProgressConfirmDescription": "Усі курси знову стануть непройденими. Дані компанії це не зачіпає — лише позначки про те, що ви вже вивчили."
   },
   "customers": {
     "customerHeader": "Дані клієнта",

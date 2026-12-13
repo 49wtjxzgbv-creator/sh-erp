@@ -2515,7 +2515,12 @@
     "nudgeStartAll": "Schulung starten",
     "nudgeContinueAll": "Schulung fortsetzen",
     "allCoursesTitle": "Die ganze Schulung am Stück",
-    "allCoursesDescription": "Alle Ihre Kurse nacheinander durchgehen, beginnend bei dem, was noch offen ist."
+    "allCoursesDescription": "Alle Ihre Kurse nacheinander durchgehen, beginnend bei dem, was noch offen ist.",
+    "resetProgressTitle": "Schulungsfortschritt",
+    "resetProgressButton": "Schulung von vorn beginnen",
+    "resetProgressDescription": "Der Fortschritt liegt in diesem Browser und kann deshalb auch nur hier gelöscht werden.",
+    "resetProgressConfirmTitle": "Schulungsfortschritt zurücksetzen?",
+    "resetProgressConfirmDescription": "Alle Kurse gelten wieder als nicht begonnen. Unternehmensdaten bleiben unberührt — nur die Vermerke darüber, was Sie bereits durchlaufen haben."
   },
   "customers": {
     "customerHeader": "Kundendaten",

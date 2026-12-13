@@ -2515,7 +2515,12 @@
     "nudgeStartAll": "Start the training",
     "nudgeContinueAll": "Continue the training",
     "allCoursesTitle": "The whole training, in order",
-    "allCoursesDescription": "Walk through all of your courses one after another, starting where you left off."
+    "allCoursesDescription": "Walk through all of your courses one after another, starting where you left off.",
+    "resetProgressTitle": "Training progress",
+    "resetProgressButton": "Start the training over",
+    "resetProgressDescription": "Progress is kept in this browser, so it can only be cleared here.",
+    "resetProgressConfirmTitle": "Reset the training progress?",
+    "resetProgressConfirmDescription": "Every course goes back to not started. Company data is untouched — only the marks of what you have already been through."
   },
   "customers": {
     "customerHeader": "Customer details",

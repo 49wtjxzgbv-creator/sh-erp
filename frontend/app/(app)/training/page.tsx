@@ -20,7 +20,8 @@ import { useTrainingCleanup } from '@/components/domain/training/training-sandbo
 
 export default function TrainingCenterPage() {
   const t = useTranslations('training');
-  const { courses, startCourse, startEverything, courseProgress, overallProgress } = useTraining();
+  const tc = useTranslations('common');
+  const { courses, startCourse, startEverything, courseProgress, overallProgress, resetProgress } = useTraining();
   const { hasSandboxData, cleanup, isCleaning } = useTrainingCleanup();
 
   const fullCycle = courses.find((c) => c.id === 'full-cycle');
@@ -111,6 +112,45 @@ export default function TrainingCenterPage() {
           })}
         </div>
       </div>
+
+      {/*
+        * Progress is per-browser (localStorage), so this is the only place
+        * it can be cleared from — there is nothing server-side to reset.
+        */}
+      {overallProgress().done > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('resetProgressTitle')}</CardTitle>
+            <CardDescription>{t('resetProgressDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  {t('resetProgressButton')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent size="sm">
+                <DialogHeader>
+                  <DialogTitle>{t('resetProgressConfirmTitle')}</DialogTitle>
+                  <DialogDescription>{t('resetProgressConfirmDescription')}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline">{tc('cancel')}</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button variant="destructive" onClick={resetProgress}>
+                      {t('resetProgressButton')}
+                    </Button>
+                  </DialogClose>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </CardContent>
+        </Card>
+      )}
 
       {hasSandboxData && (
         <Card>

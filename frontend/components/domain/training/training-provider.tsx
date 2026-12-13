@@ -32,6 +32,8 @@ interface TrainingContextValue {
   back: () => void;
   exit: () => void;
   restartCourse: (courseId: string) => void;
+  /** Forget every course's progress — «почати навчання спочатку». */
+  resetProgress: () => void;
   courseProgress: (courseId: string) => { done: number; total: number };
   overallProgress: () => { done: number; total: number };
   hasSeenWelcome: boolean;
@@ -103,6 +105,18 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
     },
     [progress, persist, startCourse],
   );
+
+  /*
+   * Progress lives in this browser's localStorage, not on the server
+   * (see PROGRESS_KEY) — so "reset her training" can only ever mean
+   * "reset it here". This is that button's engine.
+   */
+  const resetProgress = useCallback(() => {
+    persist({});
+    setActiveCourseId(null);
+    setRunEverything(false);
+    setActiveStepIndex(0);
+  }, [persist]);
 
   const markCurrentDone = useCallback(() => {
     if (!activeCourse || !activeStep) return;
@@ -221,6 +235,7 @@ export function TrainingProvider({ courses, children }: { courses: TrainingCours
       back,
       exit,
       restartCourse,
+      resetProgress,
       courseProgress,
       overallProgress,
       hasSeenWelcome,

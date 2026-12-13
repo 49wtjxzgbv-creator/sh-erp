@@ -107,6 +107,24 @@ describe('TrainingProvider', () => {
     expect(state()).toBe('b:b1');
   });
 
+  /**
+   * "обнули пройдення навчання у комірника" (2026-12-13). Progress is
+   * per-browser localStorage, so this button is the only way there is.
+   */
+  it('forgets every course when the progress is reset', () => {
+    act(() => api.startCourse('a'));
+    act(() => api.next());
+    act(() => api.next());
+    expect(api.overallProgress().done).toBe(2);
+
+    act(() => api.resetProgress());
+
+    expect(api.overallProgress().done).toBe(0);
+    expect(api.courseProgress('a')).toEqual({ done: 0, total: 2 });
+    expect(state()).toBe('none:none');
+    expect(localStorage.getItem('sh-erp-training-progress')).toBe('{}');
+  });
+
   it('leaving mid-run stops the chain rather than jumping to the next course', () => {
     act(() => api.startEverything());
     act(() => api.exit());

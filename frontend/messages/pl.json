@@ -2515,7 +2515,12 @@
     "nudgeStartAll": "Rozpocznij szkolenie",
     "nudgeContinueAll": "Kontynuuj szkolenie",
     "allCoursesTitle": "Całe szkolenie po kolei",
-    "allCoursesDescription": "Przejdź wszystkie swoje kursy jeden po drugim, zaczynając od tego, czego jeszcze nie zrobiono."
+    "allCoursesDescription": "Przejdź wszystkie swoje kursy jeden po drugim, zaczynając od tego, czego jeszcze nie zrobiono.",
+    "resetProgressTitle": "Postęp szkolenia",
+    "resetProgressButton": "Zacznij szkolenie od nowa",
+    "resetProgressDescription": "Postęp zapisywany jest w tej przeglądarce, więc skasować go można tylko tutaj.",
+    "resetProgressConfirmTitle": "Wyzerować postęp szkolenia?",
+    "resetProgressConfirmDescription": "Wszystkie kursy wrócą do stanu nierozpoczętych. Danych firmy to nie dotyczy — tylko oznaczeń, co już przerobiono."
   },
   "customers": {
     "customerHeader": "Dane klienta",
