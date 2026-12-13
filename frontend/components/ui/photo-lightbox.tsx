@@ -65,15 +65,47 @@ export function PhotoLightbox({ src, alt = '', onClose }: PhotoLightboxProps) {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
-    function onDocumentClick(e: MouseEvent) {
+    /*
+     * Closes on POINTERDOWN, and swallows the click that gesture will
+     * produce (2026-12-13 — "коли натискаєш не на хрестик а під фото і
+     * потрапляє курсор на якусь кнопку чи список виробів під фото то
+     * воно закриває фото але і робить дію та що під фото").
+     *
+     * Closing on the click itself was the bug: this element unmounts
+     * during that very event, and the browser then applies the click's
+     * default action against what is under the cursor NOW — the row, the
+     * button, whatever the photo had been covering. Reproduced before
+     * fixing: a click on the backdrop over a line both closed the photo
+     * and unticked that line.
+     *
+     * Capture phase, as before — a bubble-phase document listener here is
+     * unreliable, see the 2026-08-13 incident in this file's header.
+     */
+    function onDocumentPointerDown(e: PointerEvent) {
       if (imgRef.current && e.target instanceof Node && imgRef.current.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      // One shot: the click this pointerdown is about to produce belongs
+      // to the act of closing and must reach nothing at all.
+      function swallowClick(ev: Event) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        document.removeEventListener('click', swallowClick, true);
+      }
+      document.addEventListener('click', swallowClick, true);
+      // If no click follows (a drag, a cancelled gesture), disarm quickly:
+      // 150ms is far longer than the click that is already on its way and
+      // far shorter than anyone's next deliberate click.
+      setTimeout(() => document.removeEventListener('click', swallowClick, true), 150);
+
       onClose();
     }
     document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('click', onDocumentClick, true);
+    document.addEventListener('pointerdown', onDocumentPointerDown, true);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('click', onDocumentClick, true);
+      document.removeEventListener('pointerdown', onDocumentPointerDown, true);
     };
   }, [onClose]);
 
@@ -83,7 +115,20 @@ export function PhotoLightbox({ src, alt = '', onClose }: PhotoLightboxProps) {
       // — this can be opened by clicking a photo inside an already-open Dialog
       // (e.g. a document/photo picker), and must never end up stacked
       // underneath that dialog's own overlay.
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
+      /*
+       * `pointer-events-auto` is the load-bearing part, not decoration
+       * (2026-12-13 — "натискаєш не на хрестик а під фото і потрапляє
+       * курсор на якусь кнопку... воно закриває фото але і робить дію").
+       *
+       * A modal Radix Dialog sets `pointer-events: none` on <body> and
+       * re-enables it only inside its own content. This viewer portals to
+       * <body>, so it inherited that and became INVISIBLE to the mouse:
+       * every click went straight through to whatever the photo was
+       * covering. Traced, not guessed — a pointerdown at the very centre
+       * of the photo reported the dialog's filter row as its target while
+       * the image's own rect contained that exact point.
+       */
+      className="pointer-events-auto fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
       role="dialog"
       aria-modal="true"
       // Lets an enclosing Dialog recognise clicks that belong to this
