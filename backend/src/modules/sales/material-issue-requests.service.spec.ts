@@ -76,6 +76,29 @@ describe('MaterialIssueRequestsService', () => {
     });
 
     /**
+     * The payload shape, not just its numbers (2026-12-13). Every нова
+     * заявка failed in production with Prisma's
+     * `Unknown argument 'companyId'` because each nested line carried a
+     * companyId of its own. MaterialIssueRequestLine reaches its request
+     * through the composite relation `[companyId, requestId]`, so Prisma
+     * takes both from the parent and refuses to be told them — and being
+     * told them made it reject the tenant extension's own top-level
+     * companyId too.
+     *
+     * A mocked Prisma cannot reproduce that (it accepts anything), which
+     * is exactly how it shipped. This test locks the shape; the real
+     * create was run against a throwaway Postgres before the fix landed.
+     */
+    it('never stamps companyId onto the nested lines — Prisma takes it from the parent', async () => {
+      await service.createForOrder(user, 'ord1');
+
+      const created = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data;
+      for (const line of created.lines.create) {
+        expect(line).not.toHaveProperty('companyId');
+      }
+    });
+
+    /**
      * The reason this subtraction exists: forming a second document after
      * a partial handover must ask for the REMAINDER. Without it the
      * storekeeper is sent to fetch the same material twice.

@@ -127,7 +127,26 @@ export class MaterialIssueRequestsService {
         number,
         comment: comment ?? null,
         createdById: user.userId,
-        lines: { create: lines.map((line) => ({ ...line, companyId: user.companyId })) },
+        /*
+         * No `companyId` on the nested lines, and that is not an
+         * oversight (2026-12-13 — the button threw
+         * `Unknown argument 'companyId'` for everyone, so no заявка
+         * could ever be created).
+         *
+         * MaterialIssueRequestLine reaches its request through the
+         * composite relation `[companyId, requestId]`, so in a nested
+         * create Prisma takes BOTH of those from the parent row and
+         * rejects the generated type that would let you pass them
+         * yourself. Stamping companyId here — which every other create
+         * in this codebase does, because the tenant extension only
+         * stamps the TOP-LEVEL payload — is what made Prisma fall back
+         * to the checked input variant and reject the tenant
+         * extension's own, perfectly valid, top-level companyId.
+         *
+         * The row still gets the right companyId: it comes from the
+         * parent request. There is a test on exactly that below.
+         */
+        lines: { create: lines },
       } as never,
       include: { lines: true },
     });
