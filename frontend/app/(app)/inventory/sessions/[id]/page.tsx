@@ -28,7 +28,25 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { RequirePermission } from '@/components/domain/auth/require-permission';
+import { cn } from '@/lib/utils';
 
+/**
+ * Один сеанс інвентаризації — the counting sheet itself.
+ *
+ * Rebuilt 2026-12-13 ("у інвентаризації не розумію пунктів фактично і
+ * пораховано, там пробіли, і пункт дії він редагується"). It had three
+ * columns describing one fact: «Фактично» showed the saved number,
+ * «Пораховано» showed a tick that meant nothing more than "Фактично is
+ * filled in", and the field you actually typed into lived under
+ * «Дії» — so the column you read and the column you wrote were
+ * different ones, and two of the three were blank until you got there.
+ *
+ * Now there is one «Фактично» column, and it IS the input — the same
+ * type-and-leave editing as Комірка and Кількість on Залишки. What the
+ * sheet gains instead is the number nobody could see before:
+ * «Розходження», фактично minus очікувано, which is the entire reason
+ * the count exists and what the closing movement will be.
+ */
 export default function InventorySessionDetailPage() {
   const params = useParams<{ id: string }>();
   const t = useTranslations('inventory');
@@ -48,21 +66,36 @@ export default function InventorySessionDetailPage() {
   const { data: productsById } = useProductsByIds(productIds);
   const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
 
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [savingProductId, setSavingProductId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completeResult, setCompleteResult] = useState<number | null>(null);
 
   const isOpen = session?.status === 'IN_PROGRESS';
 
-  async function handleCount(productId: string) {
-    const value = drafts[productId];
-    if (value === undefined || value === '') return;
+  /** Counted vs. left to count, and how many disagree with the shelf. */
+  const progress = useMemo(() => {
+    const rows = items ?? [];
+    const counted = rows.filter((i) => i.counted).length;
+    const discrepancies = rows.filter((i) => i.counted && Number(i.actualQty ?? 0) !== Number(i.expectedQty)).length;
+    return { total: rows.length, counted, discrepancies };
+  }, [items]);
+
+  async function handleCount(productId: string, raw: string) {
+    const value = raw.trim();
+    if (value === '') return;
+    const actualQty = Number(value);
+    if (!Number.isFinite(actualQty) || actualQty < 0) {
+      setError(tc('error'));
+      return;
+    }
     setError(null);
+    setSavingProductId(productId);
     try {
-      await recordCount.mutateAsync({ productId, actualQty: Number(value) });
-      setDrafts((d) => ({ ...d, [productId]: '' }));
+      await recordCount.mutateAsync({ productId, actualQty });
     } catch (err) {
       setError(apiErrorMessage(err, tc('error')));
+    } finally {
+      setSavingProductId(null);
     }
   }
 
@@ -111,6 +144,17 @@ export default function InventorySessionDetailPage() {
         )}
       </div>
 
+      {items && items.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t('sessionProgress', { counted: progress.counted, total: progress.total })}
+          {progress.discrepancies > 0 && (
+            <span className="ml-2 font-medium text-destructive">
+              {t('sessionDiscrepancies', { count: progress.discrepancies })}
+            </span>
+          )}
+        </p>
+      )}
+
       {completeResult !== null && (
         <p className="text-sm text-success">
           {t('discrepanciesReconciled')}: {completeResult}
@@ -125,22 +169,21 @@ export default function InventorySessionDetailPage() {
             <TableHead>{tCatalog('photo')}</TableHead>
             <TableHead>{tCatalog('article')}</TableHead>
             <TableHead>{tCatalog('name')}</TableHead>
-            <TableHead>{t('expectedQty')}</TableHead>
-            <TableHead>{t('actualQty')}</TableHead>
-            <TableHead>{t('counted')}</TableHead>
-            {isOpen && <TableHead>{tc('actions')}</TableHead>}
+            <TableHead numeric>{t('expectedQty')}</TableHead>
+            <TableHead numeric>{t('actualQty')}</TableHead>
+            <TableHead numeric>{t('varianceQty')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {isLoading ? (
             <TableRow>
-              <TableCell colSpan={8} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
                 {tc('loading')}
               </TableCell>
             </TableRow>
           ) : !items || items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={8} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
                 {tc('noResults')}
               </TableCell>
             </TableRow>
@@ -155,30 +198,50 @@ export default function InventorySessionDetailPage() {
                 </TableCell>
                 <TableCell>{product?.article ?? '—'}</TableCell>
                 <TableCell>{product?.name ?? item.productId}</TableCell>
-                <TableCell>{item.expectedQty}</TableCell>
-                <TableCell>{item.actualQty ?? '—'}</TableCell>
-                <TableCell>{item.counted ? '✓' : '—'}</TableCell>
-                {isOpen && (
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Input
-                        type="number"
-                        step="any"
-                        className="w-24"
-                        value={drafts[item.productId] ?? ''}
-                        onChange={(e) => setDrafts((d) => ({ ...d, [item.productId]: e.target.value }))}
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={recordCount.isPending}
-                        onClick={() => handleCount(item.productId)}
-                      >
-                        {tc('save')}
-                      </Button>
-                    </div>
-                  </TableCell>
-                )}
+                <TableCell numeric className="tabular-nums">{item.expectedQty}</TableCell>
+                <TableCell numeric>
+                  {isOpen ? (
+                    <Input
+                      // Uncontrolled and keyed on the SAVED value: after a
+                      // save + refetch a defaultValue input would otherwise
+                      // keep showing whatever was typed over it. Same
+                      // pattern as the Комірка cell on Залишки.
+                      key={`${item.productId}-${item.actualQty ?? ''}`}
+                      type="number"
+                      step="any"
+                      min={0}
+                      defaultValue={item.actualQty ?? ''}
+                      placeholder={t('actualQtyPlaceholder')}
+                      className={cn('h-8 w-24 text-right', savingProductId === item.productId && 'opacity-50')}
+                      onBlur={(e) => {
+                        if (e.target.value.trim() === String(item.actualQty ?? '')) return;
+                        handleCount(item.productId, e.target.value);
+                      }}
+                      // Enter saves without reaching for the mouse — a
+                      // whole sheet gets typed one row after another.
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                      }}
+                    />
+                  ) : (
+                    <span className="tabular-nums">{item.actualQty ?? '—'}</span>
+                  )}
+                </TableCell>
+                <TableCell numeric>
+                  {item.counted ? (
+                    (() => {
+                      const variance = Number(item.actualQty ?? 0) - Number(item.expectedQty);
+                      if (variance === 0) return <span className="text-muted-foreground">0</span>;
+                      return (
+                        <span className={cn('font-medium tabular-nums', variance > 0 ? 'text-success' : 'text-destructive')}>
+                          {variance > 0 ? `+${variance}` : variance}
+                        </span>
+                      );
+                    })()
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </TableCell>
               </TableRow>
               );
             })
