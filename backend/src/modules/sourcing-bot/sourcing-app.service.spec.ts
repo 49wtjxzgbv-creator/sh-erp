@@ -87,7 +87,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.items[0]).toMatchObject({ id: 'p1', article: '0013', supplierCount: 2, weightKg: 1.5 });
       expect(result.items[0].prices).toEqual([
         { field: 'germanPriceExclVat', icon: '🇩🇪', label: 'DE без ПДВ', value: 10 },
-        { field: 'sellPriceEur', icon: '💰', label: 'Наша ціна продажу', value: 15 },
+        { field: 'sellPriceEur', icon: '💰', label: 'Наша собівартість', value: 15 },
       ]);
     });
 

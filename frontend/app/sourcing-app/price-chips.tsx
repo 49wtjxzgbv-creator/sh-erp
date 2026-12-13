@@ -35,10 +35,10 @@ const PRICE_LABEL: Record<string, string> = {
   germanPriceInclVat: 'DE з ПДВ',
   localPriceExclVat: 'UA',
   localPriceInclVat: 'UA з ПДВ',
-  sellPriceEur: 'Ціна',
+  sellPriceEur: 'Собівартість',
 };
 
-/** Which figure a list row leads with, best first: our own selling price, else the German benchmark, else whatever exists. */
+/** Which figure a list row leads with, best first: our own cost, else the German benchmark, else whatever exists. */
 const COMPACT_PRIORITY = ['sellPriceEur', 'germanPriceExclVat', 'germanPriceInclVat', 'localPriceExclVat', 'localPriceInclVat'];
 
 function label(entry: PriceEntry): string {

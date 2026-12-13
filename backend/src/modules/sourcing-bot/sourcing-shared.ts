@@ -6,7 +6,7 @@ export const PRICE_FIELDS = [
   { field: 'germanPriceInclVat' as const, icon: '🇩🇪', label: 'DE з ПДВ' },
   { field: 'localPriceExclVat' as const, icon: '🇺🇦', label: 'UA без ПДВ' },
   { field: 'localPriceInclVat' as const, icon: '🇺🇦', label: 'UA з ПДВ' },
-  { field: 'sellPriceEur' as const, icon: '💰', label: 'Наша ціна продажу' },
+  { field: 'sellPriceEur' as const, icon: '💰', label: 'Наша собівартість' },
 ];
 export type PriceField = (typeof PRICE_FIELDS)[number]['field'];
 

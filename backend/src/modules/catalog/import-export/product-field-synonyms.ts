@@ -69,7 +69,10 @@ export const FIELD_SYNONYMS: Record<string, string[]> = {
   localPriceInclVat: ['ціна наша з пдв', 'цена наша с ндс', 'local price incl vat', 'постачальник 1 з пдв', 'ціна1'],
   germanPriceExclVat: ['ціна німецька без пдв', 'ціна німеччина без пдв', 'цена немецкая без ндс', 'german price excl vat', 'постачальник 2 без пдв'],
   germanPriceInclVat: ['ціна німецька з пдв', 'ціна німеччина', 'цена немецкая', 'german price', 'постачальник 2', 'ціна2'],
-  sellPriceEur: ['ціна продажу', 'цена продажи', 'sell price', 'selling price', 'ціна реалізації'],
+  // «Собівартість» since 2026-12-13 — the field was always this app's own
+  // cost basis and the old label just read as something else. Both headers
+  // keep importing, so spreadsheets written either way still load.
+  sellPriceEur: ['собівартість', 'себестоимость', 'cost', 'unit cost', 'ціна продажу', 'цена продажи', 'sell price', 'selling price', 'ціна реалізації'],
   weightPerUnitKg: ['вага за од', 'вага за одиницю', 'вес за ед', 'weight per unit', 'вага'],
   warrantyMonths: ['термін гарантії', 'срок гарантии', 'warranty', 'гарантія'],
   status: ['статус', 'status'],
