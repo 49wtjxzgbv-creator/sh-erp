@@ -23,6 +23,7 @@ import { RecordMovementDialog } from '@/components/domain/inventory/record-movem
 import { ReceiveStockDialog } from '@/components/domain/inventory/receive-stock-dialog';
 import { MoveStockDialog } from '@/components/domain/inventory/move-stock-dialog';
 import { ALL, NONE, FacetFilter, matchesFacet, type FacetOption } from '@/components/domain/inventory/facet-filter';
+import { CATEGORY_LIST_ID, PRODUCT_GROUP_LIST_ID, ProductFacetCell } from '@/components/domain/inventory/product-facet-cell';
 import { ReservationBreakdownPopover } from '@/components/domain/inventory/reservation-breakdown-popover';
 import { ShortageBreakdownPopover } from '@/components/domain/inventory/shortage-breakdown-popover';
 import { LearnThisButton } from '@/components/domain/training/learn-this-button';
@@ -112,7 +113,8 @@ export default function StockLevelsPage() {
   const [movementOpen, setMovementOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
-  const [savingCell, setSavingCell] = useState<string | null>(null);
+  // Keyed `${productId}:${field}` — three editable fields per row now.
+  const [savingField, setSavingField] = useState<string | null>(null);
   const [savingQty, setSavingQty] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(loadHiddenColumns);
@@ -198,6 +200,31 @@ export default function StockLevelsPage() {
     });
   }, [levels, productsById, search]);
 
+  /*
+   * Every value already in use, for the datalists behind the editable
+   * cells. Taken from the loaded products rather than from the facet
+   * options, which are narrowed by whatever filter is active — the
+   * suggestion list must offer the whole vocabulary, not the current
+   * slice of it.
+   */
+  const categoryValues = useMemo(() => {
+    const set = new Set<string>();
+    for (const id of productIds) {
+      const value = productsById?.get(id)?.category?.trim();
+      if (value) set.add(value);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'uk'));
+  }, [productIds, productsById]);
+
+  const productGroupValues = useMemo(() => {
+    const set = new Set<string>();
+    for (const id of productIds) {
+      const value = productsById?.get(id)?.productGroup?.trim();
+      if (value) set.add(value);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'uk'));
+  }, [productIds, productsById]);
+
   const categoryOptions = useMemo(
     () =>
       buildFacetOptions(searchedLevels, productsById, (p) => p.category, (p) => p.productGroup, productGroup, category, {
@@ -225,22 +252,31 @@ export default function StockLevelsPage() {
     });
   }, [searchedLevels, productsById, category, productGroup]);
 
-  // `cell` ("Комірка" — bin/shelf location) lives on `Product`, not per
-  // warehouse (schema.prisma), so editing it here is a plain
-  // `PATCH /products/:id` — the same field the Catalog grid already edits.
-  // Invalidating the `products` query family (not just this page's own
-  // `products/batch` cache) is what makes the edit show up everywhere else
-  // that reads it (Catalog grid, product detail page), not just here.
-  async function saveCell(productId: string, value: string) {
+  /*
+   * `cell` ("Комірка"), `category` and `productGroup` all live on
+   * `Product`, not per warehouse (schema.prisma), so editing them here
+   * is a plain `PATCH /products/:id` — the same fields the Catalog grid
+   * already edits. Invalidating the `products` query family (not just
+   * this page's own `products/batch` cache) is what makes the edit show
+   * up everywhere else that reads it (Catalog grid, product detail
+   * page), not just here.
+   *
+   * Category/group became editable here on 2026-12-13 ("зроби
+   * можливість прямо в складі у списку змінювати категорію і товарну
+   * групу"): with 228 products carrying no category, the place where
+   * someone notices that is the warehouse list, and sending them to the
+   * catalogue card for a one-word fix is how it stays unfixed.
+   */
+  async function saveProductField(productId: string, field: 'cell' | 'category' | 'productGroup', value: string) {
     setRowError(null);
-    setSavingCell(productId);
+    setSavingField(`${productId}:${field}`);
     try {
-      await updateProduct(productId, { cell: value });
+      await updateProduct(productId, { [field]: value });
       qc.invalidateQueries({ queryKey: ['products'] });
     } catch (err) {
       setRowError(apiErrorMessage(err, tc('error')));
     } finally {
-      setSavingCell(null);
+      setSavingField(null);
     }
   }
 
@@ -311,63 +347,62 @@ export default function StockLevelsPage() {
               key={`${row.original.productId}-${product?.cell ?? ''}`}
               defaultValue={product?.cell ?? ''}
               disabled={!product || !canWriteProducts}
-              className={cn('h-8 w-28', savingCell === row.original.productId && 'opacity-50')}
+              className={cn('h-8 w-28', savingField === `${row.original.productId}:cell` && 'opacity-50')}
               onClick={(e) => e.stopPropagation()}
               onBlur={(e) => {
                 if (!product || e.target.value === (product.cell ?? '')) return;
-                saveCell(product.id, e.target.value);
+                saveProductField(product.id, 'cell', e.target.value);
               }}
             />
           );
         },
       },
       /*
-       * Visible columns, not just filters: the point of "відфільтрувати по
-       * категорії" is lost if a row never shows which category it is in.
-       * Clicking the value filters by it — the fastest way to say "show me
-       * the rest of these", and it needs no explaining.
+       * Visible AND editable (2026-12-13). Read-only, these answer "what
+       * is this row grouped under"; with `products:write` they are the
+       * fastest place in the app to fill a missing category in, because
+       * it is the screen where the gap is noticed.
+       *
+       * A plain input with a `datalist`, not a select: the existing
+       * values are offered as suggestions, and a genuinely new category
+       * can still be typed. `category`/`productGroup` are free text on
+       * Product — a closed list here would be a rule the data model does
+       * not actually have.
+       *
+       * Without the permission the value stays a button that filters the
+       * list by itself, which is what it was before.
        */
       {
         id: 'category',
         accessorFn: (row) => row.productId,
         header: tCatalog('category'),
-        cell: ({ getValue }) => {
-          const value = productsById?.get(getValue() as string)?.category?.trim();
-          if (!value) return <span className="text-muted-foreground">—</span>;
-          return (
-            <button
-              type="button"
-              className="text-left underline-offset-2 hover:underline"
-              onClick={(e) => {
-                e.stopPropagation();
-                setCategory(value);
-              }}
-            >
-              {value}
-            </button>
-          );
-        },
+        cell: ({ row }) => (
+          <ProductFacetCell
+            product={productsById?.get(row.original.productId)}
+            field="category"
+            listId={CATEGORY_LIST_ID}
+            editable={canWriteProducts}
+            saving={savingField === `${row.original.productId}:category`}
+            onSave={saveProductField}
+            onFilter={setCategory}
+          />
+        ),
       },
       {
         id: 'productGroup',
         accessorFn: (row) => row.productId,
         header: tCatalog('productGroup'),
-        cell: ({ getValue }) => {
-          const value = productsById?.get(getValue() as string)?.productGroup?.trim();
-          if (!value) return <span className="text-muted-foreground">—</span>;
-          return (
-            <button
-              type="button"
-              className="text-left underline-offset-2 hover:underline"
-              onClick={(e) => {
-                e.stopPropagation();
-                setProductGroup(value);
-              }}
-            >
-              {value}
-            </button>
-          );
-        },
+        cell: ({ row }) => (
+          <ProductFacetCell
+            product={productsById?.get(row.original.productId)}
+            field="productGroup"
+            listId={PRODUCT_GROUP_LIST_ID}
+            editable={canWriteProducts}
+            saving={savingField === `${row.original.productId}:productGroup`}
+            onSave={saveProductField}
+            onFilter={setProductGroup}
+          />
+        ),
       },
       {
         accessorKey: 'warehouseId',
@@ -428,7 +463,7 @@ export default function StockLevelsPage() {
           ),
       },
     ],
-    [t, tCatalog, warehouseName, productsById, photosByProduct, savingCell, savingQty, canWriteProducts, canAdjustStock],
+    [t, tCatalog, warehouseName, productsById, photosByProduct, savingField, savingQty, canWriteProducts, canAdjustStock, categoryValues, productGroupValues],
   );
 
   return (
@@ -492,6 +527,21 @@ export default function StockLevelsPage() {
       )}
 
       {rowError && <p className="text-sm text-destructive">{rowError}</p>}
+
+      {canWriteProducts && (
+        <>
+          <datalist id={CATEGORY_LIST_ID}>
+            {categoryValues.map((value) => (
+              <option key={value} value={value} />
+            ))}
+          </datalist>
+          <datalist id={PRODUCT_GROUP_LIST_ID}>
+            {productGroupValues.map((value) => (
+              <option key={value} value={value} />
+            ))}
+          </datalist>
+        </>
+      )}
 
       <div data-tour="inventory-levels-table">
         <DataTable columns={columns} data={filteredLevels} isLoading={isLoading} hiddenColumnIds={hiddenColumns} />
