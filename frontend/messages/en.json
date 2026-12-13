@@ -2685,5 +2685,563 @@
     "searchMatchCount": "{current} of {total}",
     "searchNoResults": "No results",
     "toolAddImage": "Add photo"
+  },
+  "trainingCourses": {
+    "step": {
+      "catalog-open-new": {
+        "title": "Creating a product",
+        "what": "A product is any catalogue entry: a finished item, a material or a component. In SH ERP it is one and the same entity — what it is for is decided by where you use it (as a material in a BOM, or as an item in an order).",
+        "why": "The catalogue is the foundation for BOMs, stock, purchasing and orders."
+      },
+      "catalog-form-fields": {
+        "title": "Article and name",
+        "what": "Article and name are required. Everything else (unit, category, prices, weight) is optional and filled in as needed.",
+        "why": "The article is the product's unique identifier across the whole system: it is how the product is found in BOMs, purchases and stock."
+      },
+      "catalog-practice-create": {
+        "title": "Create a test product",
+        "what": "Try it yourself: fill in a name and an article, then save.",
+        "why": "The best way to understand a form is to fill it with real data.",
+        "instruction": "Enter the name «[Training] Test product», any article (e.g. TRAIN-001), pick a unit and press «Save»."
+      },
+      "bom-open-new": {
+        "title": "A specification (BOM) IS the «item»",
+        "what": "What a customer actually orders in SH ERP is a specification (Assembly), not a catalogue product. A specification has its own composition (BOM) — the products, materials or nested specifications it is built from.",
+        "why": "Without a BOM you can neither cost the item, nor check material availability, nor hand it to production."
+      },
+      "bom-components-tab": {
+        "title": "Adding materials to a BOM",
+        "what": "On the «Specification» (Components) tab you add rows: a product or a nested specification plus the quantity per unit of the item.",
+        "why": "This is what the system costs the item from, and what it checks the warehouse against."
+      },
+      "bom-availability-tab": {
+        "title": "Checking availability and cost",
+        "what": "The «Cost» tab prices the item from its BOM rows; the «Availability» tab checks whether the warehouse holds enough material for a given quantity — and from there you can produce a batch straight from the BOM, separately from production orders.",
+        "why": "It shows the real cost and the shortage risk before anything goes to production."
+      },
+      "inventory-levels": {
+        "title": "Stock levels",
+        "what": "The «Stock» table shows the real quantity of every product in every warehouse — the quantity can be edited right in the table.",
+        "why": "This is what production and sales see when they check whether there is enough material."
+      },
+      "inventory-record-movement": {
+        "title": "Stock movement",
+        "what": "The «Stock movement» button opens the form for a receipt, a write-off, a correction or a defect — every movement is recorded in the history with a date and an author.",
+        "why": "Every change of quantity must be traceable — that is what stock accounting is."
+      },
+      "client-is-a-field": {
+        "title": "The order's customer",
+        "what": "SH ERP has no separate «Customer» card — the customer's name is typed straight into a field on the order form.",
+        "why": "Worth knowing up front: do not look for a «Customers» section in the menu, there isn't one, and that is not a bug."
+      },
+      "sales-open-new": {
+        "title": "Creating an order",
+        "what": "A customer order is a header (customer, deadline, priority, planned dates) plus rows, each row being a specific specification (item) and a quantity.",
+        "why": "The order is the entry point of the whole production cycle: production, purchasing and shipping all follow from it."
+      },
+      "sales-planned-dates": {
+        "title": "Planned dates",
+        "what": "Planned dates (start, finish, shipping, delivery) are entered right here, on the order or on its row — there is no separate «planning» screen.",
+        "why": "These dates are what the Planner later shows as the planned layer, as opposed to actual progress."
+      },
+      "sales-practice-create": {
+        "title": "Create a test order",
+        "what": "Try it yourself: enter a customer, add one row with any specification, and save.",
+        "why": "A real order is the best way to see how the header and the rows relate.",
+        "instruction": "Enter the customer «[Training] Test customer», add one row (pick any specification and quantity) and press «Create»."
+      },
+      "give-to-production-button": {
+        "title": "Handing over to production",
+        "what": "On the order card every row has a «Send to production» button — it creates a production batch for a given quantity (you can send it in parts). There is also «Send everything to production» for the whole order at once.",
+        "why": "This is the border between sales and production — the first production batch appears exactly here."
+      },
+      "production-order-created": {
+        "title": "A production batch",
+        "what": "A production batch (Production Order) is what the «Send to production» button just created — or what you create directly on the «New production» page for internal needs, with no order behind it.",
+        "why": "The batch is the unit that is then moved through the production stages."
+      },
+      "production-start": {
+        "title": "Starting production",
+        "what": "The «Start production» button checks material availability, freezes the cost and immediately creates every finished-good unit with the status «In stock» — before a single stage has been passed.",
+        "why": "This order matters: finished goods exist in the system right after the start, not after the last stage — the stages only track the real progress of making them."
+      },
+      "stages-catalogue": {
+        "title": "The production stage catalogue",
+        "what": "Stages (e.g. Preparation, Machining, Welding, Inspection) are configured once for the whole company on the «Stages» page — they can be added, reordered and deleted.",
+        "why": "It is the same list of stages that every production batch and the Planner then show."
+      },
+      "stages-advance": {
+        "title": "Moving a batch through the stages",
+        "what": "The batch card has one «Next stage» button: it records the moment of the transition and moves the batch along the queue of stages; on the last stage the batch completes automatically.",
+        "why": "Every transition is stamped with a time — that is the real progress of production."
+      },
+      "planner-overview": {
+        "title": "The Planner — the dispatch centre",
+        "what": "The Planner is not a calendar but a production board: the rows are the real production stages (plus Purchasing and Shipping), and the cards are batches, placed and sized by real dates.",
+        "why": "This is the main screen where all production is visible at once — who is stuck where, what is overdue, what is missing."
+      },
+      "planner-kpi": {
+        "title": "KPIs and problems",
+        "what": "The KPI panel at the top shows how many orders/items/batches are in progress and how many of them are at risk. The «Problem dispatcher» lists every concrete finding (missing material, overdue purchase, deadline risk).",
+        "why": "That is how you find what is actually blocking production in seconds, instead of opening every order by hand."
+      },
+      "planner-drilldown": {
+        "title": "From a problem to the batch",
+        "what": "Clicking a problem in the list goes straight to the matching order or production batch — clicking any card on the board does the same.",
+        "why": "Seeing a problem is not enough; one click has to take you where it can be solved."
+      },
+      "planner-scales": {
+        "title": "Scales: Day → Year",
+        "what": "The Day/Week/Month/Quarter/Year switches change the scale of the same board — these are not separate calendars but one plan, zoomed in or out.",
+        "why": "Day is for planning to the hour; Year is for seeing the production load ahead."
+      },
+      "procurement-open-new": {
+        "title": "A purchase order",
+        "what": "A purchase is a supplier (a real one from the directory, or just a name), plus rows with products, quantities and expected prices.",
+        "why": "This is what closes the material shortage that the Planner or a BOM availability check reported."
+      },
+      "procurement-practice-create": {
+        "title": "Create a test purchase",
+        "what": "Try it yourself: pick a supplier (or type a name), add one row and save.",
+        "why": "A real purchase is the shortest way to understand how supplier-order rows relate to stock.",
+        "instruction": "Enter the supplier «[Training] Test supplier», add one row with any product and quantity, press «Create». Note: purchases cannot be deleted or cancelled in SH ERP — this test purchase stays in the system (like any real one) and «Clear training data» will not remove it."
+      },
+      "procurement-receive": {
+        "title": "Receiving materials",
+        "what": "The purchase card has «received now» and «actual price» fields on every row; the «Receive delivery» button posts a real «Receipt» stock movement.",
+        "why": "This is where material physically arrives in the warehouse — until this moment the purchase is only «on the way»."
+      },
+      "finished-goods-list": {
+        "title": "Finished goods",
+        "what": "Every finished-good unit has its own serial number, a status («In stock», «Shipped», «Used», «For rework», «Defective») and a quality-control history.",
+        "why": "A reminder: these records exist from the moment production starts (see the «Production batches» course), no matter which stage the batch is on now."
+      },
+      "finished-goods-qc": {
+        "title": "Quality control (QC)",
+        "what": "The unit card carries an inspection checklist, an «Accepted»/«For rework» result and a comment.",
+        "why": "It is the formal record that the item has been checked and is ready to ship."
+      },
+      "shipments-open-new": {
+        "title": "Shipping",
+        "what": "A new shipment is a carrier, a waybill, and specific finished-good units (only those «In stock») picked from the list.",
+        "why": "Shipping is what moves finished goods from «in stock» to «with the customer»."
+      },
+      "shipments-deliver": {
+        "title": "Mark as delivered",
+        "what": "The shipment card has a «Mark as delivered» button that records the fact of delivery.",
+        "why": "This is the shipment's final status — after it nothing can be changed."
+      },
+      "order-complete-button": {
+        "title": "Completing an order",
+        "what": "«Complete order» on the order card is an entirely manual action: the system does not check by itself whether everything has been shipped. It is a deliberate decision by a person.",
+        "why": "Worth being honest about: completing an order and shipping it in full are two independent acts, not one automatic sequence."
+      },
+      "load-plan-open": {
+        "title": "The truck load plan",
+        "what": "The customer order card has a «Load plan» button: it automatically arranges all of the order's items across trucks of the chosen transport type, in real 3D.",
+        "why": "It shows how many trucks are really needed and how each one is loaded — before the shipment."
+      },
+      "load-plan-add-item": {
+        "title": "Cargo that is not on the order",
+        "what": "«+ Add item» puts something into the plan that the order itself does not contain: either a real catalogue item (with its own quantity), or a completely free-form box — just type a name, dimensions and weight by hand.",
+        "why": "A real truck often also carries pallets, packaging or accompanying parts — not only what the order has rows for."
+      },
+      "load-plan-views": {
+        "title": "Top view and a printed instruction",
+        "what": "The 3D / Top / Side switch gives a flat diagram instead of the 3D scene; «Print instruction» produces a document for printing — the loading diagram, the order by level and the recommended number of straps per truck.",
+        "why": "A sheet of paper is easier for a loader or a driver than a laptop with a 3D scene."
+      },
+      "load-plan-drag": {
+        "title": "Dragging a box by hand",
+        "what": "Any box in 3D can be grabbed with the mouse and dragged to where it really belongs — the system remembers that position. Double-clicking a box that was placed by hand (it has a blue outline) returns it to automatic placement.",
+        "why": "The automatic layout is only a starting proposal; the last word belongs to the person who can see the truck."
+      },
+      "production-plan-overview": {
+        "title": "The production plan",
+        "what": "Its own section in the menu — a calendar/diagram view of all production batches at once, the same list as the «By orders» tab in Production.",
+        "why": "For when you need to see the production load ahead instead of looking at batches one by one."
+      },
+      "quotations-overview": {
+        "title": "Quotations",
+        "what": "A quotation is a document for the customer with its own status (Draft → Sent → Viewed → Accepted/Rejected), independent of a customer order: a quotation may never become one.",
+        "why": "It lets you agree the price and the composition with the customer before anything reaches a real order and production."
+      },
+      "finance-overview": {
+        "title": "Finance",
+        "what": "The «Finance» section is not bookkeeping but payment control: the same customer orders and purchases as in Sales/Purchasing, with the payment status (Unpaid/Partial/Paid) brought to the front.",
+        "why": "It answers one simple question: who owes us and whom do we owe — without opening every order separately."
+      },
+      "hr-employees": {
+        "title": "People",
+        "what": "The list of the company's employees: name, status (active/inactive) and a card for each with the details. The «+» button creates a new one.",
+        "why": "Employees are the basis for payroll and for assignment to production teams."
+      },
+      "hr-teams-payroll": {
+        "title": "Teams and the payroll fund",
+        "what": "The «Teams» tab groups employees for a shared production task; the «Payroll» tab calculates the wage fund for a period from the labour contributed to each unit produced.",
+        "why": "That is how the system knows who earned how much on a specific batch, not just the total."
+      },
+      "reports-reorder": {
+        "title": "Reports",
+        "what": "By default: the products left with less than twice their minimum stock (a reorder recommendation). There are also separate tabs for stock valuation and a production summary.",
+        "why": "It warns about a shortage in advance, rather than at the moment an order can no longer be covered."
+      },
+      "ai-help": {
+        "title": "The AI assistant",
+        "what": "A reference helper: one question, one answer, with no conversation history. Be clear about this: the assistant does NOT see your real data (orders, stock and so on) — it is help on using the system, not analytics about your company.",
+        "why": "Faster than searching the documentation when it is unclear where something lives or how it works."
+      },
+      "extract-bom-intro": {
+        "title": "Drawing → specification",
+        "what": "The button next to «+ New item» in the «Items» section. Instead of typing the list of parts by hand you can upload a file — the system proposes a draft specification itself.",
+        "why": "When the parts and quantities are already described in a drawing or a 3D model, retyping them is wasted work and a source of errors."
+      },
+      "extract-bom-upload": {
+        "title": "Two file types — two different logics",
+        "what": "First the name of the future item, then the file. A PDF or a scanned image — the AI reads the parts table on the drawing, and the result MUST be checked (quality depends on how clear the drawing is). A STEP/STP 3D model — the parts and quantities are taken straight from the structure of the assembly itself, exactly, with no AI involved.",
+        "why": "The difference in reliability matters: the STEP path gives exact quantities out of the box, the PDF path only a draft to be checked."
+      },
+      "billing-plans": {
+        "title": "Plans and billing",
+        "what": "The company's list of plans and a button to switch. Honestly: this is an early version of the section — switching a plan takes effect immediately, with no real payment or payment-provider integration.",
+        "why": "Worth knowing up front, so you do not look here for an invoice or a receipt that does not exist."
+      },
+      "transport-types-create": {
+        "title": "Transport types",
+        "what": "The «Transport» tab in Sales is a directory of truck types: name, maximum weight/volume/places, body dimensions. These are the types later chosen in the Load plan.",
+        "why": "Without body dimensions the 3D cargo layout has nothing to work from."
+      },
+      "cutting-overview": {
+        "title": "Cutting — what it is",
+        "what": "Cutting is its own module: the system works out how many standard bars or sheets to buy and exactly how to cut them into parts with minimal waste, reusing offcuts you already have. The «Cutting» page lists the material products with cutting configured, and the draft/executed plan counters for each.",
+        "why": "It is neither stock nor BOM but a separate planning layer on top of both, which costs the material purchase more precisely than «number of parts × length»."
+      },
+      "cutting-enable-spec": {
+        "title": "Enabling cutting on a product",
+        "what": "Every product card has a «Material for cutting» switch: turn it on, choose the type — «Bars» (one dimension, length) or «Sheets» (length × width) — and give the standard bar/sheet size and the kerf (the width of the cut). You can also set the minimum offcut size, below which the remainder counts as waste rather than as an offcut.",
+        "why": "Without this the product is just a material in stock: the system does not know what it is cut from, or in what size."
+      },
+      "cutting-bom-dimensions": {
+        "title": "The part's size in the specification",
+        "what": "In the composition (BOM) editor, a product row with cutting enabled gains a «Part size (cutting)» column: the length of the part goes here (and the width, for sheet material). These are the dimensions that cutting sums up and arranges across bars/sheets when it calculates the plan for the whole specification.",
+        "why": "It lets you calculate the cutting for every part made of the same material at once, instead of one at a time."
+      },
+      "cutting-adhoc-open": {
+        "title": "Ad-hoc cutting without a specification",
+        "what": "«Create ad-hoc cutting» opens a draft outside any specification or product: add one or several positions — each with its own material, shape and quantity — and calculate them all together.",
+        "why": "For one-off or non-standard cuts that are not worth (or there is no time to) formalise as a full specification."
+      },
+      "cutting-adhoc-materials": {
+        "title": "«Existing product» or «own material»",
+        "what": "Each position has a switch: «Existing product» picks a configured material product from the catalogue (and reuses that product's own offcuts), «Own material» lets you simply type a name (e.g. «Aluminium»), the type, the bar/sheet size and the kerf — with no catalogue product and no offcut tracking for it. Both can be mixed in one cutting plan.",
+        "why": "«Ad-hoc» really means ad-hoc: the material does not have to exist in the system yet."
+      },
+      "cutting-execute": {
+        "title": "Calculation and execution",
+        "what": "«Calculate cutting» (on a product, in a specification or in an ad-hoc plan) builds a draft: for every material, a card with the cutting diagram of each bar/sheet. While the plan is a «Draft», no stock data changes at all. «Execute cutting» marks the chosen offcuts as used and saves the new remainder (if it is longer/larger than the set threshold) as an offcut for next time.",
+        "why": "The boundary matters: a draft is only a calculation — offcuts are written off and created at the moment of execution, not before."
+      },
+      "basics-welcome": {
+        "title": "Welcome to SH ERP",
+        "what": "SH ERP is an accounting system for equipment manufacturing: from a product in the catalogue to the shipment of a finished item to the customer.",
+        "why": "This training walks you through the whole real cycle — exactly as it works in the system today."
+      },
+      "basics-sidebar": {
+        "title": "The side menu",
+        "what": "Every menu entry is a module of its own: Catalogue, Stock, Specifications (BOM), Production, Purchasing, Sales, Planner.",
+        "why": "The lessons that follow go through exactly these modules, in the order they are really used in."
+      },
+      "wh-desk-overview": {
+        "title": "The warehouse workplace",
+        "what": "The home page shows only what concerns the warehouse: requests from the shop floor, incoming delivery notes and invoices, expected deliveries and the stock-take.",
+        "why": "So that work does not have to be hunted for across sections — everything waiting is on one screen."
+      },
+      "wh-desk-cards": {
+        "title": "The four cards at the top",
+        "what": "Each card is a count and a link. A highlighted card means «something is waiting here», a quiet one means «everything here is done».",
+        "why": "The colour and the number answer in a second, without opening anything."
+      },
+      "wh-desk-menu": {
+        "title": "The side menu",
+        "what": "Your menu holds only your sections: Catalogue, Stock, Requests to the warehouse, Invoice import, Incoming documents, Receiving, Stock-take.",
+        "why": "The rest of the system's modules are not your work — which is why they are not in the menu."
+      },
+      "wh-issue-list": {
+        "title": "The list of requests",
+        "what": "A request is formed by the administrator and sent to you. Until it is sent you do not see it — drafts never reach the warehouse. The menu entry carries the number of requests not yet issued.",
+        "why": "You only see what has actually been decided, and never pick against a document somebody is still editing."
+      },
+      "wh-issue-open": {
+        "title": "What is inside a request",
+        "what": "The rows: article, name, how much is needed, how much is in stock, how much has already been issued. «In stock» is the balance of the main warehouse — the very one the write-off will come from.",
+        "why": "The number on the screen and the number that will be written off are the same number."
+      },
+      "wh-issue-picked": {
+        "title": "The «Picked» column",
+        "what": "Type what you actually gathered and press «Save picked». Saving writes nothing off — it is your working count, and you can save as often as the pick takes.",
+        "why": "Picking takes time; the system must not write material off before you have handed it over."
+      },
+      "wh-issue-confirm": {
+        "title": "«Confirm issue»",
+        "what": "This is the only button on the page that moves stock: it writes off exactly what stands in the «Picked» column. You may hand over more than was asked for — there is no cap.",
+        "why": "The write-off must happen at the moment of handover, and only when you decide."
+      },
+      "wh-issue-print": {
+        "title": "Printing the pick sheet",
+        "what": "«Print sheet» gives you a paper list: photo, article, how much to pick, how much is in stock, and an empty column to write in by hand. «Preview» shows the sheet before printing.",
+        "why": "Walking the warehouse with paper is easier, and the gathered figures then go into the system in one pass."
+      },
+      "wh-docs-list": {
+        "title": "What this section is",
+        "what": "Delivery notes and invoices sent by the administrator land here. Every document has a title, a supplier, whoever sent it, and an attached file.",
+        "why": "The paper no longer has to be found in an inbox or asked for again — it is already in the system."
+      },
+      "wh-docs-receive": {
+        "title": "The «Receive» button",
+        "what": "Next to a PDF there is a «Receive» button: it opens recognition of that very file straight away. There is nothing to upload.",
+        "why": "The shortest path from paper to a stock balance."
+      },
+      "wh-docs-processed": {
+        "title": "«Processed»",
+        "what": "After receiving, the document marks itself processed. You can also mark it by hand — or send it back to the new pile if you pressed it by mistake.",
+        "why": "The «New» list then always shows exactly what is still waiting for you."
+      },
+      "wh-invoice-upload": {
+        "title": "Recognising a delivery note",
+        "what": "The page takes a PDF: either a file from your own computer or the one the administrator sent. The system finds the articles and quantities in it.",
+        "why": "Typing twenty rows by hand is twenty chances to make a mistake."
+      },
+      "wh-invoice-check": {
+        "title": "Checking the rows",
+        "what": "What was recognised is a draft: the quantity in every row can be corrected, and an unwanted row unticked. Unrecognised positions are listed separately.",
+        "why": "Recognition guesses; the last word is always yours."
+      },
+      "wh-invoice-apply": {
+        "title": "Receiving into stock",
+        "what": "Choose the warehouse and press «Receive». The goods are added to the balances and a record appears in the movement history.",
+        "why": "This is the moment what arrived becomes a balance in the system."
+      },
+      "wh-invoice-labels": {
+        "title": "Labels right away",
+        "what": "«Print labels» sits next to it — for the same recognised positions. Handy for printing stickers immediately after receiving.",
+        "why": "A box labelled at the moment of receipt does not get lost on the shelf."
+      },
+      "wh-receive-when": {
+        "title": "When this is needed",
+        "what": "Manual receiving is for cases with no delivery note: brought without a document, bought for cash, returned from the shop floor.",
+        "why": "The books must match the shelf even when there is no paper."
+      },
+      "wh-receive-lines": {
+        "title": "A document of several rows",
+        "what": "Add the positions you need, give the quantities and confirm. One document holds as many rows as you like — there is no need to post each position separately.",
+        "why": "One action instead of ten separate corrections."
+      },
+      "wh-stock-columns": {
+        "title": "The stock columns",
+        "what": "«Quantity» is what is physically there. «Reserved» is what has been promised to orders. «Available» is the difference — what you may freely dispose of.",
+        "why": "Material can lie on the shelf and already belong to somebody; that difference is what reservations are."
+      },
+      "wh-stock-filters": {
+        "title": "Search and filters",
+        "what": "Filter by category and product group, search by article or name. You can switch between warehouses.",
+        "why": "Four hundred positions are not a list you scroll through with your eyes."
+      },
+      "wh-stock-movement": {
+        "title": "Correcting a quantity",
+        "what": "If the real balance does not match, post a «Correction» movement with a comment — the system records who changed it and why.",
+        "why": "A balance changed without a trace is the start of discrepancies nobody can explain later."
+      },
+      "wh-stock-history": {
+        "title": "Movement history",
+        "what": "The «Movement history» tab shows every movement: what, when, how much, by whom and against which document.",
+        "why": "«Where did it go» is answered by the history, not by memory."
+      },
+      "wh-session-start": {
+        "title": "Starting a stock-take",
+        "what": "Create a session with a name — the system takes a snapshot of the expected quantities at that moment.",
+        "why": "A recount needs something to be compared against, and that point has to be fixed."
+      },
+      "wh-session-count": {
+        "title": "The «Actual» column",
+        "what": "Every position already carries the expected quantity — change it only where the fact differs. The difference is calculated automatically.",
+        "why": "Most of it matches; only the discrepancies need typing."
+      },
+      "wh-session-complete": {
+        "title": "Completing it",
+        "what": "After «Complete» the system posts the corrections for the discrepancies itself — the balances become equal to the fact.",
+        "why": "A stock-take whose result is never posted leaves the books exactly as wrong as they were."
+      },
+      "wh-labels-open": {
+        "title": "Where to print",
+        "what": "Catalogue → «Print labels». Add the products you need through the search and give the number of stickers for each.",
+        "why": "A labelled shelf is half of the order in a warehouse."
+      },
+      "wh-labels-size": {
+        "title": "Size and content",
+        "what": "Choose the grid: from 8 large to 55 small stickers per A4 sheet. The photo and the QR code can be turned off.",
+        "why": "A label has to match what it is being stuck on."
+      },
+      "wh-labels-print": {
+        "title": "Printing",
+        "what": "«Preview» shows the exact sheet, «Print» sends it to the printer. Print without scaling — then the size in millimetres is the real one.",
+        "why": "Printer scaling is the most common reason labels do not match the shelf."
+      },
+      "wh-expected-list": {
+        "title": "The expected list",
+        "what": "The «Expected from supplier» tab shows purchases on the way: supplier, order date, expected date.",
+        "why": "You can see what arrives today and what should have arrived yesterday."
+      },
+      "wh-expected-receive": {
+        "title": "Receiving a purchase",
+        "what": "Open the purchase and press «Receive»: give the quantity that actually arrived. You may receive in parts — the rest stays expected.",
+        "why": "Suppliers often deliver in instalments, and the books have to cope with that."
+      }
+    },
+    "course": {
+      "basics": {
+        "title": "01 — SH ERP basics",
+        "description": "An overview of the system: what is in the menu and how it all connects."
+      },
+      "catalog": {
+        "title": "02 — Products and items",
+        "description": "What a catalogue product is and how to create one."
+      },
+      "bom": {
+        "title": "03 — Materials and BOM",
+        "description": "A specification (BOM) is what is actually sold and produced."
+      },
+      "warehouse": {
+        "title": "04 — Stock",
+        "description": "Balances, stock movements, quantity corrections."
+      },
+      "client": {
+        "title": "05 — The customer",
+        "description": "How an order's customer is really stored in SH ERP."
+      },
+      "sales-order": {
+        "title": "06 — Orders",
+        "description": "Creating a customer order and adding items."
+      },
+      "planning": {
+        "title": "07 — Planning an order",
+        "description": "Where the planned dates are entered."
+      },
+      "give-to-production": {
+        "title": "08 — Handing over to production",
+        "description": "How an item on an order becomes a production batch."
+      },
+      "production-orders": {
+        "title": "09 — Production batches",
+        "description": "What a batch is and what happens when production starts."
+      },
+      "stages": {
+        "title": "10 — Production stages",
+        "description": "The stage catalogue and moving a batch through it."
+      },
+      "planner": {
+        "title": "11 — Planner",
+        "description": "The dispatch centre: KPIs, problems, scales, drill-down."
+      },
+      "procurement": {
+        "title": "12 — Purchasing",
+        "description": "Ordering materials from a supplier."
+      },
+      "receiving": {
+        "title": "13 — Receiving materials",
+        "description": "How a purchase turns into a real stock balance."
+      },
+      "finished-goods": {
+        "title": "14 — Finished goods",
+        "description": "Serial units, statuses, quality control."
+      },
+      "shipments": {
+        "title": "15 — Shipping",
+        "description": "From finished goods in stock to delivery to the customer."
+      },
+      "full-cycle": {
+        "title": "16 — The full cycle: from order to customer",
+        "description": "An end-to-end run of the whole real process in one scenario — a demonstration, with no test data created again."
+      },
+      "load-plan": {
+        "title": "17 — Truck load plan",
+        "description": "3D cargo layout across trucks: what is in the plan, what the order does not contain, and how to fix it by hand."
+      },
+      "transport-types": {
+        "title": "18 — Transport types",
+        "description": "The directory of truck types the Load plan uses."
+      },
+      "quotations": {
+        "title": "19 — Quotations",
+        "description": "A document for the customer, independent of an order."
+      },
+      "production-plan": {
+        "title": "20 — Production plan",
+        "description": "A calendar view of all production batches at once."
+      },
+      "finance": {
+        "title": "21 — Finance",
+        "description": "Payment control across orders and purchases."
+      },
+      "hr": {
+        "title": "22 — People",
+        "description": "Employees, teams, the payroll fund."
+      },
+      "reports": {
+        "title": "23 — Reports",
+        "description": "Reorder recommendations, stock valuation, production summary."
+      },
+      "ai-assistant": {
+        "title": "24 — AI assistant",
+        "description": "A reference helper for working with the system."
+      },
+      "billing": {
+        "title": "25 — Plans and billing",
+        "description": "The company's subscription plans."
+      },
+      "extract-bom": {
+        "title": "26 — Drawing → specification",
+        "description": "AI or exact STEP analysis: an automatic draft specification from a file instead of typing it in."
+      },
+      "cutting": {
+        "title": "27 — Cutting",
+        "description": "Optimising the cutting of bars and sheets: material setup, BOM integration, ad-hoc cutting and offcut reuse."
+      },
+      "wh-desk": {
+        "title": "Warehouse 01 — Your workplace",
+        "description": "Where the day starts: what is waiting for you."
+      },
+      "wh-issue-requests": {
+        "title": "Warehouse 02 — Requests to the warehouse",
+        "description": "The main daily job: pick material and issue it to production."
+      },
+      "wh-incoming-documents": {
+        "title": "Warehouse 03 — Incoming documents",
+        "description": "The delivery notes and invoices the administrator sends you."
+      },
+      "wh-invoice-import": {
+        "title": "Warehouse 04 — Receiving from a delivery note",
+        "description": "Recognising a delivery note and taking the goods into stock."
+      },
+      "wh-manual-receive": {
+        "title": "Warehouse 05 — Manual receiving",
+        "description": "When there is no paper, or it cannot be recognised."
+      },
+      "wh-stock": {
+        "title": "Warehouse 06 — Balances and movements",
+        "description": "What is in the warehouse, what is reserved, and what happened to it."
+      },
+      "wh-stock-take": {
+        "title": "Warehouse 07 — Stock-take",
+        "description": "Recounting the warehouse and reconciling it with the fact."
+      },
+      "wh-labels": {
+        "title": "Warehouse 08 — Labels",
+        "description": "Stickers for shelves and boxes with the article, a photo and a QR code."
+      },
+      "wh-deliveries": {
+        "title": "Warehouse 09 — Expected deliveries",
+        "description": "What is due from suppliers and how to receive it."
+      }
+    }
   }
 }

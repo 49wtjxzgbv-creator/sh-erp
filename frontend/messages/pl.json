@@ -2685,5 +2685,563 @@
     "searchMatchCount": "{current} z {total}",
     "searchNoResults": "Brak wyników",
     "toolAddImage": "Dodaj zdjęcie"
+  },
+  "trainingCourses": {
+    "step": {
+      "catalog-open-new": {
+        "title": "Tworzenie towaru",
+        "what": "Towar to dowolna pozycja katalogu: wyrób gotowy, materiał lub komponent. W SH ERP to jedna i ta sama encja — o przeznaczeniu decyduje to, gdzie jej używasz (jako materiału w BOM czy jako wyrobu w zamówieniu).",
+        "why": "Katalog jest podstawą dla BOM, magazynu, zakupów i zamówień."
+      },
+      "catalog-form-fields": {
+        "title": "Indeks i nazwa",
+        "what": "Indeks i nazwa są obowiązkowe. Reszta (jednostka miary, kategoria, ceny, waga) jest opcjonalna i wypełniana w razie potrzeby.",
+        "why": "Indeks to unikalny identyfikator towaru w całym systemie: po nim towar znajduje się w BOM, zakupach i stanach."
+      },
+      "catalog-practice-create": {
+        "title": "Utwórz testowy towar",
+        "what": "Spróbuj sam: wpisz nazwę i indeks, a potem zapisz.",
+        "why": "Najlepszym sposobem na zrozumienie formularza jest wypełnienie go realnymi danymi.",
+        "instruction": "Wpisz nazwę «[Szkolenie] Testowy towar», dowolny indeks (np. TRAIN-001), wybierz jednostkę miary i naciśnij «Zapisz»."
+      },
+      "bom-open-new": {
+        "title": "Specyfikacja (BOM) to właśnie «wyrób»",
+        "what": "To, co klient naprawdę zamawia w SH ERP, to specyfikacja (Assembly), a nie towar z katalogu. Specyfikacja ma własny skład (BOM) — z jakich towarów, materiałów lub innych specyfikacji jest składana.",
+        "why": "Bez BOM nie da się ani policzyć kosztu, ani sprawdzić dostępności materiałów, ani przekazać wyrobu do produkcji."
+      },
+      "bom-components-tab": {
+        "title": "Dodawanie materiałów do BOM",
+        "what": "Na zakładce «Specyfikacja» (Components) dodaje się wiersze: towar lub zagnieżdżona specyfikacja plus ilość na jednostkę wyrobu.",
+        "why": "To z tego system policzy koszt i sprawdzi, czy materiału w magazynie wystarczy."
+      },
+      "bom-availability-tab": {
+        "title": "Sprawdzenie dostępności i kosztu",
+        "what": "Zakładka «Koszt» wylicza cenę wyrobu z wierszy BOM; zakładka «Dostępność» sprawdza, czy materiału wystarczy na zadaną ilość — i stamtąd można od razu wyprodukować partię prosto z BOM, niezależnie od zleceń produkcyjnych.",
+        "why": "Pozwala zobaczyć realny koszt i ryzyko braków jeszcze przed przekazaniem do produkcji."
+      },
+      "inventory-levels": {
+        "title": "Stany magazynowe",
+        "what": "Tabela «Stany» pokazuje rzeczywistą ilość każdego towaru w każdym magazynie — ilość można edytować wprost w tabeli.",
+        "why": "To właśnie widzi produkcja i sprzedaż, sprawdzając, czy materiału wystarczy."
+      },
+      "inventory-record-movement": {
+        "title": "Ruch towaru",
+        "what": "Przycisk «Ruch towaru» otwiera formularz przyjęcia, wydania, korekty lub braku — każdy ruch trafia do historii z datą i autorem.",
+        "why": "Każda zmiana ilości musi być możliwa do prześledzenia — na tym polega ewidencja."
+      },
+      "client-is-a-field": {
+        "title": "Klient zamówienia",
+        "what": "W SH ERP nie ma osobnej kartoteki «Klient» — nazwa klienta wpisywana jest wprost w pole formularza zamówienia.",
+        "why": "Warto wiedzieć od razu: nie szukaj w menu sekcji «Klienci» — jej nie ma i nie jest to błąd."
+      },
+      "sales-open-new": {
+        "title": "Tworzenie zamówienia",
+        "what": "Zamówienie klienta to nagłówek (klient, termin, priorytet, daty planowane) plus wiersze, a każdy wiersz to konkretna specyfikacja (wyrób) i ilość.",
+        "why": "Zamówienie jest punktem wejścia całego cyklu: od niego biegnie produkcja, zakupy i wysyłka."
+      },
+      "sales-planned-dates": {
+        "title": "Daty planowane",
+        "what": "Daty planowane (start, zakończenie, wysyłka, dostawa) wpisuje się tutaj, w zamówieniu lub w jego wierszu — nie ma osobnego ekranu «planowania».",
+        "why": "Te daty Harmonogram pokazuje potem jako warstwę planu, w odróżnieniu od faktycznego postępu."
+      },
+      "sales-practice-create": {
+        "title": "Utwórz testowe zamówienie",
+        "what": "Spróbuj sam: wpisz klienta, dodaj jeden wiersz z dowolną specyfikacją i zapisz.",
+        "why": "Realne zamówienie to najlepszy sposób, by zobaczyć związek nagłówka z wierszami.",
+        "instruction": "Wpisz klienta «[Szkolenie] Testowy klient», dodaj jeden wiersz (wybierz dowolną specyfikację i ilość) i naciśnij «Utwórz»."
+      },
+      "give-to-production-button": {
+        "title": "Przekazanie do produkcji",
+        "what": "W karcie zamówienia każdy wiersz ma przycisk «Do produkcji» — tworzy on partię produkcyjną na zadaną ilość (można przekazywać częściami). Jest też «Wszystko do produkcji» dla całego zamówienia naraz.",
+        "why": "To granica między sprzedażą a produkcją — tutaj powstaje pierwsza partia."
+      },
+      "production-order-created": {
+        "title": "Partia produkcyjna",
+        "what": "Partia produkcyjna (Production Order) to właśnie to, co utworzył przycisk «Do produkcji» — albo co tworzy się wprost na stronie «Nowa produkcja» na potrzeby własne, bez zamówienia.",
+        "why": "Partia jest jednostką, którą prowadzi się dalej przez etapy produkcji."
+      },
+      "production-start": {
+        "title": "Rozpoczęcie produkcji",
+        "what": "Przycisk «Rozpocznij produkcję» sprawdza dostępność materiałów, zamraża koszt i od razu tworzy wszystkie jednostki wyrobu gotowego ze statusem «Na magazynie» — zanim przejdzie choć jeden etap.",
+        "why": "Ta kolejność jest ważna: wyroby gotowe istnieją w systemie zaraz po starcie, a nie po ostatnim etapie — etapy śledzą tylko realny postęp wykonania."
+      },
+      "stages-catalogue": {
+        "title": "Katalog etapów produkcji",
+        "what": "Etapy (np. Przygotówka, Obróbka, Spawanie, Kontrola) konfiguruje się raz dla całej firmy na stronie «Etapy» — można dodawać, zmieniać kolejność i usuwać.",
+        "why": "To ta sama lista etapów, którą widzi potem każda partia i Harmonogram."
+      },
+      "stages-advance": {
+        "title": "Przesuwanie partii po etapach",
+        "what": "Karta partii ma jeden przycisk «Następny etap»: zapisuje moment przejścia i przesuwa partię w kolejce etapów; na ostatnim etapie partia kończy się automatycznie.",
+        "why": "Każde przejście zapisuje się ze znacznikiem czasu — to jest faktyczny postęp produkcji."
+      },
+      "planner-overview": {
+        "title": "Harmonogram — centrum dyspozytorskie",
+        "what": "Harmonogram to nie kalendarz, lecz tablica produkcyjna: wiersze to realne etapy produkcji (plus Zakupy i Wysyłki), a karty to partie, ustawione i wymiarowane realnymi datami.",
+        "why": "To główny ekran, na którym widać całą produkcję naraz — kto gdzie utknął, co jest po terminie, czego brakuje."
+      },
+      "planner-kpi": {
+        "title": "KPI i problemy",
+        "what": "Panel KPI u góry pokazuje, ile zamówień/wyrobów/partii jest w toku i ile z nich jest zagrożonych. «Dyspozytor problemów» wymienia każde konkretne znalezisko (brak materiału, spóźniony zakup, ryzyko terminu).",
+        "why": "Tak w kilka sekund znajdujesz to, co faktycznie blokuje produkcję, zamiast przeglądać każde zamówienie."
+      },
+      "planner-drilldown": {
+        "title": "Od problemu do partii",
+        "what": "Kliknięcie problemu prowadzi wprost do odpowiedniego zamówienia lub partii — tak samo działa kliknięcie dowolnej karty na tablicy.",
+        "why": "Problem trzeba nie tylko zobaczyć — trzeba w jednym kliknięciu dotrzeć tam, gdzie da się go rozwiązać."
+      },
+      "planner-scales": {
+        "title": "Skale: Dzień → Rok",
+        "what": "Przełączniki Dzień/Tydzień/Miesiąc/Kwartał/Rok zmieniają skalę tej samej tablicy — to nie osobne kalendarze, lecz jeden plan, przybliżony lub oddalony.",
+        "why": "Dzień — do planowania co do godziny; Rok — by zobaczyć obłożenie produkcji z wyprzedzeniem."
+      },
+      "procurement-open-new": {
+        "title": "Zamówienie do dostawcy",
+        "what": "Zakup to dostawca (realny z kartoteki albo po prostu nazwa) plus wiersze z towarami, ilościami i oczekiwaną ceną.",
+        "why": "To właśnie zamyka brak materiału pokazany przez Harmonogram albo sprawdzenie dostępności BOM."
+      },
+      "procurement-practice-create": {
+        "title": "Utwórz testowy zakup",
+        "what": "Spróbuj sam: wybierz dostawcę (albo wpisz nazwę), dodaj jeden wiersz i zapisz.",
+        "why": "Realny zakup to najkrótsza droga do zrozumienia, jak wiersze zamówienia do dostawcy łączą się z magazynem.",
+        "instruction": "Wpisz dostawcę «[Szkolenie] Testowy dostawca», dodaj jeden wiersz z dowolnym towarem i ilością, naciśnij «Utwórz». Uwaga: zakupów w SH ERP nie można usunąć ani anulować — ten testowy zakup zostanie w systemie (jak każdy realny), a «Wyczyść dane szkoleniowe» go nie usunie."
+      },
+      "procurement-receive": {
+        "title": "Przyjęcie materiałów",
+        "what": "Karta zakupu ma w każdym wierszu pola «przyjęto teraz» i «cena rzeczywista», a przycisk «Przyjmij dostawę» księguje realny ruch magazynowy typu «Przyjęcie».",
+        "why": "Materiał fizycznie trafia na magazyn właśnie tutaj — do tego momentu zakup jest tylko «w drodze»."
+      },
+      "finished-goods-list": {
+        "title": "Wyroby gotowe",
+        "what": "Każda jednostka wyrobu gotowego ma własny numer seryjny, status («Na magazynie», «Wysłane», «Zużyte», «Do poprawki», «Brak») i historię kontroli jakości.",
+        "why": "Przypomnienie: te rekordy istnieją od momentu startu produkcji (kurs «Partie produkcyjne»), niezależnie od tego, na jakim etapie jest teraz partia."
+      },
+      "finished-goods-qc": {
+        "title": "Kontrola jakości (QC)",
+        "what": "Karta jednostki zawiera listę kontrolną, wynik «Przyjęto»/«Do poprawki» i komentarz.",
+        "why": "To formalne potwierdzenie, że wyrób sprawdzono i jest gotowy do wysyłki."
+      },
+      "shipments-open-new": {
+        "title": "Wysyłka",
+        "what": "Nowa wysyłka to przewoźnik, list przewozowy i konkretne jednostki wyrobu gotowego (tylko te «Na magazynie») wybrane z listy.",
+        "why": "Wysyłka przenosi wyrób gotowy ze stanu «na magazynie» do «u klienta»."
+      },
+      "shipments-deliver": {
+        "title": "Oznacz jako dostarczone",
+        "what": "Karta wysyłki ma przycisk «Oznacz jako dostarczone», który zapisuje fakt dostawy.",
+        "why": "To końcowy status wysyłki — po nim nic już nie zmienisz."
+      },
+      "order-complete-button": {
+        "title": "Zakończenie zamówienia",
+        "what": "«Zakończ zamówienie» w karcie zamówienia to działanie w pełni ręczne: system sam nie sprawdza, czy wszystko wysłano. To świadoma decyzja pracownika.",
+        "why": "Warto to powiedzieć wprost: zakończenie zamówienia i pełna wysyłka to dwa niezależne działania, a nie jedna automatyczna sekwencja."
+      },
+      "load-plan-open": {
+        "title": "Plan załadunku ciężarówki",
+        "what": "Karta zamówienia klienta ma przycisk «Plan załadunku»: automatycznie rozkłada wszystkie wyroby zamówienia po ciężarówkach wybranego typu, w prawdziwym 3D.",
+        "why": "Pokazuje, ile ciężarówek naprawdę będzie potrzebnych i jak każda z nich się ładuje — jeszcze przed wysyłką."
+      },
+      "load-plan-add-item": {
+        "title": "Ładunek spoza zamówienia",
+        "what": "«+ Dodaj pozycję» dokłada do planu coś, czego w samym zamówieniu nie ma: albo realny wyrób z katalogu (z własną ilością), albo zupełnie dowolne pudło — wystarczy wpisać nazwę, wymiary i wagę.",
+        "why": "Realna ciężarówka często wiezie też palety, opakowania lub części towarzyszące — nie tylko to, co jest wierszami zamówienia."
+      },
+      "load-plan-views": {
+        "title": "Widok z góry i wydruk instrukcji",
+        "what": "Przełącznik 3D / Z góry / Z boku daje płaski schemat zamiast sceny 3D; «Drukuj instrukcję» tworzy dokument do druku — schemat załadunku, kolejność warstw i zalecaną liczbę pasów dla każdej ciężarówki.",
+        "why": "Kartka papieru jest dla ładowacza albo kierowcy wygodniejsza niż laptop ze sceną 3D."
+      },
+      "load-plan-drag": {
+        "title": "Ręczne przeciąganie pudła",
+        "what": "Dowolne pudło w 3D można złapać myszą i przeciągnąć tam, gdzie naprawdę ma stać — system zapamięta tę pozycję. Podwójne kliknięcie pudła ustawionego ręcznie (ma niebieską ramkę) przywraca je do rozmieszczenia automatycznego.",
+        "why": "Automatyczny układ to tylko propozycja wyjściowa; ostatnie słowo należy do człowieka, który widzi ciężarówkę."
+      },
+      "production-plan-overview": {
+        "title": "Plan produkcji",
+        "what": "Osobna sekcja w menu — kalendarzowy/diagramowy przegląd wszystkich partii naraz, ta sama lista co na zakładce «Wg zamówień» w Produkcji.",
+        "why": "Gdy trzeba zobaczyć obłożenie produkcji z wyprzedzeniem, zamiast oglądać partie po kolei."
+      },
+      "quotations-overview": {
+        "title": "Oferty handlowe",
+        "what": "Oferta to dokument dla klienta z własnym statusem (Szkic → Wysłana → Obejrzana → Przyjęta/Odrzucona), niezależny od zamówienia: oferta może nigdy nim nie zostać.",
+        "why": "Pozwala uzgodnić cenę i skład wyrobu z klientem, zanim cokolwiek trafi do realnego zamówienia i produkcji."
+      },
+      "finance-overview": {
+        "title": "Finanse",
+        "what": "Sekcja «Finanse» to nie księgowość, lecz kontrola płatności: te same zamówienia klientów i zakupy co w Sprzedaży/Zakupach, ale ze statusem płatności (Nieopłacone/Częściowo/Opłacone) na pierwszym planie.",
+        "why": "Odpowiada na jedno proste pytanie: kto jest nam winien i komu winni jesteśmy my — bez przeglądania każdego zamówienia osobno."
+      },
+      "hr-employees": {
+        "title": "Personel",
+        "what": "Lista pracowników firmy: imię i nazwisko, status (aktywny/nieaktywny) i karta każdego ze szczegółami. Przycisk «+» tworzy nowego.",
+        "why": "Pracownicy są podstawą naliczania wynagrodzeń i przypisania do brygad produkcyjnych."
+      },
+      "hr-teams-payroll": {
+        "title": "Brygady i fundusz płac",
+        "what": "Zakładka «Brygady» łączy pracowników w grupy do wspólnego zadania produkcyjnego; zakładka «Wynagrodzenia» liczy fundusz płac za okres na podstawie wkładu pracy w każde wykonanie.",
+        "why": "Dzięki temu system wie, kto i ile zarobił na konkretnej partii, a nie tylko sumę ogólną."
+      },
+      "reports-reorder": {
+        "title": "Raporty",
+        "what": "Domyślnie: towary, których zostało mniej niż podwójny zapas minimalny (rekomendacja dozamówienia). Są też osobne zakładki: wycena magazynu i zestawienie produkcji.",
+        "why": "Ostrzega o braku materiału z wyprzedzeniem, a nie w chwili, gdy już go zabrakło na zamówienie."
+      },
+      "ai-help": {
+        "title": "Asystent AI",
+        "what": "Pomoc referencyjna: jedno pytanie — jedna odpowiedź, bez historii rozmowy. Mówiąc wprost: asystent NIE widzi Twoich realnych danych (zamówień, stanów itd.) — to pomoc w obsłudze systemu, a nie analityka Twojej firmy.",
+        "why": "Szybsze niż szukanie w dokumentacji, gdy nie wiadomo, gdzie coś w systemie jest albo jak działa."
+      },
+      "extract-bom-intro": {
+        "title": "Rysunek → specyfikacja",
+        "what": "Przycisk obok «+ Nowy wyrób» w sekcji «Wyroby». Zamiast ręcznie wpisywać listę części można wgrać plik — system sam zaproponuje szkic specyfikacji.",
+        "why": "Gdy części i ilości są już opisane na rysunku albo w modelu 3D, przepisywanie ich ręcznie to zbędna praca i źródło błędów."
+      },
+      "extract-bom-upload": {
+        "title": "Dwa typy plików — dwie różne logiki",
+        "what": "Najpierw nazwa przyszłego wyrobu, potem plik. PDF albo skan — AI czyta tabelę części z rysunku, a wynik KONIECZNIE trzeba sprawdzić (jakość zależy od czytelności rysunku). Plik STEP/STP modelu 3D — części i ilości brane są wprost ze struktury samego złożenia, dokładnie, bez udziału AI.",
+        "why": "Różnica w wiarygodności jest istotna: ścieżka STEP daje dokładne ilości od razu, ścieżka PDF tylko szkic do sprawdzenia."
+      },
+      "billing-plans": {
+        "title": "Taryfy i płatności",
+        "what": "Lista planów taryfowych firmy i przycisk zmiany. Szczerze: to wczesna wersja sekcji — zmiana planu zapisuje się od razu, bez realnej płatności ani integracji z operatorem płatności.",
+        "why": "Warto wiedzieć od razu, by nie szukać tu nieistniejącej faktury czy potwierdzenia."
+      },
+      "transport-types-create": {
+        "title": "Typy transportu",
+        "what": "Zakładka «Transport» w Sprzedaży to kartoteka typów ciężarówek: nazwa, maksymalna waga/objętość/liczba miejsc, wymiary skrzyni. To właśnie te typy wybiera się potem w Planie załadunku.",
+        "why": "Bez podanych wymiarów skrzyni rozkład ładunku w 3D nie ma się na czym oprzeć."
+      },
+      "cutting-overview": {
+        "title": "Rozkrój — co to jest",
+        "what": "Rozkrój to osobny moduł: system liczy, ile standardowych sztang albo arkuszy kupić i jak dokładnie pociąć je na części przy minimum odpadu, wykorzystując ponownie posiadane ścinki. Na stronie «Rozkrój» jest lista towarów-materiałów ze skonfigurowanym rozkrojem i liczniki szkiców/wykonanych planów dla każdego.",
+        "why": "To nie magazyn ani BOM, lecz osobna warstwa planowania nad nimi, która liczy zakup materiału dokładniej niż «liczba części × długość»."
+      },
+      "cutting-enable-spec": {
+        "title": "Włączenie rozkroju na towarze",
+        "what": "Karta każdego towaru ma przełącznik «Materiał do rozkroju»: włączasz go, wybierasz typ — «Pręty/sztangi» (jeden wymiar, długość) albo «Arkusze» (długość × szerokość) — i podajesz standardowy rozmiar sztangi/arkusza oraz szerokość cięcia. Można też ustawić minimalny rozmiar ścinka, poniżej którego resztka liczy się jako odpad, a nie jako ścinek.",
+        "why": "Bez tego ustawienia towar jest zwykłym materiałem na magazynie: system nie wie, z czego i w jakim rozmiarze się go tnie."
+      },
+      "cutting-bom-dimensions": {
+        "title": "Wymiar części w specyfikacji",
+        "what": "W edytorze składu (BOM) wiersz towaru z włączonym rozkrojem zyskuje kolumnę «Wymiar części (rozkrój)»: podaje się tu długość części (i szerokość — dla materiału arkuszowego). To właśnie te wymiary rozkrój sumuje i rozkłada po sztangach/arkuszach, licząc plan dla całej specyfikacji.",
+        "why": "Pozwala policzyć rozkrój od razu dla wszystkich części z jednego materiału, zamiast po jednej."
+      },
+      "cutting-adhoc-open": {
+        "title": "Dowolny rozkrój bez specyfikacji",
+        "what": "«Utwórz dowolny rozkrój» otwiera szkic poza jakąkolwiek specyfikacją czy towarem: dodajesz jedną lub kilka pozycji — każdą z własnym materiałem, kształtem i ilością — i liczysz wszystko naraz.",
+        "why": "Do jednorazowych lub niestandardowych rozkrojów, których nie warto (albo nie ma czasu) formalizować jako pełnej specyfikacji."
+      },
+      "cutting-adhoc-materials": {
+        "title": "«Istniejący towar» czy «własny materiał»",
+        "what": "Każda pozycja ma przełącznik: «Istniejący towar» wybiera skonfigurowany towar-materiał z katalogu (i wykorzystuje ponownie jego ścinki), «Własny materiał» pozwala po prostu wpisać nazwę (np. «Aluminium»), typ, rozmiar sztangi/arkusza i szerokość cięcia — bez żadnego towaru w katalogu i bez ewidencji ścinków dla niego. Oba warianty można łączyć w jednym rozkroju.",
+        "why": "«Dowolny» rozkrój jest naprawdę dowolny: materiał nie musi być wcześniej założony w systemie."
+      },
+      "cutting-execute": {
+        "title": "Obliczenie i wykonanie",
+        "what": "«Policz rozkrój» (na towarze, w specyfikacji albo w rozkroju dowolnym) buduje szkic: dla każdego materiału karta ze schematem cięcia każdej sztangi/arkusza. Dopóki plan ma status «Szkic», żadne dane magazynowe się nie zmieniają. «Wykonaj rozkrój» oznacza wybrane ścinki jako zużyte i zapisuje nową resztkę (jeśli jest dłuższa/większa od zadanego progu) jako ścinek na następny raz.",
+        "why": "Granica jest ważna: szkic to tylko wyliczenie — ścinki są zdejmowane i tworzone dopiero w momencie wykonania."
+      },
+      "basics-welcome": {
+        "title": "Witamy w SH ERP",
+        "what": "SH ERP to system ewidencji produkcji urządzeń: od towaru w katalogu po wysyłkę gotowego wyrobu do klienta.",
+        "why": "To szkolenie przeprowadzi Cię przez cały realny cykl — dokładnie tak, jak działa on dziś w systemie."
+      },
+      "basics-sidebar": {
+        "title": "Menu boczne",
+        "what": "Każda pozycja menu to osobny moduł: Katalog, Magazyn, Specyfikacje (BOM), Produkcja, Zakupy, Sprzedaż, Harmonogram.",
+        "why": "Kolejne lekcje przejdą właśnie przez te moduły, w kolejności, w jakiej realnie się ich używa."
+      },
+      "wh-desk-overview": {
+        "title": "Stanowisko magazyniera",
+        "what": "Strona główna pokazuje tylko to, co dotyczy magazynu: zapotrzebowania z produkcji, przychodzące dowody dostawy i faktury, oczekiwane dostawy oraz inwentaryzację.",
+        "why": "Żeby nie szukać pracy po sekcjach — wszystko, co czeka, jest na jednym ekranie."
+      },
+      "wh-desk-cards": {
+        "title": "Cztery karty u góry",
+        "what": "Każda karta to liczba i link. Podświetlona karta znaczy «tu coś czeka», szara — «tu wszystko zrobione».",
+        "why": "Kolor i liczba odpowiadają w sekundę, bez otwierania sekcji."
+      },
+      "wh-desk-menu": {
+        "title": "Menu boczne",
+        "what": "W Twoim menu są tylko Twoje sekcje: Katalog, Magazyn, Zapotrzebowania, Import dowodu dostawy, Dokumenty przychodzące, Przyjęcia, Inwentaryzacja.",
+        "why": "Reszta modułów systemu nie jest Twoją pracą — dlatego nie ma ich w menu."
+      },
+      "wh-issue-list": {
+        "title": "Lista zapotrzebowań",
+        "what": "Zapotrzebowanie tworzy administrator i wysyła je do Ciebie. Dopóki nie jest wysłane, nie widzisz go — szkice nie trafiają do magazynu. Przy pozycji menu świeci się liczba niewydanych zapotrzebowań.",
+        "why": "Widzisz tylko to, co faktycznie postanowiono wydać, i nie kompletujesz według dokumentu, który ktoś jeszcze poprawia."
+      },
+      "wh-issue-open": {
+        "title": "Co jest w zapotrzebowaniu",
+        "what": "Wiersze: indeks, nazwa, ile potrzeba, ile jest na magazynie, ile już wydano. «Na magazynie» to stan magazynu głównego — dokładnie tego, z którego pójdzie rozchód.",
+        "why": "Liczba na ekranie i liczba, która zejdzie ze stanu, to ta sama liczba."
+      },
+      "wh-issue-picked": {
+        "title": "Kolumna «Skompletowano»",
+        "what": "Wpisuj, ile faktycznie skompletowano, i naciskaj «Zapisz skompletowane». Zapis niczego nie zdejmuje ze stanu — to Twoje robocze wyliczenie, zapisywać można dowolną liczbę razy.",
+        "why": "Kompletacja trwa; system nie może zdjąć materiału, zanim go wydasz."
+      },
+      "wh-issue-confirm": {
+        "title": "«Potwierdź wydanie»",
+        "what": "To jedyny przycisk na stronie, który rusza magazyn: zdejmuje dokładnie to, co stoi w kolumnie «Skompletowano». Można wydać też więcej, niż proszono — nie ma limitu.",
+        "why": "Rozchód ma następować w chwili wydania i wyłącznie z Twojej decyzji."
+      },
+      "wh-issue-print": {
+        "title": "Wydruk arkusza kompletacji",
+        "what": "«Drukuj arkusz» daje papierową listę: zdjęcie, indeks, ile skompletować, ile jest na magazynie i pustą kolumnę do wpisania długopisem. «Podgląd» pokazuje arkusz przed drukiem.",
+        "why": "Po magazynie wygodniej chodzić z kartką, a skompletowane wprowadzić do systemu jednym podejściem."
+      },
+      "wh-docs-list": {
+        "title": "Czym jest ta sekcja",
+        "what": "Trafiają tu dowody dostawy i faktury wysłane przez administratora. Każdy dokument ma tytuł, dostawcę, osobę wysyłającą i załączony plik.",
+        "why": "Papieru nie trzeba już szukać w poczcie ani prosić o przesłanie — jest już w systemie."
+      },
+      "wh-docs-receive": {
+        "title": "Przycisk «Przyjmij na magazyn»",
+        "what": "Obok pliku PDF jest przycisk «Przyjmij na magazyn»: od razu otwiera rozpoznawanie właśnie tego pliku. Nie trzeba niczego wgrywać.",
+        "why": "Najkrótsza droga od papieru do stanu magazynowego."
+      },
+      "wh-docs-processed": {
+        "title": "«Opracowany»",
+        "what": "Po przyjęciu dokument sam oznacza się jako opracowany. Można też oznaczyć ręcznie — albo cofnąć do nowych, jeśli kliknięto przez pomyłkę.",
+        "why": "Lista «Nowe» zawsze pokazuje dokładnie to, co jeszcze na Ciebie czeka."
+      },
+      "wh-invoice-upload": {
+        "title": "Rozpoznawanie dowodu dostawy",
+        "what": "Strona przyjmuje PDF: albo plik z Twojego komputera, albo ten wysłany przez administratora. System znajduje w nim indeksy i ilości.",
+        "why": "Ręczne wpisanie dwudziestu wierszy to dwadzieścia szans na pomyłkę."
+      },
+      "wh-invoice-check": {
+        "title": "Sprawdzenie wierszy",
+        "what": "Rozpoznane dane to szkic: ilość w każdym wierszu można poprawić, a zbędny wiersz odznaczyć. Pozycje nierozpoznane pokazane są osobno.",
+        "why": "Rozpoznawanie zgaduje; ostatnie słowo zawsze należy do Ciebie."
+      },
+      "wh-invoice-apply": {
+        "title": "Przyjęcie na magazyn",
+        "what": "Wybierz magazyn i naciśnij «Przyjmij». Towar dopisuje się do stanów, a w historii ruchu pojawia się zapis.",
+        "why": "To właśnie moment, w którym przywiezione staje się stanem w systemie."
+      },
+      "wh-invoice-labels": {
+        "title": "Etykiety od razu",
+        "what": "Obok jest «Drukuj etykiety» — na te same rozpoznane pozycje. Wygodnie wydrukować naklejki zaraz po przyjęciu.",
+        "why": "Pudło podpisane w chwili przyjęcia nie ginie na półce."
+      },
+      "wh-receive-when": {
+        "title": "Kiedy jest potrzebne",
+        "what": "Przyjęcie ręczne jest dla przypadków bez dowodu dostawy: przywieziono bez dokumentu, kupiono za gotówkę, zwrócono z hali.",
+        "why": "Ewidencja musi odpowiadać półce nawet wtedy, gdy nie ma papieru."
+      },
+      "wh-receive-lines": {
+        "title": "Dokument z kilku wierszy",
+        "what": "Dodaj potrzebne pozycje, podaj ilości i zatwierdź. Jeden dokument ma dowolnie wiele wierszy — nie trzeba księgować każdej pozycji osobno.",
+        "why": "Jedno działanie zamiast dziesięciu osobnych korekt."
+      },
+      "wh-stock-columns": {
+        "title": "Kolumny stanów",
+        "what": "«Ilość» to tyle, ile jest fizycznie. «Zarezerwowane» to tyle, ile obiecano zamówieniom. «Dostępne» to różnica, czyli to, czym można swobodnie dysponować.",
+        "why": "Materiał może leżeć na półce i być już czyjś — ta różnica jest istotą rezerwacji."
+      },
+      "wh-stock-filters": {
+        "title": "Szukanie i filtry",
+        "what": "Filtruj po kategorii i grupie towarowej, szukaj po indeksie lub nazwie. Można przełączać się między magazynami.",
+        "why": "Czterysta pozycji to nie jest lista, którą przegląda się wzrokiem."
+      },
+      "wh-stock-movement": {
+        "title": "Korekta ilości",
+        "what": "Jeśli stan faktyczny się nie zgadza, zaksięguj ruch «Korekta» z komentarzem — system zapisze, kto i po co zmienił.",
+        "why": "Zmiana stanu bez śladu to początek rozbieżności, których potem nikt nie wyjaśni."
+      },
+      "wh-stock-history": {
+        "title": "Historia ruchu",
+        "what": "Zakładka «Historia ruchu» pokazuje każdy ruch: co, kiedy, ile, kto i na podstawie jakiego dokumentu.",
+        "why": "Na pytanie «gdzie się podziało» odpowiada historia, a nie pamięć."
+      },
+      "wh-session-start": {
+        "title": "Rozpoczęcie inwentaryzacji",
+        "what": "Utwórz sesję z nazwą — system zrobi zrzut oczekiwanych ilości na moment startu.",
+        "why": "Przeliczenie musi mieć się do czego porównać, a ten punkt trzeba utrwalić."
+      },
+      "wh-session-count": {
+        "title": "Kolumna «Faktycznie»",
+        "what": "Dla każdej pozycji podstawiona jest już ilość oczekiwana — zmieniaj tylko tam, gdzie fakt jest inny. Różnica liczy się automatycznie.",
+        "why": "Przeważnie wszystko się zgadza; wpisywać trzeba tylko rozbieżności."
+      },
+      "wh-session-complete": {
+        "title": "Zakończenie",
+        "what": "Po «Zakończ» system sam księguje korekty rozbieżności — stany stają się równe faktowi.",
+        "why": "Inwentaryzacja bez zaksięgowania wyniku zostawia ewidencję tak samo błędną, jaka była."
+      },
+      "wh-labels-open": {
+        "title": "Gdzie drukować",
+        "what": "Katalog → «Drukuj etykiety». Dodaj potrzebne towary przez wyszukiwarkę i podaj liczbę naklejek dla każdego.",
+        "why": "Podpisana półka to połowa porządku w magazynie."
+      },
+      "wh-labels-size": {
+        "title": "Rozmiar i zawartość",
+        "what": "Wybierz siatkę: od 8 dużych do 55 drobnych naklejek na arkusz A4. Zdjęcie i kod QR można wyłączyć.",
+        "why": "Etykieta musi pasować do tego, na co się ją nakleja."
+      },
+      "wh-labels-print": {
+        "title": "Druk",
+        "what": "«Podgląd» pokazuje dokładny arkusz, «Drukuj» wysyła go na drukarkę. Drukuj bez skalowania — wtedy rozmiar w milimetrach jest prawdziwy.",
+        "why": "Skalowanie drukarki to najczęstszy powód, dla którego naklejki nie pasują do półki."
+      },
+      "wh-expected-list": {
+        "title": "Lista oczekiwanych",
+        "what": "Zakładka «Oczekiwane od dostawcy» pokazuje zakupy w drodze: dostawca, data zamówienia, data oczekiwana.",
+        "why": "Widać, co przyjedzie dziś, a co miało przyjechać wczoraj."
+      },
+      "wh-expected-receive": {
+        "title": "Przyjęcie zakupu",
+        "what": "Otwórz zakup i naciśnij «Przyjmij»: podaj, ile faktycznie przywieziono. Przyjmować można częściami — reszta zostanie oczekiwana.",
+        "why": "Dostawcy często wiozą nie wszystko naraz, a ewidencja musi to wytrzymać."
+      }
+    },
+    "course": {
+      "basics": {
+        "title": "01 — Podstawy SH ERP",
+        "description": "Przegląd systemu: co jest w menu i jak to wszystko się łączy."
+      },
+      "catalog": {
+        "title": "02 — Towary i wyroby",
+        "description": "Czym jest towar w katalogu i jak go utworzyć."
+      },
+      "bom": {
+        "title": "03 — Materiały i BOM",
+        "description": "Specyfikacja (BOM) to to, co realnie się sprzedaje i produkuje."
+      },
+      "warehouse": {
+        "title": "04 — Magazyn",
+        "description": "Stany, ruch towaru, korekty ilości."
+      },
+      "client": {
+        "title": "05 — Klient",
+        "description": "Jak w SH ERP naprawdę przechowywany jest klient zamówienia."
+      },
+      "sales-order": {
+        "title": "06 — Zamówienia",
+        "description": "Tworzenie zamówienia klienta i dodawanie wyrobów."
+      },
+      "planning": {
+        "title": "07 — Planowanie zamówienia",
+        "description": "Gdzie wpisuje się daty planowane."
+      },
+      "give-to-production": {
+        "title": "08 — Przekazanie do produkcji",
+        "description": "Jak wyrób z zamówienia staje się partią produkcyjną."
+      },
+      "production-orders": {
+        "title": "09 — Partie produkcyjne",
+        "description": "Czym jest partia i co dzieje się przy starcie produkcji."
+      },
+      "stages": {
+        "title": "10 — Etapy produkcji",
+        "description": "Katalog etapów i przesuwanie po nich partii."
+      },
+      "planner": {
+        "title": "11 — Harmonogram",
+        "description": "Centrum dyspozytorskie: KPI, problemy, skale, drill-down."
+      },
+      "procurement": {
+        "title": "12 — Zakupy",
+        "description": "Zamawianie materiałów u dostawcy."
+      },
+      "receiving": {
+        "title": "13 — Przyjmowanie materiałów",
+        "description": "Jak zakup zamienia się w realny stan magazynowy."
+      },
+      "finished-goods": {
+        "title": "14 — Wyroby gotowe",
+        "description": "Jednostki seryjne, statusy, kontrola jakości."
+      },
+      "shipments": {
+        "title": "15 — Wysyłki",
+        "description": "Od wyrobu gotowego na magazynie do dostawy u klienta."
+      },
+      "full-cycle": {
+        "title": "16 — Pełny cykl: od zamówienia do klienta",
+        "description": "Przekrojowe przejście całego realnego procesu w jednym scenariuszu — pokaz, bez ponownego tworzenia danych testowych."
+      },
+      "load-plan": {
+        "title": "17 — Plan załadunku ciężarówki",
+        "description": "Rozkład ładunku 3D po ciężarówkach: co jest w planie, czego nie ma w zamówieniu i jak poprawić ręcznie."
+      },
+      "transport-types": {
+        "title": "18 — Typy transportu",
+        "description": "Kartoteka typów ciężarówek używana przez Plan załadunku."
+      },
+      "quotations": {
+        "title": "19 — Oferty handlowe",
+        "description": "Dokument dla klienta, niezależny od zamówienia."
+      },
+      "production-plan": {
+        "title": "20 — Plan produkcji",
+        "description": "Kalendarzowy przegląd wszystkich partii produkcyjnych naraz."
+      },
+      "finance": {
+        "title": "21 — Finanse",
+        "description": "Kontrola płatności w zamówieniach i zakupach."
+      },
+      "hr": {
+        "title": "22 — Personel",
+        "description": "Pracownicy, brygady, fundusz płac."
+      },
+      "reports": {
+        "title": "23 — Raporty",
+        "description": "Rekomendacje dozamówień, wycena magazynu, zestawienie produkcji."
+      },
+      "ai-assistant": {
+        "title": "24 — Asystent AI",
+        "description": "Pomocnik referencyjny w obsłudze systemu."
+      },
+      "billing": {
+        "title": "25 — Taryfy i płatności",
+        "description": "Plany taryfowe firmy."
+      },
+      "extract-bom": {
+        "title": "26 — Rysunek → specyfikacja",
+        "description": "AI albo dokładna analiza STEP: automatyczny szkic specyfikacji z pliku zamiast ręcznego wpisywania."
+      },
+      "cutting": {
+        "title": "27 — Rozkrój",
+        "description": "Optymalizacja rozkroju sztang i arkuszy: ustawienia materiału, integracja z BOM, rozkrój dowolny i ponowne użycie ścinków."
+      },
+      "wh-desk": {
+        "title": "Magazyn 01 — Twoje stanowisko",
+        "description": "Od czego zaczyna się dzień: co czeka właśnie na Ciebie."
+      },
+      "wh-issue-requests": {
+        "title": "Magazyn 02 — Zapotrzebowania z produkcji",
+        "description": "Główna codzienna praca: skompletować i wydać materiał do produkcji."
+      },
+      "wh-incoming-documents": {
+        "title": "Magazyn 03 — Dokumenty przychodzące",
+        "description": "Dowody dostawy i faktury, które wysyła Ci administrator."
+      },
+      "wh-invoice-import": {
+        "title": "Magazyn 04 — Przyjęcie z dowodu dostawy",
+        "description": "Rozpoznanie dowodu dostawy i przyjęcie towaru na magazyn."
+      },
+      "wh-manual-receive": {
+        "title": "Magazyn 05 — Przyjęcie ręczne",
+        "description": "Gdy nie ma papieru albo nie da się go rozpoznać."
+      },
+      "wh-stock": {
+        "title": "Magazyn 06 — Stany i ruch",
+        "description": "Co leży w magazynie, co jest zarezerwowane i co się z tym działo."
+      },
+      "wh-stock-take": {
+        "title": "Magazyn 07 — Inwentaryzacja",
+        "description": "Przeliczenie magazynu i uzgodnienie ze stanem faktycznym."
+      },
+      "wh-labels": {
+        "title": "Magazyn 08 — Etykiety",
+        "description": "Naklejki na półki i pudła z indeksem, zdjęciem i kodem QR."
+      },
+      "wh-deliveries": {
+        "title": "Magazyn 09 — Oczekiwane dostawy",
+        "description": "Co ma przyjechać od dostawców i jak to przyjąć."
+      }
+    }
   }
 }

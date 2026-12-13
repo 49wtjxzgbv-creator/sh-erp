@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SessionBoundary } from "@/components/domain/shell/session-boundary";
 import { MobileNavProvider } from "@/components/domain/shell/mobile-nav-context";
-import { TrainingProvider } from "@/components/domain/training/training-provider";
-import { COURSES } from "@/components/domain/training/courses";
+import { TrainingProviderForRole } from "@/components/domain/training/training-provider-for-role";
 import { AppShellOrPrintPreview } from "@/components/domain/shell/app-shell-or-print-preview";
 import { MaintenanceOverlay } from "@/components/domain/shell/maintenance-overlay";
 
@@ -43,11 +42,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <MaintenanceOverlay />
       <SessionBoundary>
         <MobileNavProvider>
-          <TrainingProvider courses={COURSES}>
+          <TrainingProviderForRole>
             <Suspense fallback={null}>
               <AppShellOrPrintPreview>{children}</AppShellOrPrintPreview>
             </Suspense>
-          </TrainingProvider>
+          </TrainingProviderForRole>
         </MobileNavProvider>
       </SessionBoundary>
     </>

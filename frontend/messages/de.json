@@ -2685,5 +2685,563 @@
     "searchMatchCount": "{current} von {total}",
     "searchNoResults": "Keine Treffer",
     "toolAddImage": "Foto hinzufügen"
+  },
+  "trainingCourses": {
+    "step": {
+      "catalog-open-new": {
+        "title": "Einen Artikel anlegen",
+        "what": "Ein Artikel ist jeder Katalogeintrag: ein Fertigprodukt, ein Material oder eine Komponente. In SH ERP ist das ein und dieselbe Entität — wozu sie dient, entscheidet sich dort, wo Sie sie verwenden (als Material in einer Stückliste oder als Produkt in einem Auftrag).",
+        "why": "Der Katalog ist die Grundlage für Stücklisten, Lager, Einkauf und Aufträge."
+      },
+      "catalog-form-fields": {
+        "title": "Artikelnummer und Name",
+        "what": "Artikelnummer und Name sind Pflicht. Alles Weitere (Einheit, Kategorie, Preise, Gewicht) ist optional und wird nach Bedarf gefüllt.",
+        "why": "Die Artikelnummer ist der eindeutige Schlüssel im ganzen System: über sie wird der Artikel in Stücklisten, Einkäufen und Beständen gefunden."
+      },
+      "catalog-practice-create": {
+        "title": "Legen Sie einen Testartikel an",
+        "what": "Probieren Sie es selbst: Name und Artikelnummer eintragen und speichern.",
+        "why": "Ein Formular versteht man am besten, wenn man es mit echten Daten füllt.",
+        "instruction": "Geben Sie den Namen «[Schulung] Testartikel» ein, eine beliebige Artikelnummer (z. B. TRAIN-001), wählen Sie eine Einheit und drücken Sie «Speichern»."
+      },
+      "bom-open-new": {
+        "title": "Die Stückliste (BOM) IST das «Produkt»",
+        "what": "Was ein Kunde in SH ERP tatsächlich bestellt, ist eine Stückliste (Assembly), nicht ein Katalogartikel. Eine Stückliste hat ihren eigenen Aufbau (BOM) — aus welchen Artikeln, Materialien oder weiteren Stücklisten sie besteht.",
+        "why": "Ohne Stückliste lässt sich weder kalkulieren noch die Materialverfügbarkeit prüfen noch etwas in die Fertigung geben."
+      },
+      "bom-components-tab": {
+        "title": "Material in die Stückliste aufnehmen",
+        "what": "Im Reiter «Stückliste» (Components) werden Zeilen hinzugefügt: ein Artikel oder eine verschachtelte Stückliste plus Menge je Einheit des Produkts.",
+        "why": "Daraus berechnet das System die Kosten und prüft, ob das Lager genug Material hält."
+      },
+      "bom-availability-tab": {
+        "title": "Verfügbarkeit und Kosten prüfen",
+        "what": "Der Reiter «Kosten» berechnet den Preis aus den Stücklistenzeilen; der Reiter «Verfügbarkeit» prüft, ob für eine Menge genug Material da ist — und von dort lässt sich direkt aus der Stückliste eine Charge fertigen, unabhängig von Fertigungsaufträgen.",
+        "why": "So sieht man die echten Kosten und das Fehlmengenrisiko, bevor etwas in die Fertigung geht."
+      },
+      "inventory-levels": {
+        "title": "Lagerbestände",
+        "what": "Die Tabelle «Bestände» zeigt die tatsächliche Menge jedes Artikels in jedem Lager — die Menge lässt sich direkt in der Tabelle ändern.",
+        "why": "Genau das sehen Fertigung und Vertrieb, wenn sie prüfen, ob genug Material da ist."
+      },
+      "inventory-record-movement": {
+        "title": "Lagerbewegung",
+        "what": "Die Schaltfläche «Lagerbewegung» öffnet das Formular für Zugang, Abgang, Korrektur oder Ausschuss — jede Bewegung landet mit Datum und Urheber in der Historie.",
+        "why": "Jede Mengenänderung muss nachvollziehbar sein — das ist Lagerbuchhaltung."
+      },
+      "client-is-a-field": {
+        "title": "Der Kunde des Auftrags",
+        "what": "SH ERP hat keine eigene «Kunden»-Karte — der Kundenname wird direkt in ein Feld des Auftragsformulars geschrieben.",
+        "why": "Gut, das gleich zu wissen: Suchen Sie im Menü keinen Bereich «Kunden» — es gibt ihn nicht, und das ist kein Fehler."
+      },
+      "sales-open-new": {
+        "title": "Einen Auftrag anlegen",
+        "what": "Ein Kundenauftrag besteht aus einem Kopf (Kunde, Termin, Priorität, Plantermine) und Zeilen; jede Zeile ist eine konkrete Stückliste (ein Produkt) und eine Menge.",
+        "why": "Der Auftrag ist der Einstieg in den gesamten Zyklus: Fertigung, Einkauf und Versand hängen daran."
+      },
+      "sales-planned-dates": {
+        "title": "Plantermine",
+        "what": "Plantermine (Start, Ende, Versand, Lieferung) werden hier eingetragen, im Auftrag oder in dessen Zeile — einen eigenen «Planungs»-Bildschirm gibt es nicht.",
+        "why": "Diese Termine zeigt die Plantafel später als Planebene, im Unterschied zum tatsächlichen Fortschritt."
+      },
+      "sales-practice-create": {
+        "title": "Legen Sie einen Testauftrag an",
+        "what": "Probieren Sie es selbst: Kunden eintragen, eine Zeile mit einer beliebigen Stückliste hinzufügen und speichern.",
+        "why": "Ein echter Auftrag zeigt am besten, wie Kopf und Zeilen zusammenhängen.",
+        "instruction": "Tragen Sie den Kunden «[Schulung] Testkunde» ein, fügen Sie eine Zeile hinzu (beliebige Stückliste und Menge) und drücken Sie «Anlegen»."
+      },
+      "give-to-production-button": {
+        "title": "Übergabe in die Fertigung",
+        "what": "Auf der Auftragskarte hat jede Zeile die Schaltfläche «In die Fertigung» — sie legt eine Fertigungscharge über eine Menge an (auch in Teilen möglich). Es gibt auch «Alles in die Fertigung» für den ganzen Auftrag.",
+        "why": "Hier verläuft die Grenze zwischen Vertrieb und Fertigung — genau hier entsteht die erste Charge."
+      },
+      "production-order-created": {
+        "title": "Die Fertigungscharge",
+        "what": "Eine Fertigungscharge (Production Order) ist das, was «In die Fertigung» gerade erzeugt hat — oder was Sie auf der Seite «Neue Fertigung» für den Eigenbedarf direkt anlegen, ohne Auftrag.",
+        "why": "Die Charge ist die Einheit, die anschließend durch die Fertigungsstufen läuft."
+      },
+      "production-start": {
+        "title": "Fertigungsstart",
+        "what": "«Fertigung starten» prüft die Materialverfügbarkeit, friert die Kosten ein und legt sofort alle Fertigwaren-Einheiten mit dem Status «Auf Lager» an — bevor auch nur eine Stufe durchlaufen ist.",
+        "why": "Diese Reihenfolge ist wichtig: Fertigwaren existieren im System direkt nach dem Start, nicht erst nach der letzten Stufe — die Stufen bilden nur den tatsächlichen Fortschritt ab."
+      },
+      "stages-catalogue": {
+        "title": "Der Katalog der Fertigungsstufen",
+        "what": "Stufen (z. B. Zuschnitt, Bearbeitung, Schweißen, Prüfung) werden einmal für das ganze Unternehmen auf der Seite «Stufen» eingerichtet — hinzufügen, umsortieren und löschen inklusive.",
+        "why": "Es ist dieselbe Liste, die später jede Charge und die Plantafel zeigen."
+      },
+      "stages-advance": {
+        "title": "Eine Charge weiterschalten",
+        "what": "Die Chargenkarte hat eine Schaltfläche «Nächste Stufe»: Sie hält den Zeitpunkt des Übergangs fest und schiebt die Charge in der Stufenfolge weiter; auf der letzten Stufe schließt sie sich automatisch ab.",
+        "why": "Jeder Übergang wird mit Zeitstempel geschrieben — das ist der tatsächliche Fertigungsfortschritt."
+      },
+      "planner-overview": {
+        "title": "Die Plantafel — die Leitstelle",
+        "what": "Die Plantafel ist kein Kalender, sondern eine Fertigungstafel: Die Zeilen sind die echten Fertigungsstufen (plus Einkauf und Versand), die Karten sind Chargen, platziert und bemessen nach echten Terminen.",
+        "why": "Das ist der Hauptbildschirm, auf dem die ganze Fertigung gleichzeitig sichtbar ist — wer wo hängt, was überfällig ist, was fehlt."
+      },
+      "planner-kpi": {
+        "title": "KPIs und Probleme",
+        "what": "Die KPI-Leiste oben zeigt, wie viele Aufträge/Produkte/Chargen laufen und wie viele davon gefährdet sind. Der «Problemmelder» listet jeden konkreten Fund auf (fehlendes Material, überfälliger Einkauf, Terminrisiko).",
+        "why": "So finden Sie in Sekunden, was die Fertigung wirklich blockiert, statt jeden Auftrag einzeln zu öffnen."
+      },
+      "planner-drilldown": {
+        "title": "Vom Problem zur Charge",
+        "what": "Ein Klick auf ein Problem führt direkt zum passenden Auftrag oder zur Charge — genauso der Klick auf jede Karte der Tafel.",
+        "why": "Ein Problem zu sehen genügt nicht — ein Klick muss dorthin führen, wo man es lösen kann."
+      },
+      "planner-scales": {
+        "title": "Maßstäbe: Tag → Jahr",
+        "what": "Die Schalter Tag/Woche/Monat/Quartal/Jahr ändern den Maßstab derselben Tafel — das sind keine getrennten Kalender, sondern ein Plan, herangezoomt oder herausgezoomt.",
+        "why": "Tag für die Feinplanung auf Stunden; Jahr, um die Auslastung vorauszusehen."
+      },
+      "procurement-open-new": {
+        "title": "Bestellung beim Lieferanten",
+        "what": "Ein Einkauf besteht aus einem Lieferanten (echt aus dem Stamm oder nur ein Name) und Zeilen mit Artikeln, Mengen und erwarteten Preisen.",
+        "why": "Genau das schließt die Fehlmenge, die Plantafel oder Stücklistenprüfung gemeldet haben."
+      },
+      "procurement-practice-create": {
+        "title": "Legen Sie einen Testeinkauf an",
+        "what": "Probieren Sie es selbst: Lieferanten wählen (oder Namen eintragen), eine Zeile hinzufügen und speichern.",
+        "why": "Ein echter Einkauf ist der kürzeste Weg zu verstehen, wie Bestellzeilen mit dem Lager zusammenhängen.",
+        "instruction": "Tragen Sie den Lieferanten «[Schulung] Testlieferant» ein, fügen Sie eine Zeile mit beliebigem Artikel und Menge hinzu und drücken Sie «Anlegen». Hinweis: Einkäufe lassen sich in SH ERP weder löschen noch stornieren — dieser Testeinkauf bleibt im System (wie jeder echte), und «Schulungsdaten löschen» entfernt ihn nicht."
+      },
+      "procurement-receive": {
+        "title": "Material annehmen",
+        "what": "Die Einkaufskarte hat je Zeile die Felder «jetzt erhalten» und «tatsächlicher Preis»; die Schaltfläche «Lieferung annehmen» bucht eine echte Lagerbewegung vom Typ «Zugang».",
+        "why": "Hier kommt das Material physisch ins Lager — bis dahin ist der Einkauf nur «unterwegs»."
+      },
+      "finished-goods-list": {
+        "title": "Fertigwaren",
+        "what": "Jede Fertigwaren-Einheit hat eine eigene Seriennummer, einen Status («Auf Lager», «Versendet», «Verbraucht», «Nacharbeit», «Ausschuss») und eine Qualitätsprüfhistorie.",
+        "why": "Zur Erinnerung: Diese Datensätze existieren ab dem Fertigungsstart (Kurs «Fertigungschargen»), unabhängig davon, auf welcher Stufe die Charge gerade steht."
+      },
+      "finished-goods-qc": {
+        "title": "Qualitätskontrolle (QC)",
+        "what": "Die Einheitenkarte enthält eine Prüfliste, das Ergebnis «Angenommen»/«Nacharbeit» und einen Kommentar.",
+        "why": "Das ist der formale Nachweis, dass das Produkt geprüft und versandbereit ist."
+      },
+      "shipments-open-new": {
+        "title": "Versand",
+        "what": "Ein neuer Versand besteht aus Spediteur, Lieferschein und konkreten Fertigwaren-Einheiten (nur solche «Auf Lager») aus der Liste.",
+        "why": "Der Versand bringt Fertigwaren von «auf Lager» zu «beim Kunden»."
+      },
+      "shipments-deliver": {
+        "title": "Als zugestellt markieren",
+        "what": "Die Versandkarte hat die Schaltfläche «Als zugestellt markieren», die die Lieferung festhält.",
+        "why": "Das ist der Endstatus des Versands — danach lässt sich nichts mehr ändern."
+      },
+      "order-complete-button": {
+        "title": "Auftrag abschließen",
+        "what": "«Auftrag abschließen» auf der Auftragskarte ist eine rein manuelle Handlung: Das System prüft nicht selbst, ob alles versendet wurde. Es ist eine bewusste Entscheidung eines Menschen.",
+        "why": "Ehrlich gesagt: Auftragsabschluss und vollständiger Versand sind zwei unabhängige Handlungen, keine automatische Abfolge."
+      },
+      "load-plan-open": {
+        "title": "Der LKW-Ladeplan",
+        "what": "Die Kundenauftragskarte hat die Schaltfläche «Ladeplan»: Sie verteilt alle Produkte des Auftrags automatisch auf LKW des gewählten Transporttyps, in echtem 3D.",
+        "why": "So sieht man, wie viele LKW wirklich nötig sind und wie jeder beladen wird — noch vor dem Versand."
+      },
+      "load-plan-add-item": {
+        "title": "Ladung außerhalb des Auftrags",
+        "what": "«+ Position hinzufügen» nimmt etwas in den Plan, das der Auftrag selbst nicht enthält: entweder ein echtes Katalogprodukt (mit eigener Menge) oder eine völlig freie Kiste — Name, Maße und Gewicht einfach von Hand eintragen.",
+        "why": "Ein echter LKW fährt oft auch Paletten, Verpackung oder Beiteile — nicht nur das, wofür der Auftrag Zeilen hat."
+      },
+      "load-plan-views": {
+        "title": "Draufsicht und gedruckte Anweisung",
+        "what": "Der Schalter 3D / Oben / Seite liefert ein flaches Schema statt der 3D-Szene; «Anweisung drucken» erzeugt ein Druckdokument — Ladeschema, Reihenfolge nach Ebenen und empfohlene Anzahl Spanngurte je LKW.",
+        "why": "Ein Blatt Papier ist für Lader oder Fahrer praktischer als ein Laptop mit 3D-Szene."
+      },
+      "load-plan-drag": {
+        "title": "Eine Kiste von Hand verschieben",
+        "what": "Jede Kiste im 3D lässt sich mit der Maus greifen und dorthin ziehen, wo sie wirklich stehen soll — das System merkt sich die Position. Ein Doppelklick auf eine von Hand gesetzte Kiste (blauer Rahmen) gibt sie an die automatische Platzierung zurück.",
+        "why": "Die automatische Verteilung ist nur ein Vorschlag; das letzte Wort hat der Mensch, der den LKW sieht."
+      },
+      "production-plan-overview": {
+        "title": "Der Fertigungsplan",
+        "what": "Ein eigener Menüpunkt — eine Kalender-/Diagrammübersicht aller Fertigungschargen auf einmal, dieselbe Liste wie im Reiter «Nach Aufträgen» in der Fertigung.",
+        "why": "Für den Fall, dass man die Auslastung vorausschauend sehen will, statt Chargen einzeln durchzugehen."
+      },
+      "quotations-overview": {
+        "title": "Angebote",
+        "what": "Ein Angebot ist ein Dokument für den Kunden mit eigenem Status (Entwurf → Gesendet → Angesehen → Angenommen/Abgelehnt), unabhängig vom Kundenauftrag: Ein Angebot muss nie zu einem werden.",
+        "why": "So lassen sich Preis und Aufbau mit dem Kunden abstimmen, bevor etwas in einen echten Auftrag und in die Fertigung gelangt."
+      },
+      "finance-overview": {
+        "title": "Finanzen",
+        "what": "Der Bereich «Finanzen» ist keine Buchhaltung, sondern Zahlungskontrolle: dieselben Kundenaufträge und Einkäufe wie in Vertrieb/Einkauf, nur mit dem Zahlungsstatus (Offen/Teilweise/Bezahlt) im Vordergrund.",
+        "why": "Er beantwortet eine einfache Frage: Wer schuldet uns etwas und wem schulden wir etwas — ohne jeden Auftrag einzeln zu öffnen."
+      },
+      "hr-employees": {
+        "title": "Personal",
+        "what": "Die Liste der Mitarbeitenden: Name, Status (aktiv/inaktiv) und je eine Karte mit den Details. Die Schaltfläche «+» legt neue an.",
+        "why": "Mitarbeitende sind die Grundlage für Lohnabrechnung und für die Zuordnung zu Fertigungsteams."
+      },
+      "hr-teams-payroll": {
+        "title": "Teams und Lohnfonds",
+        "what": "Der Reiter «Teams» fasst Mitarbeitende für eine gemeinsame Fertigungsaufgabe zusammen; der Reiter «Lohn» berechnet den Lohnfonds einer Periode aus dem Arbeitsbeitrag zu jeder Fertigung.",
+        "why": "So weiß das System, wer an einer konkreten Charge wie viel verdient hat, und nicht nur die Gesamtsumme."
+      },
+      "reports-reorder": {
+        "title": "Berichte",
+        "what": "Standardmäßig: Artikel, von denen weniger als der doppelte Mindestbestand übrig ist (Nachbestellempfehlung). Dazu eigene Reiter: Lagerbewertung und Fertigungsübersicht.",
+        "why": "Warnt rechtzeitig vor Materialmangel statt erst dann, wenn er einen Auftrag schon blockiert."
+      },
+      "ai-help": {
+        "title": "Der KI-Assistent",
+        "what": "Eine Nachschlagehilfe: eine Frage, eine Antwort, ohne Gesprächsverlauf. Ehrlich gesagt: Der Assistent sieht Ihre echten Daten NICHT (Aufträge, Bestände usw.) — er hilft bei der Bedienung des Systems, nicht bei der Auswertung Ihres Unternehmens.",
+        "why": "Schneller als die Dokumentation zu durchsuchen, wenn unklar ist, wo etwas liegt oder wie es funktioniert."
+      },
+      "extract-bom-intro": {
+        "title": "Zeichnung → Stückliste",
+        "what": "Die Schaltfläche neben «+ Neues Produkt» im Bereich «Produkte». Statt die Teileliste abzutippen, laden Sie eine Datei hoch — das System schlägt selbst einen Stücklistenentwurf vor.",
+        "why": "Wenn Teile und Mengen in einer Zeichnung oder einem 3D-Modell schon beschrieben sind, ist Abtippen verlorene Arbeit und eine Fehlerquelle."
+      },
+      "extract-bom-upload": {
+        "title": "Zwei Dateitypen — zwei verschiedene Logiken",
+        "what": "Zuerst der Name des künftigen Produkts, dann die Datei. PDF oder Scan — die KI liest die Teiletabelle der Zeichnung, und das Ergebnis MUSS geprüft werden (die Qualität hängt von der Lesbarkeit ab). STEP/STP-3D-Modell — Teile und Mengen kommen direkt aus der Struktur der Baugruppe, exakt und ohne KI.",
+        "why": "Der Unterschied in der Verlässlichkeit zählt: Der STEP-Weg liefert exakte Mengen sofort, der PDF-Weg nur einen Entwurf zur Prüfung."
+      },
+      "billing-plans": {
+        "title": "Tarife und Zahlung",
+        "what": "Die Tarifpläne des Unternehmens und eine Schaltfläche zum Wechseln. Ehrlich: Das ist eine frühe Fassung des Bereichs — ein Planwechsel greift sofort, ohne echte Zahlung und ohne Zahlungsanbieter.",
+        "why": "Gut, das gleich zu wissen, damit Sie hier keine Rechnung oder Quittung suchen, die es nicht gibt."
+      },
+      "transport-types-create": {
+        "title": "Transporttypen",
+        "what": "Der Reiter «Transport» im Vertrieb ist ein Stamm der LKW-Typen: Name, maximales Gewicht/Volumen/Stellplätze, Innenmaße. Genau diese Typen werden später im Ladeplan gewählt.",
+        "why": "Ohne Innenmaße hat die 3D-Verteilung der Ladung keine Grundlage."
+      },
+      "cutting-overview": {
+        "title": "Zuschnitt — was das ist",
+        "what": "Der Zuschnitt ist ein eigenes Modul: Das System rechnet aus, wie viele Standardstangen oder -platten zu kaufen sind und wie genau sie mit minimalem Verschnitt in Teile zu schneiden sind, unter Wiederverwendung vorhandener Reststücke. Die Seite «Zuschnitt» listet die Materialartikel mit eingerichtetem Zuschnitt und je Artikel die Zähler für Entwürfe und ausgeführte Pläne.",
+        "why": "Das ist weder Lager noch Stückliste, sondern eine eigene Planungsebene darüber, die den Materialeinkauf genauer rechnet als «Teilezahl × Länge»."
+      },
+      "cutting-enable-spec": {
+        "title": "Zuschnitt an einem Artikel einschalten",
+        "what": "Jede Artikelkarte hat den Schalter «Material für Zuschnitt»: einschalten, Typ wählen — «Stangen» (ein Maß, Länge) oder «Platten» (Länge × Breite) — und Standardmaß der Stange/Platte sowie die Schnittbreite angeben. Zusätzlich lässt sich eine Mindestgröße für Reststücke setzen, unterhalb derer der Rest als Verschnitt statt als Reststück gilt.",
+        "why": "Ohne diese Einstellung ist der Artikel nur Material im Lager: Das System weiß nicht, woraus und in welchem Maß er geschnitten wird."
+      },
+      "cutting-bom-dimensions": {
+        "title": "Das Teilemaß in der Stückliste",
+        "what": "Im Stücklisteneditor bekommt eine Artikelzeile mit eingeschaltetem Zuschnitt die Spalte «Teilemaß (Zuschnitt)»: Hier steht die Länge des Teils (und bei Plattenmaterial die Breite). Genau diese Maße summiert der Zuschnitt und verteilt sie auf Stangen/Platten, wenn er den Plan für die ganze Stückliste rechnet.",
+        "why": "So lässt sich der Zuschnitt für alle Teile aus demselben Material auf einmal rechnen statt Stück für Stück."
+      },
+      "cutting-adhoc-open": {
+        "title": "Freier Zuschnitt ohne Stückliste",
+        "what": "«Freien Zuschnitt anlegen» öffnet einen Entwurf außerhalb jeder Stückliste und jedes Artikels: Sie fügen eine oder mehrere Positionen hinzu — jede mit eigenem Material, eigener Form und Menge — und rechnen alles auf einmal.",
+        "why": "Für einmalige oder ungewöhnliche Zuschnitte, die man nicht als vollwertige Stückliste anlegen will (oder kann)."
+      },
+      "cutting-adhoc-materials": {
+        "title": "«Vorhandener Artikel» oder «eigenes Material»",
+        "what": "Jede Position hat einen Schalter: «Vorhandener Artikel» wählt einen eingerichteten Materialartikel aus dem Katalog (und nutzt dessen Reststücke wieder), «Eigenes Material» erlaubt es, einfach einen Namen (z. B. «Aluminium»), Typ, Stangen-/Plattenmaß und Schnittbreite einzutragen — ohne Katalogartikel und ohne Reststückführung dafür. Beides lässt sich in einem Zuschnitt mischen.",
+        "why": "«Frei» heißt wirklich frei: Das Material muss im System noch gar nicht angelegt sein."
+      },
+      "cutting-execute": {
+        "title": "Berechnung und Ausführung",
+        "what": "«Zuschnitt berechnen» (am Artikel, in der Stückliste oder im freien Zuschnitt) baut einen Entwurf: je Material eine Karte mit dem Schnittschema jeder Stange/Platte. Solange der Plan den Status «Entwurf» hat, ändern sich keinerlei Lagerdaten. «Zuschnitt ausführen» bucht die gewählten Reststücke als verbraucht und speichert den neuen Rest (wenn er länger/größer als die Schwelle ist) als Reststück für das nächste Mal.",
+        "why": "Die Grenze ist wichtig: Der Entwurf ist nur eine Rechnung — Reststücke werden erst bei der Ausführung abgebucht und angelegt."
+      },
+      "basics-welcome": {
+        "title": "Willkommen bei SH ERP",
+        "what": "SH ERP ist ein System zur Abbildung der Gerätefertigung: vom Artikel im Katalog bis zum Versand des fertigen Produkts an den Kunden.",
+        "why": "Diese Schulung führt durch den ganzen echten Zyklus — genau so, wie er heute im System funktioniert."
+      },
+      "basics-sidebar": {
+        "title": "Das Seitenmenü",
+        "what": "Jeder Menüpunkt ist ein eigenes Modul: Katalog, Lager, Stücklisten (BOM), Fertigung, Einkauf, Vertrieb, Plantafel.",
+        "why": "Die folgenden Lektionen gehen genau diese Module durch, in der Reihenfolge, in der sie tatsächlich benutzt werden."
+      },
+      "wh-desk-overview": {
+        "title": "Der Arbeitsplatz im Lager",
+        "what": "Die Startseite zeigt nur, was das Lager betrifft: Anforderungen aus der Fertigung, eingehende Lieferscheine und Rechnungen, erwartete Lieferungen und die Inventur.",
+        "why": "Damit Arbeit nicht in Bereichen gesucht werden muss — alles Offene steht auf einem Bildschirm."
+      },
+      "wh-desk-cards": {
+        "title": "Die vier Karten oben",
+        "what": "Jede Karte ist eine Zahl und ein Link. Eine hervorgehobene Karte heißt «hier wartet etwas», eine ruhige «hier ist alles erledigt».",
+        "why": "Farbe und Zahl antworten in einer Sekunde, ohne dass etwas geöffnet werden muss."
+      },
+      "wh-desk-menu": {
+        "title": "Das Seitenmenü",
+        "what": "Ihr Menü enthält nur Ihre Bereiche: Katalog, Lager, Anforderungen, Lieferschein-Import, Eingangsdokumente, Einbuchen, Inventur.",
+        "why": "Die übrigen Module sind nicht Ihre Arbeit — deshalb stehen sie nicht im Menü."
+      },
+      "wh-issue-list": {
+        "title": "Die Liste der Anforderungen",
+        "what": "Eine Anforderung wird von der Verwaltung erstellt und an Sie geschickt. Solange sie nicht geschickt ist, sehen Sie sie nicht — Entwürfe erreichen das Lager nie. Am Menüpunkt leuchtet die Zahl der noch nicht ausgegebenen Anforderungen.",
+        "why": "Sie sehen nur, was wirklich entschieden ist, und kommissionieren nie nach einem Dokument, an dem noch jemand arbeitet."
+      },
+      "wh-issue-open": {
+        "title": "Was in einer Anforderung steht",
+        "what": "Die Zeilen: Artikelnummer, Name, wie viel gebraucht wird, wie viel auf Lager ist, wie viel schon ausgegeben wurde. «Auf Lager» ist der Bestand des Hauptlagers — genau desjenigen, von dem abgebucht wird.",
+        "why": "Die Zahl auf dem Bildschirm und die Zahl, die abgebucht wird, sind dieselbe Zahl."
+      },
+      "wh-issue-picked": {
+        "title": "Die Spalte «Kommissioniert»",
+        "what": "Tragen Sie ein, was Sie tatsächlich zusammengestellt haben, und drücken Sie «Kommissioniertes speichern». Das Speichern bucht nichts ab — es ist Ihre Arbeitsrechnung, und speichern können Sie beliebig oft.",
+        "why": "Kommissionieren dauert; das System darf Material nicht abbuchen, bevor Sie es herausgegeben haben."
+      },
+      "wh-issue-confirm": {
+        "title": "«Ausgabe bestätigen»",
+        "what": "Das ist die einzige Schaltfläche der Seite, die den Bestand bewegt: Sie bucht genau das ab, was in der Spalte «Kommissioniert» steht. Sie dürfen auch mehr ausgeben als angefordert — es gibt keine Obergrenze.",
+        "why": "Die Abbuchung soll im Moment der Übergabe geschehen, und nur auf Ihre Entscheidung hin."
+      },
+      "wh-issue-print": {
+        "title": "Die Kommissionierliste drucken",
+        "what": "«Liste drucken» liefert eine Papierliste: Foto, Artikelnummer, wie viel zu holen ist, wie viel auf Lager liegt, und eine leere Spalte zum Eintragen mit dem Stift. «Vorschau» zeigt das Blatt vor dem Druck.",
+        "why": "Durchs Lager geht man leichter mit Papier und trägt das Kommissionierte danach in einem Zug ins System ein."
+      },
+      "wh-docs-list": {
+        "title": "Was dieser Bereich ist",
+        "what": "Hier landen Lieferscheine und Rechnungen, die die Verwaltung geschickt hat. Jedes Dokument hat einen Titel, einen Lieferanten, den Absender und eine angehängte Datei.",
+        "why": "Das Papier muss nicht mehr im Postfach gesucht oder neu angefordert werden — es ist bereits im System."
+      },
+      "wh-docs-receive": {
+        "title": "Die Schaltfläche «Einbuchen»",
+        "what": "Neben einer PDF steht «Einbuchen»: Sie öffnet sofort die Erkennung genau dieser Datei. Es ist nichts hochzuladen.",
+        "why": "Der kürzeste Weg vom Papier zum Lagerbestand."
+      },
+      "wh-docs-processed": {
+        "title": "«Bearbeitet»",
+        "what": "Nach dem Einbuchen markiert sich das Dokument selbst als bearbeitet. Man kann es auch von Hand markieren — oder zurück in die neuen legen, wenn man sich vertippt hat.",
+        "why": "Die Liste «Neu» zeigt dann immer genau das, was noch auf Sie wartet."
+      },
+      "wh-invoice-upload": {
+        "title": "Einen Lieferschein erkennen",
+        "what": "Die Seite nimmt eine PDF an: entweder eine Datei von Ihrem Rechner oder die, die die Verwaltung geschickt hat. Das System findet darin Artikelnummern und Mengen.",
+        "why": "Zwanzig Zeilen von Hand einzutippen sind zwanzig Gelegenheiten für einen Fehler."
+      },
+      "wh-invoice-check": {
+        "title": "Die Zeilen prüfen",
+        "what": "Das Erkannte ist ein Entwurf: Die Menge jeder Zeile lässt sich korrigieren, eine unnötige Zeile abwählen. Nicht erkannte Positionen stehen getrennt.",
+        "why": "Die Erkennung rät; das letzte Wort haben immer Sie."
+      },
+      "wh-invoice-apply": {
+        "title": "Ins Lager einbuchen",
+        "what": "Wählen Sie das Lager und drücken Sie «Einbuchen». Die Ware kommt auf den Bestand, in der Bewegungshistorie entsteht ein Eintrag.",
+        "why": "Das ist der Moment, in dem Angeliefertes zum Bestand im System wird."
+      },
+      "wh-invoice-labels": {
+        "title": "Etiketten gleich dazu",
+        "what": "Daneben steht «Etiketten drucken» — für dieselben erkannten Positionen. Praktisch, um die Aufkleber direkt nach der Annahme zu drucken.",
+        "why": "Eine beim Wareneingang beschriftete Kiste geht im Regal nicht verloren."
+      },
+      "wh-receive-when": {
+        "title": "Wann das nötig ist",
+        "what": "Manuelles Einbuchen ist für Fälle ohne Lieferschein: ohne Papier angeliefert, bar gekauft, aus der Werkstatt zurückgegeben.",
+        "why": "Die Bücher müssen zum Regal passen, auch wenn kein Papier da ist."
+      },
+      "wh-receive-lines": {
+        "title": "Ein Beleg aus mehreren Zeilen",
+        "what": "Fügen Sie die nötigen Positionen hinzu, geben Sie die Mengen an und bestätigen Sie. Ein Beleg fasst beliebig viele Zeilen — jede Position einzeln zu buchen ist nicht nötig.",
+        "why": "Eine Handlung statt zehn getrennter Korrekturen."
+      },
+      "wh-stock-columns": {
+        "title": "Die Spalten der Bestände",
+        "what": "«Menge» ist, was physisch da ist. «Reserviert» ist, was Aufträgen zugesagt wurde. «Verfügbar» ist die Differenz, also das, worüber Sie frei verfügen.",
+        "why": "Material kann im Regal liegen und doch schon jemandem gehören — diese Differenz sind Reservierungen."
+      },
+      "wh-stock-filters": {
+        "title": "Suche und Filter",
+        "what": "Filtern Sie nach Kategorie und Warengruppe, suchen Sie nach Artikelnummer oder Name. Zwischen Lagern lässt sich umschalten.",
+        "why": "Vierhundert Positionen sind keine Liste, die man mit den Augen durchgeht."
+      },
+      "wh-stock-movement": {
+        "title": "Eine Menge korrigieren",
+        "what": "Stimmt der tatsächliche Bestand nicht, buchen Sie eine Bewegung «Korrektur» mit Kommentar — das System hält fest, wer wann und warum geändert hat.",
+        "why": "Ein Bestand, der spurlos geändert wird, ist der Anfang von Abweichungen, die später niemand erklären kann."
+      },
+      "wh-stock-history": {
+        "title": "Bewegungshistorie",
+        "what": "Der Reiter «Bewegungshistorie» zeigt jede Bewegung: was, wann, wie viel, von wem und zu welchem Beleg.",
+        "why": "Die Frage «wo ist es hin» beantwortet die Historie, nicht das Gedächtnis."
+      },
+      "wh-session-start": {
+        "title": "Eine Inventur starten",
+        "what": "Legen Sie eine Sitzung mit Namen an — das System macht eine Momentaufnahme der erwarteten Mengen zum Startzeitpunkt.",
+        "why": "Eine Zählung braucht etwas zum Vergleichen, und dieser Punkt muss festgehalten sein."
+      },
+      "wh-session-count": {
+        "title": "Die Spalte «Tatsächlich»",
+        "what": "Bei jeder Position steht die erwartete Menge bereits drin — ändern Sie nur dort, wo die Wirklichkeit abweicht. Die Differenz rechnet das System.",
+        "why": "Das meiste stimmt; einzutragen sind nur die Abweichungen."
+      },
+      "wh-session-complete": {
+        "title": "Abschluss",
+        "what": "Nach «Abschließen» bucht das System die Korrekturen für die Abweichungen selbst — die Bestände entsprechen danach der Wirklichkeit.",
+        "why": "Eine Inventur, deren Ergebnis nie gebucht wird, lässt die Bücher genauso falsch, wie sie waren."
+      },
+      "wh-labels-open": {
+        "title": "Wo gedruckt wird",
+        "what": "Katalog → «Etiketten drucken». Fügen Sie die Artikel über die Suche hinzu und geben Sie je Artikel die Anzahl der Aufkleber an.",
+        "why": "Ein beschriftetes Regal ist die halbe Ordnung im Lager."
+      },
+      "wh-labels-size": {
+        "title": "Größe und Inhalt",
+        "what": "Wählen Sie das Raster: von 8 großen bis 55 kleinen Aufklebern je A4-Blatt. Foto und QR-Code lassen sich abschalten.",
+        "why": "Ein Etikett muss zu dem passen, worauf es geklebt wird."
+      },
+      "wh-labels-print": {
+        "title": "Drucken",
+        "what": "«Vorschau» zeigt genau das Blatt, «Drucken» schickt es zum Drucker. Drucken Sie ohne Skalierung — dann stimmt die Größe in Millimetern.",
+        "why": "Die Skalierung des Druckers ist der häufigste Grund, warum Etiketten nicht zum Regal passen."
+      },
+      "wh-expected-list": {
+        "title": "Die Liste des Erwarteten",
+        "what": "Der Reiter «Vom Lieferanten erwartet» zeigt Einkäufe unterwegs: Lieferant, Bestelldatum, erwartetes Datum.",
+        "why": "Man sieht, was heute kommt und was schon gestern hätte kommen sollen."
+      },
+      "wh-expected-receive": {
+        "title": "Einen Einkauf annehmen",
+        "what": "Öffnen Sie den Einkauf und drücken Sie «Annehmen»: Geben Sie an, wie viel tatsächlich angeliefert wurde. Teillieferungen sind möglich — der Rest bleibt erwartet.",
+        "why": "Lieferanten liefern oft nicht alles auf einmal, und die Bücher müssen das aushalten."
+      }
+    },
+    "course": {
+      "basics": {
+        "title": "01 — Grundlagen von SH ERP",
+        "description": "Ein Überblick: was im Menü steht und wie alles zusammenhängt."
+      },
+      "catalog": {
+        "title": "02 — Artikel und Produkte",
+        "description": "Was ein Katalogartikel ist und wie man ihn anlegt."
+      },
+      "bom": {
+        "title": "03 — Material und Stückliste",
+        "description": "Die Stückliste (BOM) ist das, was tatsächlich verkauft und gefertigt wird."
+      },
+      "warehouse": {
+        "title": "04 — Lager",
+        "description": "Bestände, Lagerbewegungen, Mengenkorrekturen."
+      },
+      "client": {
+        "title": "05 — Der Kunde",
+        "description": "Wie der Kunde eines Auftrags in SH ERP wirklich gespeichert wird."
+      },
+      "sales-order": {
+        "title": "06 — Aufträge",
+        "description": "Einen Kundenauftrag anlegen und Produkte hinzufügen."
+      },
+      "planning": {
+        "title": "07 — Auftragsplanung",
+        "description": "Wo die Plantermine eingetragen werden."
+      },
+      "give-to-production": {
+        "title": "08 — Übergabe in die Fertigung",
+        "description": "Wie ein Produkt aus einem Auftrag zur Fertigungscharge wird."
+      },
+      "production-orders": {
+        "title": "09 — Fertigungschargen",
+        "description": "Was eine Charge ist und was beim Fertigungsstart passiert."
+      },
+      "stages": {
+        "title": "10 — Fertigungsstufen",
+        "description": "Der Stufenkatalog und das Weiterschalten einer Charge."
+      },
+      "planner": {
+        "title": "11 — Plantafel",
+        "description": "Die Leitstelle: KPIs, Probleme, Maßstäbe, Drill-down."
+      },
+      "procurement": {
+        "title": "12 — Einkauf",
+        "description": "Material beim Lieferanten bestellen."
+      },
+      "receiving": {
+        "title": "13 — Material annehmen",
+        "description": "Wie aus einem Einkauf ein echter Lagerbestand wird."
+      },
+      "finished-goods": {
+        "title": "14 — Fertigwaren",
+        "description": "Serieneinheiten, Status, Qualitätskontrolle."
+      },
+      "shipments": {
+        "title": "15 — Versand",
+        "description": "Von der Fertigware im Lager bis zur Lieferung beim Kunden."
+      },
+      "full-cycle": {
+        "title": "16 — Der volle Zyklus: vom Auftrag zum Kunden",
+        "description": "Ein Durchlauf des gesamten echten Prozesses in einem Szenario — eine Vorführung, ohne erneut Testdaten anzulegen."
+      },
+      "load-plan": {
+        "title": "17 — LKW-Ladeplan",
+        "description": "3D-Verteilung der Ladung auf LKW: was im Plan steht, was der Auftrag nicht enthält und wie man es von Hand korrigiert."
+      },
+      "transport-types": {
+        "title": "18 — Transporttypen",
+        "description": "Der Stamm der LKW-Typen, den der Ladeplan verwendet."
+      },
+      "quotations": {
+        "title": "19 — Angebote",
+        "description": "Ein Dokument für den Kunden, unabhängig vom Auftrag."
+      },
+      "production-plan": {
+        "title": "20 — Fertigungsplan",
+        "description": "Eine Kalenderübersicht aller Fertigungschargen auf einmal."
+      },
+      "finance": {
+        "title": "21 — Finanzen",
+        "description": "Zahlungskontrolle über Aufträge und Einkäufe."
+      },
+      "hr": {
+        "title": "22 — Personal",
+        "description": "Mitarbeitende, Teams, Lohnfonds."
+      },
+      "reports": {
+        "title": "23 — Berichte",
+        "description": "Nachbestellempfehlungen, Lagerbewertung, Fertigungsübersicht."
+      },
+      "ai-assistant": {
+        "title": "24 — KI-Assistent",
+        "description": "Eine Nachschlagehilfe für die Arbeit mit dem System."
+      },
+      "billing": {
+        "title": "25 — Tarife und Zahlung",
+        "description": "Die Tarifpläne des Unternehmens."
+      },
+      "extract-bom": {
+        "title": "26 — Zeichnung → Stückliste",
+        "description": "KI oder exakte STEP-Analyse: ein automatischer Stücklistenentwurf aus einer Datei statt Abtippen."
+      },
+      "cutting": {
+        "title": "27 — Zuschnitt",
+        "description": "Zuschnittoptimierung für Stangen und Platten: Materialeinrichtung, Stücklistenanbindung, freier Zuschnitt und Wiederverwendung von Reststücken."
+      },
+      "wh-desk": {
+        "title": "Lager 01 — Ihr Arbeitsplatz",
+        "description": "Womit der Tag beginnt: was auf Sie wartet."
+      },
+      "wh-issue-requests": {
+        "title": "Lager 02 — Anforderungen aus der Fertigung",
+        "description": "Die wichtigste tägliche Arbeit: Material kommissionieren und ausgeben."
+      },
+      "wh-incoming-documents": {
+        "title": "Lager 03 — Eingangsdokumente",
+        "description": "Die Lieferscheine und Rechnungen, die die Verwaltung Ihnen schickt."
+      },
+      "wh-invoice-import": {
+        "title": "Lager 04 — Einbuchen per Lieferschein",
+        "description": "Einen Lieferschein erkennen und die Ware ins Lager nehmen."
+      },
+      "wh-manual-receive": {
+        "title": "Lager 05 — Manuelles Einbuchen",
+        "description": "Wenn kein Papier da ist oder es nicht erkannt wird."
+      },
+      "wh-stock": {
+        "title": "Lager 06 — Bestände und Bewegungen",
+        "description": "Was im Lager liegt, was reserviert ist und was damit geschehen ist."
+      },
+      "wh-stock-take": {
+        "title": "Lager 07 — Inventur",
+        "description": "Das Lager zählen und mit der Wirklichkeit abgleichen."
+      },
+      "wh-labels": {
+        "title": "Lager 08 — Etiketten",
+        "description": "Aufkleber für Regale und Kisten mit Artikelnummer, Foto und QR-Code."
+      },
+      "wh-deliveries": {
+        "title": "Lager 09 — Erwartete Lieferungen",
+        "description": "Was von Lieferanten kommen soll und wie man es annimmt."
+      }
+    }
   }
 }

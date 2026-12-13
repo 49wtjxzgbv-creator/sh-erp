@@ -1,10 +1,9 @@
 /**
- * Course/step content is intentionally plain Ukrainian strings here, not
- * routed through next-intl like the rest of the app's UI chrome — this is
- * narrative teaching copy (16 courses' worth), and the spec this was built
- * against was itself Ukrainian-only. The surrounding UI controls (Далі/
- * Назад/Пропустити button labels, Training Center headings) DO go through
- * next-intl as usual — see messages/*.json's `training` namespace.
+ * Course/step STRUCTURE lives in courses.ts; the teaching copy lives in
+ * `messages/*.json` under `trainingCourses`, keyed by step/course id
+ * (2026-12-13 — "переклади все на 4 мови"). It used to be Ukrainian-only
+ * string literals in courses.ts, which meant a Polish or German user got
+ * a Ukrainian lesson inside an otherwise translated app.
  */
 
 export type TrainingStepMode = 'demo' | 'practice';
@@ -50,3 +49,17 @@ export interface TrainingCourse {
   description: string;
   steps: TrainingStep[];
 }
+
+/** A course before its copy is attached — structure plus the right it needs. */
+export interface CourseBlueprint {
+  id: string;
+  /**
+   * The permission whose absence makes this course pointless: its screens
+   * are not in that person's menu. `null` = everyone (the basics).
+   */
+  requires: string | null;
+  steps: StepBlueprint[];
+}
+
+/** A step before its copy is attached. */
+export type StepBlueprint = Omit<TrainingStep, 'title' | 'what' | 'why' | 'instruction'>;

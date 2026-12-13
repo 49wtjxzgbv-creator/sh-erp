@@ -1,4 +1,4 @@
-import type { TrainingCourse, TrainingStep } from './training-types';
+import type { CourseBlueprint, StepBlueprint, TrainingCourse } from './training-types';
 
 /**
  * All 16 courses' content, built directly from the real-workflow audit
@@ -17,304 +17,213 @@ import type { TrainingCourse, TrainingStep } from './training-types';
  *    09/14 teach the real order.
  */
 
-const catalog: TrainingStep[] = [
+const catalog: StepBlueprint[] = [
   {
     id: 'catalog-open-new',
-    title: 'Створення товару',
-    what: 'Товар — будь-яка позиція каталогу: готовий виріб, матеріал або комплектуюча. У SH ERP це одна й та сама сутність — призначення визначається тим, де ви її використовуєте (у BOM як матеріал чи в замовленні як виріб).',
-    why: 'Каталог — основа для BOM, складу, закупівель і замовлень.',
     route: '/catalog',
     targetSelector: 'catalog-new-button',
     mode: 'demo',
   },
   {
     id: 'catalog-form-fields',
-    title: 'Артикул і назва',
-    what: 'Артикул і назва — обов’язкові поля. Решта (одиниця виміру, категорія, ціни, вага) — опційні і заповнюються за потреби.',
-    why: 'Артикул — унікальний ідентифікатор товару в усій системі: за ним товар знаходять у BOM, закупівлях, залишках.',
     route: '/catalog/new',
     targetSelector: 'catalog-form-article',
     mode: 'demo',
   },
   {
     id: 'catalog-practice-create',
-    title: 'Створіть тестовий товар',
-    what: 'Спробуйте самі: заповніть назву і артикул та збережіть.',
-    why: 'Найкращий спосіб зрозуміти форму — заповнити її реальними даними.',
     route: '/catalog/new',
     targetSelector: 'catalog-form-save',
     mode: 'practice',
-    instruction: 'Введіть назву «[Навчання] Тестовий товар», будь-який артикул (напр. TRAIN-001), оберіть одиницю виміру і натисніть «Зберегти».',
     checkpoint: { type: 'route', route: '/catalog/' },
     sandboxEntity: 'product',
   },
 ];
 
-const bom: TrainingStep[] = [
+const bom: StepBlueprint[] = [
   {
     id: 'bom-open-new',
-    title: 'Специфікація (BOM) — це і є «виріб»',
-    what: 'Те, що клієнт реально замовляє у SH ERP, — це специфікація (Assembly), а не товар з каталогу. Специфікація має власний склад (BOM) — з яких товарів/матеріалів чи інших специфікацій вона збирається.',
-    why: 'Без BOM неможливо ані порахувати собівартість, ані перевірити наявність матеріалів, ані передати виріб у виробництво.',
     route: '/bom',
     targetSelector: 'bom-new-button',
     mode: 'demo',
   },
   {
     id: 'bom-components-tab',
-    title: 'Додавання матеріалів у BOM',
-    what: 'На вкладці «Специфікація» (Components) додаються рядки: товар або вкладена специфікація + кількість на одиницю виробу.',
-    why: 'Це те, з чого система порахує собівартість і перевірить, чи вистачає матеріалів на складі.',
     route: '/bom',
     mode: 'demo',
   },
   {
     id: 'bom-availability-tab',
-    title: 'Перевірка наявності та собівартості',
-    what: 'Вкладка «Собівартість» рахує ціну виробу з BOM-рядків; вкладка «Наявність» перевіряє, чи вистачить матеріалів на складі для заданої кількості — і звідти ж можна одразу виготовити партію напряму з BOM (окремо від виробничих замовлень).',
-    why: 'Дозволяє побачити реальну вартість і ризики нестачі матеріалів ще до передачі у виробництво.',
     route: '/bom',
     mode: 'demo',
   },
 ];
 
-const warehouse: TrainingStep[] = [
+const warehouse: StepBlueprint[] = [
   {
     id: 'inventory-levels',
-    title: 'Залишки на складі',
-    what: 'Таблиця «Залишки» показує реальну кількість кожного товару на кожному складі — можна редагувати кількість прямо в таблиці.',
-    why: 'Це те, що бачить виробництво і продажі, коли перевіряють, чи вистачає матеріалу.',
     route: '/inventory',
     targetSelector: 'inventory-levels-table',
     mode: 'demo',
   },
   {
     id: 'inventory-record-movement',
-    title: 'Рух товару',
-    what: 'Кнопка «Рух товару» відкриває форму запису надходження, списання, коригування або браку — кожен рух фіксується в історії з датою і автором.',
-    why: 'Кожна зміна кількості на складі має бути простежуваною — це і є облік.',
     route: '/inventory',
     targetSelector: 'inventory-record-movement-button',
     mode: 'demo',
   },
 ];
 
-const orderClient: TrainingStep[] = [
+const orderClient: StepBlueprint[] = [
   {
     id: 'client-is-a-field',
-    title: 'Клієнт замовлення',
-    what: 'У SH ERP немає окремої картки «Клієнт» — ім’я клієнта вписується прямо в поле форми замовлення.',
-    why: 'Важливо знати це одразу: не шукайте розділ «Клієнти» в меню — його немає, і це не помилка.',
     route: '/sales/new',
     targetSelector: 'sales-form-client-name',
     mode: 'demo',
   },
 ];
 
-const salesOrder: TrainingStep[] = [
+const salesOrder: StepBlueprint[] = [
   {
     id: 'sales-open-new',
-    title: 'Створення замовлення',
-    what: 'Замовлення клієнта — шапка (клієнт, дедлайн, пріоритет, планові дати) + рядки, кожен рядок — конкретна специфікація (виріб) і кількість.',
-    why: 'Замовлення — точка входу всього виробничого циклу: від нього тягнеться виробництво, закупівлі, відвантаження.',
     route: '/sales',
     targetSelector: 'sales-new-button',
     mode: 'demo',
   },
   {
     id: 'sales-planned-dates',
-    title: 'Планові дати',
-    what: 'Планові дати (початок, завершення, відвантаження, доставка) вводяться прямо тут, у формі замовлення чи його рядка — окремого екрана «планування» немає.',
-    why: 'Ці дати — те, що потім показує План-графік як плановий шар (на відміну від фактичного прогресу).',
     route: '/sales/new',
     targetSelector: 'sales-form-planned-dates',
     mode: 'demo',
   },
   {
     id: 'sales-practice-create',
-    title: 'Створіть тестове замовлення',
-    what: 'Спробуйте самі: впишіть клієнта, додайте один рядок з будь-якою специфікацією і збережіть.',
-    why: 'Реальне замовлення — найкращий спосіб побачити, як шапка і рядки пов’язані.',
     route: '/sales/new',
     targetSelector: 'sales-form-save',
     mode: 'practice',
-    instruction: 'Введіть клієнта «[Навчання] Тестовий клієнт», додайте один рядок (оберіть будь-яку специфікацію і кількість) і натисніть «Створити».',
     checkpoint: { type: 'route', route: '/sales/' },
     sandboxEntity: 'customerOrder',
   },
 ];
 
-const giveToProduction: TrainingStep[] = [
+const giveToProduction: StepBlueprint[] = [
   {
     id: 'give-to-production-button',
-    title: 'Передача у виробництво',
-    what: 'На картці замовлення кожен рядок має кнопку «Дати у виробництво» — вона створює виробничу партію на задану кількість (можна передавати частинами). Є й кнопка «Дати все у виробництво» для всього замовлення одразу.',
-    why: 'Це межа між «продажами» і «виробництвом» — саме тут з’являється перша виробнича партія.',
     route: '/sales',
     mode: 'demo',
   },
 ];
 
-const production: TrainingStep[] = [
+const production: StepBlueprint[] = [
   {
     id: 'production-order-created',
-    title: 'Виробнича партія',
-    what: 'Виробнича партія (Production Order) — те, що щойно створила кнопка «Дати у виробництво» (або створюється напряму на сторінці «Нове виробництво» для внутрішніх потреб, без прив’язки до замовлення).',
-    why: 'Партія — одиниця, яку далі проводять через етапи виробництва.',
     route: '/production',
     targetSelector: 'production-new-button',
     mode: 'demo',
   },
   {
     id: 'production-start',
-    title: 'Початок виробництва',
-    what: 'Кнопка «Почати виробництво» перевіряє, чи вистачає матеріалів, фіксує собівартість і одразу створює всі одиниці готової продукції (Finished Good) зі статусом «На складі» — ще до того, як пройде хоч один етап.',
-    why: 'Важливо розуміти цей порядок: готова продукція існує в системі одразу після старту, а не після завершення всіх етапів — етапи лише відстежують реальний прогрес виготовлення.',
     route: '/production',
     mode: 'demo',
   },
 ];
 
-const stages: TrainingStep[] = [
+const stages: StepBlueprint[] = [
   {
     id: 'stages-catalogue',
-    title: 'Каталог етапів виробництва',
-    what: 'Етапи (наприклад: Заготівля, Обробка, Зварювання, Контроль) налаштовуються один раз на всю компанію на сторінці «Етапи» — можна додавати, переставляти порядок і видаляти.',
-    why: 'Це той самий список етапів, який потім бачить кожна виробнича партія і План-графік.',
     route: '/production/stages',
     targetSelector: 'production-stages-list',
     mode: 'demo',
   },
   {
     id: 'stages-advance',
-    title: 'Просування партії етапами',
-    what: 'На картці партії — одна кнопка «Наступний етап», яка фіксує момент переходу і рухає партію по черзі етапів; на останньому етапі партія автоматично завершується.',
-    why: 'Кожен перехід записується з часовою міткою — це і є фактичний прогрес виробництва.',
     route: '/production',
     mode: 'demo',
   },
 ];
 
-const planner: TrainingStep[] = [
+const planner: StepBlueprint[] = [
   {
     id: 'planner-overview',
-    title: 'План-графік — диспетчерський центр',
-    what: 'План-графік — не календар, а виробнича дошка: рядки — реальні етапи виробництва (плюс Закупівлі та Відвантаження), картки — партії, позиціоновані й розмірені реальними датами.',
-    why: 'Це головний екран, де видно все виробництво одночасно — хто де застряг, що прострочено, чого бракує.',
     route: '/planner',
     targetSelector: 'planner-board',
     mode: 'demo',
   },
   {
     id: 'planner-kpi',
-    title: 'KPI та проблеми',
-    what: 'Панель KPI зверху показує кількість замовлень/виробів/партій у роботі і скільки з них під ризиком. «Диспетчер проблем» перелічує кожну конкретну знахідку (нестача матеріалу, прострочена закупівля, ризик дедлайну).',
-    why: 'Так ви за секунди знаходите, що саме блокує виробництво, не гортаючи кожне замовлення вручну.',
     route: '/planner',
     targetSelector: 'planner-kpi-bar',
     mode: 'demo',
   },
   {
     id: 'planner-drilldown',
-    title: 'Від проблеми — до партії',
-    what: 'Клік по проблемі в списку веде прямо на картку відповідного замовлення чи виробничої партії — так само працює клік по будь-якій картці на дошці.',
-    why: 'Проблему недостатньо побачити — треба за один клік дійти до місця, де її можна вирішити.',
     route: '/planner',
     targetSelector: 'planner-problems-panel',
     mode: 'demo',
   },
   {
     id: 'planner-scales',
-    title: 'Масштаби: День → Рік',
-    what: 'Перемикачі День/Тиждень/Місяць/Квартал/Рік змінюють масштаб тієї самої дошки — це не окремі календарі, а один і той самий план, наближений чи віддалений.',
-    why: 'День — для точного планування години; Рік — щоб побачити завантаження виробництва наперед.',
     route: '/planner',
     targetSelector: 'planner-scale-buttons',
     mode: 'demo',
   },
 ];
 
-const procurement: TrainingStep[] = [
+const procurement: StepBlueprint[] = [
   {
     id: 'procurement-open-new',
-    title: 'Замовлення постачальнику',
-    what: 'Закупівля — постачальник (реальний з довідника або просто назва), рядки з товарами, кількістю і очікуваною ціною.',
-    why: 'Це те, що закриває нестачу матеріалів, яку показав План-графік чи перевірка наявності BOM.',
     route: '/procurement',
     targetSelector: 'procurement-new-button',
     mode: 'demo',
   },
   {
     id: 'procurement-practice-create',
-    title: 'Створіть тестову закупівлю',
-    what: 'Спробуйте самі: оберіть постачальника (або впишіть назву), додайте один рядок і збережіть.',
-    why: 'Реальна закупівля — найкоротший шлях зрозуміти, як рядки замовлення постачальнику пов’язані зі складом.',
     route: '/procurement/new',
     targetSelector: 'procurement-form-save',
     mode: 'practice',
-    instruction:
-      'Впишіть постачальника «[Навчання] Тестовий постачальник», додайте один рядок із будь-яким товаром і кількістю, натисніть «Створити». Зверніть увагу: закупівлі не можна видалити чи скасувати в SH ERP — ця тестова закупівля залишиться в системі (як і будь-яка реальна), «Очистити навчальні дані» її не прибере.',
     checkpoint: { type: 'route', route: '/procurement/' },
   },
 ];
 
-const receiving: TrainingStep[] = [
+const receiving: StepBlueprint[] = [
   {
     id: 'procurement-receive',
-    title: 'Отримання матеріалів',
-    what: 'На картці закупівлі — поля «отримано зараз» і «фактична ціна» на кожен рядок, кнопка «Отримати доставку» проводить реальний рух складу типу «Надходження».',
-    why: 'Матеріал фізично потрапляє на склад саме тут — до цього моменту закупівля лише «в дорозі».',
     route: '/procurement',
     mode: 'demo',
   },
 ];
 
-const finishedGoods: TrainingStep[] = [
+const finishedGoods: StepBlueprint[] = [
   {
     id: 'finished-goods-list',
-    title: 'Готова продукція',
-    what: 'Кожна одиниця готової продукції має власний серійний номер, статус («На складі», «Відвантажено», «Використано», «На переробку», «Брак») і історію контролю якості.',
-    why: 'Нагадування: ці записи вже існують з моменту старту виробництва (курс «Виробничі партії»), незалежно від того, на якому етапі зараз партія.',
     route: '/production/finished-goods',
     targetSelector: 'finished-goods-list',
     mode: 'demo',
   },
   {
     id: 'finished-goods-qc',
-    title: 'Контроль якості (QC)',
-    what: 'На картці одиниці — чекліст контролю, результат «Прийнято»/«На переробку» і коментар.',
-    why: 'Це офіційна фіксація того, що виріб перевірено і готовий до відвантаження.',
     route: '/production/finished-goods',
     mode: 'demo',
   },
 ];
 
-const shipments: TrainingStep[] = [
+const shipments: StepBlueprint[] = [
   {
     id: 'shipments-open-new',
-    title: 'Відвантаження',
-    what: 'Нове відвантаження — перевізник, накладна, і конкретні одиниці готової продукції (лише зі статусом «На складі») зі списку.',
-    why: 'Відвантаження — те, що переводить готову продукцію від «на складі» до «у клієнта».',
     route: '/sales/shipments',
     targetSelector: 'shipments-new-button',
     mode: 'demo',
   },
   {
     id: 'shipments-deliver',
-    title: 'Позначити доставленим',
-    what: 'На картці відвантаження — кнопка «Позначити доставленим», яка фіксує факт доставки.',
-    why: 'Це фінальний статус відвантаження — після нього змінити вже не можна.',
     route: '/sales/shipments',
     mode: 'demo',
   },
 ];
 
-const completion: TrainingStep[] = [
+const completion: StepBlueprint[] = [
   {
     id: 'order-complete-button',
-    title: 'Завершення замовлення',
-    what: 'Кнопка «Завершити замовлення» на картці замовлення — повністю ручна дія: система не перевіряє автоматично, чи все відвантажено. Це свідоме рішення співробітника.',
-    why: 'Важливо знати чесно: завершення замовлення і повне відвантаження — дві незалежні дії, не одна автоматична послідовність.',
     route: '/sales',
     mode: 'demo',
   },
@@ -328,36 +237,24 @@ const completion: TrainingStep[] = [
 // list page" pattern already used by production-start/procurement-receive/
 // shipments-deliver — no targetSelector, since nothing load-plan-specific
 // lives on `/sales` itself to spotlight.
-const loadPlan: TrainingStep[] = [
+const loadPlan: StepBlueprint[] = [
   {
     id: 'load-plan-open',
-    title: 'План завантаження фури',
-    what: 'На картці замовлення клієнта — кнопка «План завантаження»: вона автоматично розкладає всі вироби замовлення по фурах обраного типу транспорту, у справжньому 3D.',
-    why: 'Дозволяє побачити, скільки фур насправді знадобиться і як саме завантажується кожна — ще до відвантаження.',
     route: '/sales',
     mode: 'demo',
   },
   {
     id: 'load-plan-add-item',
-    title: 'Вантаж поза замовленням',
-    what: 'Кнопка «+ Додати позицію» додає в план щось, чого нема в самому замовленні: або реальний виріб з каталогу (з власною кількістю), або повністю довільну коробку — просто вписавши назву, габарити і вагу вручну.',
-    why: 'Реальна фура часто везе ще й піддони, пакувальний матеріал чи супутні деталі — не лише те, що є рядками замовлення.',
     route: '/sales',
     mode: 'demo',
   },
   {
     id: 'load-plan-views',
-    title: 'Карта зверху і друк інструкції',
-    what: 'Перемикач 3D / Зверху / Збоку дає плоску схему замість об’ємної сцени; кнопка «Друкувати інструкцію» формує документ на друк — схема завантаження, порядок по рівнях і рекомендована кількість ременів для кожної фури.',
-    why: 'Аркуш паперу для вантажника чи водія зручніший за ноутбук із 3D-сценою.',
     route: '/sales',
     mode: 'demo',
   },
   {
     id: 'load-plan-drag',
-    title: 'Ручне перетягування коробки',
-    what: 'Будь-яку коробку в 3D можна затиснути мишею і перетягнути туди, де вона має стояти насправді — система запам’ятає цю позицію. Подвійний клік на вже вручну поставленій коробці (вона має синю рамку) повертає її назад до автоматичного розміщення.',
-    why: 'Автоматична розкладка — лише стартова пропозиція; останнє слово завжди за людиною, яка бачить фуру.',
     route: '/sales',
     mode: 'demo',
   },
@@ -370,228 +267,234 @@ const loadPlan: TrainingStep[] = [
 // тестову пропозицію в проді без способу її прибрати гірше, ніж просто не
 // робити тут практичний крок).
 
-const productionPlan: TrainingStep[] = [
+const productionPlan: StepBlueprint[] = [
   {
     id: 'production-plan-overview',
-    title: 'План виробництва',
-    what: 'Окремий розділ у меню — календарний/діаграмний огляд усіх виробничих партій одразу, той самий список, що й на вкладці «По замовленнях» у Виробництві.',
-    why: 'Коли потрібно побачити завантаження виробництва наперед, а не розглядати партії одну за одною.',
     route: '/production-plan',
     targetSelector: 'production-plan-table',
     mode: 'demo',
   },
 ];
 
-const quotations: TrainingStep[] = [
+const quotations: StepBlueprint[] = [
   {
     id: 'quotations-overview',
-    title: 'Комерційні пропозиції',
-    what: 'Комерційна пропозиція — документ для клієнта зі своїм статусом (Чернетка → Надіслано → Переглянуто → Прийнято/Відхилено), незалежний від замовлення клієнта: одна пропозиція може так і не стати замовленням.',
-    why: 'Дозволяє узгодити ціну й склад виробу з клієнтом до того, як щось потрапить у реальне замовлення і виробництво.',
     route: '/quotations',
     targetSelector: 'quotations-new-button',
     mode: 'demo',
   },
 ];
 
-const finance: TrainingStep[] = [
+const finance: StepBlueprint[] = [
   {
     id: 'finance-overview',
-    title: 'Фінанси',
-    what: 'Розділ «Фінанси» — це не бухгалтерія, а контроль оплат: ті самі замовлення клієнтів і закупівлі постачальникам, що й у Продажах/Закупівлях, але зі статусом оплати (Неоплачено/Частково/Оплачено) на перший план.',
-    why: 'Дає відповідь на одне просте питання: хто нам винен і кому винні ми — без перегортання кожного замовлення окремо.',
     route: '/finance',
     targetSelector: 'finance-tabs',
     mode: 'demo',
   },
 ];
 
-const hr: TrainingStep[] = [
+const hr: StepBlueprint[] = [
   {
     id: 'hr-employees',
-    title: 'Персонал',
-    what: 'Список співробітників компанії: ім’я, статус (активний/неактивний), і картка кожного з деталями. Кнопка «+» створює нового.',
-    why: 'Співробітники — основа для нарахування зарплатні й призначення у виробничі бригади.',
     route: '/hr',
     targetSelector: 'hr-new-employee-button',
     mode: 'demo',
   },
   {
     id: 'hr-teams-payroll',
-    title: 'Бригади і зарплатний фонд',
-    what: 'Вкладка «Бригади» — об’єднання співробітників у групи для спільного виробничого завдання; вкладка «Зарплата» рахує фонд оплати праці за період на основі трудового внеску в кожне виготовлення.',
-    why: 'Так система знає, хто саме і скільки заробив на конкретній партії, а не лише загальну суму.',
     route: '/hr',
     mode: 'demo',
   },
 ];
 
-const reports: TrainingStep[] = [
+const reports: StepBlueprint[] = [
   {
     id: 'reports-reorder',
-    title: 'Звіти',
-    what: 'За замовчуванням — список товарів, яких залишилось менше подвійного мінімального запасу (рекомендація на дозамовлення). Є й окремі вкладки: оцінка вартості складу та зведення по виробництву.',
-    why: 'Попереджає про нестачу матеріалу заздалегідь, а не в момент, коли його вже не вистачило для замовлення.',
     route: '/reports',
     targetSelector: 'reports-reorder-table',
     mode: 'demo',
   },
 ];
 
-const aiAssistant: TrainingStep[] = [
+const aiAssistant: StepBlueprint[] = [
   {
     id: 'ai-help',
-    title: 'AI-асистент',
-    what: 'Довідковий помічник: одне питання — одна відповідь, без історії діалогу. Важливо розуміти чесно: асистент НЕ бачить ваші реальні дані (замовлення, залишки тощо) — це довідка по роботі з системою, а не аналітика по вашій компанії.',
-    why: 'Швидше, ніж шукати в документації, коли незрозуміло, де в системі щось знаходиться чи як воно працює.',
     route: '/ai',
     targetSelector: 'ai-help-card',
     mode: 'demo',
   },
 ];
 
-const extractBom: TrainingStep[] = [
+const extractBom: StepBlueprint[] = [
   {
     id: 'extract-bom-intro',
-    title: 'Креслення → специфікація',
-    what: 'Кнопка поруч із «+ Новий виріб» у розділі «Вироби». Замість ручного введення списку деталей можна завантажити файл — систему сама запропонує чернетку специфікації.',
-    why: 'Коли деталі й кількості вже описані в кресленні чи 3D-моделі, передруковувати їх вручну — зайва робота і джерело помилок.',
     route: '/bom',
     targetSelector: 'bom-extract-button',
     mode: 'demo',
   },
   {
     id: 'extract-bom-upload',
-    title: 'Два типи файлів — дві різні логіки',
-    what: 'Спершу назва майбутнього виробу, потім файл. PDF або скан-зображення — AI читає таблицю деталей на кресленні, результат ОБОВ\'ЯЗКОВО треба перевірити (якість залежить від чіткості креслення). STEP/STP-файл 3D-моделі — список деталей і кількості беруться напряму зі структури самої збірки, точно, AI тут не бере участі.',
-    why: 'Важливо розуміти різницю в надійності: STEP-шлях дає точні кількості "з коробки", PDF-шлях — лише чернетку для перевірки.',
     route: '/bom/extract',
     targetSelector: 'bom-extract-upload-card',
     mode: 'demo',
   },
 ];
 
-const billing: TrainingStep[] = [
+const billing: StepBlueprint[] = [
   {
     id: 'billing-plans',
-    title: 'Тарифи та оплата',
-    what: 'Перелік тарифних планів компанії і кнопка переходу на інший. Чесно: це рання версія розділу — перемикання плану фіксується одразу, без реальної оплати чи інтеграції з платіжною системою.',
-    why: 'Варто знати це одразу, щоб не шукати тут неіснуючий рахунок чи квитанцію.',
     route: '/billing',
     targetSelector: 'billing-plans-grid',
     mode: 'demo',
   },
 ];
 
-const transportTypes: TrainingStep[] = [
+const transportTypes: StepBlueprint[] = [
   {
     id: 'transport-types-create',
-    title: 'Типи транспорту',
-    what: 'Вкладка «Транспорт» у Продажах — довідник типів фур: назва, максимальна вага/обсяг/кількість місць, габарити кузова. Саме ці типи потім обираються в Плані завантаження.',
-    why: 'Без заданих габаритів кузова 3D-розкладка вантажу просто не має на що спиратись.',
     route: '/sales/transport-types',
     targetSelector: 'transport-types-new-form',
     mode: 'demo',
   },
 ];
 
-const cutting: TrainingStep[] = [
+const cutting: StepBlueprint[] = [
   {
     id: 'cutting-overview',
-    title: 'Розкрій — що це таке',
-    what: 'Розкрій — окремий модуль: система рахує, скільки стандартних штанг чи листів купити й як саме їх різати на деталі з мінімальними відходами, повторно використовуючи вже наявні обрізки. На сторінці «Розкрій» — список товарів-матеріалів із налаштованим розкроєм і лічильники чернеток/виконаних планів по кожному.',
-    why: 'Це не склад і не BOM, а окремий шар планування поверх них, який рахує закупівлю матеріалу точніше, ніж «кількість деталей × довжина».',
     route: '/cutting',
     targetSelector: 'cutting-products-table',
     mode: 'demo',
   },
   {
     id: 'cutting-enable-spec',
-    title: 'Увімкнення розкрою на товарі',
-    what: 'На картці будь-якого товару є перемикач «Матеріал для розкрою»: вмикаєте його, обираєте тип — «Прутки/штанги» (один розмір, довжина) чи «Листи» (довжина × ширина) — і вказуєте стандартний розмір штанги/листа та запил (товщину різу). Можна також задати мінімальний розмір обрізка, нижче якого залишок вважається відходом, а не обрізком.',
-    why: 'Без цього налаштування товар — звичайний матеріал на складі: система не знає, з чого саме і якого розміру його ріжуть.',
     route: '/catalog',
     mode: 'demo',
   },
   {
     id: 'cutting-bom-dimensions',
-    title: 'Розмір деталі у специфікації',
-    what: 'У редакторі складу (BOM) для рядка-товару з увімкненим розкроєм з’являється стовпець «Розмір деталі (розкрій)»: тут вказується довжина деталі (і ширина — для листового матеріалу). Саме ці розміри розкрій підсумовує і розкладає по штангах/листах, коли рахує план для всієї специфікації.',
-    why: 'Дозволяє порахувати розкрій одразу для всіх деталей з одного матеріалу в специфікації, а не вручну по одній.',
     route: '/bom',
     mode: 'demo',
   },
   {
     id: 'cutting-adhoc-open',
-    title: 'Довільний розкрій без специфікації',
-    what: 'Кнопка «Створити довільний розкрій» відкриває чернетку поза будь-якою специфікацією чи товаром: додаєте одну або кілька позицій — кожна зі своїм матеріалом, формою і кількістю — і рахуєте все одразу.',
-    why: 'Для разових або нестандартних розкроїв, які не варто (чи нема часу) оформлювати як повноцінну специфікацію.',
     route: '/cutting',
     targetSelector: 'cutting-adhoc-button',
     mode: 'demo',
   },
   {
     id: 'cutting-adhoc-materials',
-    title: '«Існуючий товар» чи «Свій матеріал»',
-    what: 'Для кожної позиції — перемикач: «Існуючий товар» обирає налаштований товар-матеріал з каталогу (і повторно використовує саме його обрізки), «Свій матеріал» дозволяє просто вписати назву (напр. «Алюміній»), тип, розмір штанги/листа і запил — без жодного товару в каталозі й без обліку обрізків для нього. Обидва варіанти можна комбінувати в одному розкрої.',
-    why: '«Довільний» розкрій — це справді довільний: матеріал не обов’язково вже має бути заведений у систему.',
     route: '/cutting/new',
     targetSelector: 'adhoc-material-mode-toggle',
     mode: 'demo',
   },
   {
     id: 'cutting-execute',
-    title: 'Розрахунок і виконання',
-    what: 'Кнопка «Порахувати розкрій» (на товарі, в специфікації чи в довільному розкрої) будує чернетку: по кожному матеріалу — картка зі схемою розкрою кожної штанги/листа. Доки план у статусі «Чернетка», жодні дані складу не змінюються. Кнопка «Виконати розкрій» фіксує обрані обрізки як використані і зберігає новий залишок (якщо він довший/більший за заданий поріг) як обрізок для наступного разу.',
-    why: 'Важливо розуміти межу: чернетка — лише попередній розрахунок, обрізки списуються й створюються тільки в момент виконання.',
     route: '/cutting',
     mode: 'demo',
   },
 ];
 
-function course(id: string, title: string, description: string, steps: TrainingStep[]): TrainingCourse {
-  return { id, title, description, steps };
+function course(id: string, requires: string | null, steps: StepBlueprint[]): CourseBlueprint {
+  return { id, requires, steps };
 }
 
-export const COURSES: TrainingCourse[] = [
-  course('basics', '01 — Основи SH ERP', 'Огляд системи: що є в меню і як усе пов’язано.', [
+
+/*
+ * Комірникова частина навчання (2026-12-13 — "зроби навчання бо зараз
+ * там навчання з адміністратора"). Усе вище — кабінетна робота:
+ * каталог, специфікації, замовлення, виробництво, фінанси. Комірник
+ * нічого з того не бачить у своєму меню, тож і вчити її цього — марно.
+ *
+ * Ці курси йдуть по її реальному дню: що прийшло, що треба зібрати, що
+ * оприбуткувати, що порахувати. Кожен route — сторінка, яка у неї
+ * справді є (перевірено проти набору прав ролі Storekeeper).
+ */
+const warehouseDesk: StepBlueprint[] = [
+  { id: 'wh-desk-overview', route: '/dashboard', mode: 'demo' },
+  { id: 'wh-desk-cards', route: '/dashboard', mode: 'demo' },
+  { id: 'wh-desk-menu', route: '/dashboard', targetSelector: 'sidebar-nav', mode: 'demo' },
+];
+
+const warehouseIssueRequests: StepBlueprint[] = [
+  { id: 'wh-issue-list', route: '/inventory/issue-requests', mode: 'demo' },
+  { id: 'wh-issue-open', route: '/inventory/issue-requests', mode: 'demo' },
+  { id: 'wh-issue-picked', route: '/inventory/issue-requests', mode: 'demo' },
+  { id: 'wh-issue-confirm', route: '/inventory/issue-requests', mode: 'demo' },
+  { id: 'wh-issue-print', route: '/inventory/issue-requests', mode: 'demo' },
+];
+
+const warehouseIncomingDocuments: StepBlueprint[] = [
+  { id: 'wh-docs-list', route: '/inventory/incoming-documents', mode: 'demo' },
+  { id: 'wh-docs-receive', route: '/inventory/incoming-documents', mode: 'demo' },
+  { id: 'wh-docs-processed', route: '/inventory/incoming-documents', mode: 'demo' },
+];
+
+const warehouseInvoiceImport: StepBlueprint[] = [
+  { id: 'wh-invoice-upload', route: '/inventory/invoice-import', mode: 'demo' },
+  { id: 'wh-invoice-check', route: '/inventory/invoice-import', mode: 'demo' },
+  { id: 'wh-invoice-apply', route: '/inventory/invoice-import', mode: 'demo' },
+  { id: 'wh-invoice-labels', route: '/inventory/invoice-import', mode: 'demo' },
+];
+
+const warehouseManualReceive: StepBlueprint[] = [
+  { id: 'wh-receive-when', route: '/inventory/receive', mode: 'demo' },
+  { id: 'wh-receive-lines', route: '/inventory/receive', mode: 'demo' },
+];
+
+const warehouseStock: StepBlueprint[] = [
+  { id: 'wh-stock-columns', route: '/inventory', mode: 'demo' },
+  { id: 'wh-stock-filters', route: '/inventory', mode: 'demo' },
+  { id: 'wh-stock-movement', route: '/inventory', mode: 'demo' },
+  { id: 'wh-stock-history', route: '/inventory/movements', mode: 'demo' },
+];
+
+const warehouseStockTake: StepBlueprint[] = [
+  { id: 'wh-session-start', route: '/inventory/sessions', mode: 'demo' },
+  { id: 'wh-session-count', route: '/inventory/sessions', mode: 'demo' },
+  { id: 'wh-session-complete', route: '/inventory/sessions', mode: 'demo' },
+];
+
+const warehouseLabels: StepBlueprint[] = [
+  { id: 'wh-labels-open', route: '/catalog', mode: 'demo' },
+  { id: 'wh-labels-size', route: '/catalog', mode: 'demo' },
+  { id: 'wh-labels-print', route: '/catalog', mode: 'demo' },
+];
+
+const warehouseDeliveries: StepBlueprint[] = [
+  { id: 'wh-expected-list', route: '/inventory/expected', mode: 'demo' },
+  { id: 'wh-expected-receive', route: '/inventory/expected', mode: 'demo' },
+];
+
+export const COURSE_BLUEPRINTS: CourseBlueprint[] = [
+  course('basics', null, [
     {
       id: 'basics-welcome',
-      title: 'Вітаємо в SH ERP',
-      what: 'SH ERP — система обліку виробництва обладнання: від товару в каталозі до відвантаження готового виробу клієнту.',
-      why: 'Це навчання проведе вас через увесь реальний цикл — саме так, як він працює в системі сьогодні.',
       route: '/dashboard',
       mode: 'demo',
     },
     {
       id: 'basics-sidebar',
-      title: 'Бічне меню',
-      what: 'Кожен пункт меню — окремий модуль: Каталог, Склад, Специфікації (BOM), Виробництво, Закупівлі, Продажі, План-графік.',
-      why: 'Наступні уроки пройдуть саме по цих модулях, у тому порядку, в якому вони реально використовуються.',
       route: '/dashboard',
       targetSelector: 'sidebar-nav',
       mode: 'demo',
     },
   ]),
-  course('catalog', '02 — Товари та вироби', 'Що таке товар у каталозі і як його створити.', catalog),
-  course('bom', '03 — Матеріали та BOM', 'Специфікація (BOM) — те, що реально продається і виробляється.', bom),
-  course('warehouse', '04 — Склад', 'Залишки, рух товару, коригування кількості.', warehouse),
-  course('client', '05 — Клієнт', 'Як у SH ERP насправді зберігається клієнт замовлення.', orderClient),
-  course('sales-order', '06 — Замовлення', 'Створення замовлення клієнта і додавання виробів.', salesOrder),
-  course('planning', '07 — Планування замовлення', 'Де вводяться планові дати.', [orderClient[0], salesOrder[1]]),
-  course('give-to-production', '08 — Передача у виробництво', 'Як виріб із замовлення стає виробничою партією.', giveToProduction),
-  course('production-orders', '09 — Виробничі партії', 'Що таке партія і що відбувається при старті виробництва.', production),
-  course('stages', '10 — Етапи виробництва', 'Каталог етапів і просування партії по них.', stages),
-  course('planner', '11 — План-графік', 'Диспетчерський центр: KPI, проблеми, масштаби, drill-down.', planner),
-  course('procurement', '12 — Закупівлі', 'Замовлення матеріалів постачальнику.', procurement),
-  course('receiving', '13 — Приймання матеріалів', 'Як закупівля перетворюється на реальний залишок на складі.', receiving),
-  course('finished-goods', '14 — Готова продукція', 'Серійні одиниці, статуси, контроль якості.', finishedGoods),
-  course('shipments', '15 — Відвантаження', 'Від готової продукції на складі до доставки клієнту.', shipments),
-  course(
-    'full-cycle',
-    '16 — Повний цикл: від замовлення до клієнта',
-    'Наскрізний прогін усього реального процесу в одному сценарії — демонстрація, без повторного створення тестових даних.',
-    [
+  course('catalog', 'products:write', catalog),
+  course('bom', 'assemblies:read', bom),
+  course('warehouse', 'stock:read', warehouse),
+  course('client', 'customer-orders:manage', orderClient),
+  course('sales-order', 'customer-orders:manage', salesOrder),
+  course('planning', 'customer-orders:manage', [orderClient[0], salesOrder[1]]),
+  course('give-to-production', 'customer-orders:manage', giveToProduction),
+  course('production-orders', 'production-orders:read', production),
+  course('stages', 'production-orders:read', stages),
+  course('planner', 'planner:read', planner),
+  course('procurement', 'purchase-orders:manage', procurement),
+  course('receiving', 'purchase-orders:receive', receiving),
+  course('finished-goods', 'finished-goods:read', finishedGoods),
+  course('shipments', 'shipments:read', shipments),
+  course('full-cycle', 'customer-orders:manage', [
       ...orderClient,
       ...salesOrder.filter((s) => s.mode === 'demo'),
       ...giveToProduction,
@@ -604,19 +507,55 @@ export const COURSES: TrainingCourse[] = [
       ...completion,
     ],
   ),
-  course('load-plan', '17 — План завантаження фури', '3D-розкладка вантажу по фурах: що є в плані, а чого нема в замовленні, і як поправити вручну.', loadPlan),
-  course('transport-types', '18 — Типи транспорту', 'Довідник типів фур, який використовує План завантаження.', transportTypes),
-  course('quotations', '19 — Комерційні пропозиції', 'Документ для клієнта, незалежний від замовлення.', quotations),
-  course('production-plan', '20 — План виробництва', 'Календарний огляд усіх виробничих партій одразу.', productionPlan),
-  course('finance', '21 — Фінанси', 'Контроль оплат по замовленнях і закупівлях.', finance),
-  course('hr', '22 — Персонал', 'Співробітники, бригади, зарплатний фонд.', hr),
-  course('reports', '23 — Звіти', 'Рекомендації на дозамовлення, оцінка складу, зведення виробництва.', reports),
-  course('ai-assistant', '24 — AI-асистент', 'Довідковий помічник по роботі із системою.', aiAssistant),
-  course('billing', '25 — Тарифи та оплата', 'Тарифні плани компанії.', billing),
-  course('extract-bom', '26 — Креслення → специфікація', 'AI або точний STEP-аналіз: автоматична чернетка специфікації з файлу, замість ручного введення.', extractBom),
-  course('cutting', '27 — Розкрій', 'Оптимізація розкрою штанг і листів: налаштування матеріалу, інтеграція з BOM, довільний розкрій і повторне використання обрізків.', cutting),
+  course('load-plan', 'customer-orders:read', loadPlan),
+  course('transport-types', 'customer-orders:manage', transportTypes),
+  course('quotations', 'quotations:read', quotations),
+  course('production-plan', 'production-orders:read', productionPlan),
+  course('finance', 'finance:read', finance),
+  course('hr', 'employees:manage', hr),
+  course('reports', 'reports:read', reports),
+  course('ai-assistant', 'ai:use', aiAssistant),
+  course('billing', 'company:billing', billing),
+  course('extract-bom', 'assemblies:read', extractBom),
+  /* Комірникова гілка — див. коментар біля warehouseDesk. */
+  course('wh-desk', 'stock:read', warehouseDesk),
+  course('wh-issue-requests', 'stock:read', warehouseIssueRequests),
+  course('wh-incoming-documents', 'stock:read', warehouseIncomingDocuments),
+  course('wh-invoice-import', 'stock:adjust', warehouseInvoiceImport),
+  course('wh-manual-receive', 'stock:adjust', warehouseManualReceive),
+  course('wh-stock', 'stock:read', warehouseStock),
+  course('wh-stock-take', 'inventory-sessions:manage', warehouseStockTake),
+  course('wh-labels', 'products:read', warehouseLabels),
+  course('wh-deliveries', 'purchase-orders:receive', warehouseDeliveries),
+  course('cutting', 'cutting:read', cutting),
 ];
 
-export function findCourse(id: string): TrainingCourse | undefined {
-  return COURSES.find((c) => c.id === id);
+/**
+ * Blueprint + translated copy = the course the engine actually runs.
+ *
+ * Copy lives in `messages/*.json` under `trainingCourses` rather than in
+ * this file (2026-12-13 — "переклади все на 4 мови"): it used to be
+ * Ukrainian-only string literals here, which meant a Polish or German
+ * user got a Ukrainian lesson inside an otherwise translated app.
+ *
+ * `has` filters by what the person can actually do. A course whose
+ * screens are not in their menu is not a lesson, it is a tour of a
+ * locked door — the storekeeper had 27 of those and nothing of her own.
+ */
+export function buildCourses(
+  t: (key: string) => string,
+  has: (permission: string) => boolean,
+): TrainingCourse[] {
+  return COURSE_BLUEPRINTS.filter((blueprint) => !blueprint.requires || has(blueprint.requires)).map((blueprint) => ({
+    id: blueprint.id,
+    title: t(`course.${blueprint.id}.title`),
+    description: t(`course.${blueprint.id}.description`),
+    steps: blueprint.steps.map((step) => ({
+      ...step,
+      title: t(`step.${step.id}.title`),
+      what: t(`step.${step.id}.what`),
+      why: t(`step.${step.id}.why`),
+      ...(step.mode === 'practice' ? { instruction: t(`step.${step.id}.instruction`) } : {}),
+    })),
+  }));
 }
