@@ -326,7 +326,22 @@ export function NewIssueRequestDialog({ open, onOpenChange, onCreated }: NewIssu
                           )}
                         >
                           <input type="checkbox" checked={isChosen} onChange={() => toggle(line.productId)} className="h-4 w-4" />
-                          <Avatar src={photosByProduct?.[line.productId]?.[0]?.downloadUrl} size="sm" className="shrink-0" />
+                          {/*
+                            * The row is one big <label>, so a click on the
+                            * photo toggled the tick instead of opening it
+                            * (2026-12-13 — "коли натискаю на фото щоб
+                            * збільшити то забирається галочка"). Avatar
+                            * already opens a lightbox and already stops
+                            * propagation; what it cannot stop is the
+                            * browser's own label behaviour, which is a
+                            * DEFAULT action, not bubbling. Cancelling it
+                            * in the capture phase runs before Avatar's own
+                            * handler, so the photo opens and the tick
+                            * stays put.
+                            */}
+                          <span onClickCapture={(e) => e.preventDefault()} className="shrink-0">
+                            <Avatar src={photosByProduct?.[line.productId]?.[0]?.downloadUrl} size="sm" />
+                          </span>
                           <span className="w-20 shrink-0 font-medium tabular-nums">{line.article}</span>
                           <span className="min-w-0 flex-1 truncate">
                             {line.name}
