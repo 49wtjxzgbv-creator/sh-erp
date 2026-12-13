@@ -123,12 +123,14 @@ export default function StockLevelsPage() {
     () => [
       { id: 'photo', label: tCatalog('photo') },
       { id: 'article', label: tCatalog('article') },
+      // Same order as the table itself — this menu is how people find a
+      // column, so listing it anywhere else makes it harder to find.
+      { id: 'qty', label: t('qty') },
       { id: 'name', label: tCatalog('name') },
       { id: 'cell', label: tCatalog('cell') },
       { id: 'category', label: tCatalog('category') },
       { id: 'productGroup', label: tCatalog('productGroup') },
       { id: 'warehouseId', label: t('warehouse') },
-      { id: 'qty', label: t('qty') },
       { id: 'reservedQty', label: t('reservedQty') },
       { id: 'availableQty', label: t('availableQty') },
       { id: 'globalShortageQty', label: t('globalShortageQty') },
@@ -326,6 +328,38 @@ export default function StockLevelsPage() {
         header: tCatalog('article'),
         cell: ({ getValue }) => productsById?.get(getValue() as string)?.article ?? '—',
       },
+      /*
+       * Третім стовпцем, одразу за фото й артикулом (2026-12-14 — "щоб у
+       * списку після фото і артикулу йшла кількість"). This is the column
+       * the storekeeper is actually here for: she recognises the part by
+       * the photo, confirms it by the article, and the next thing she
+       * needs is how many there are — not its name, category or group.
+       * Reserved/available/shortage stay where they were, further right:
+       * they answer a different, later question.
+       */
+      {
+        accessorKey: 'qty',
+        header: () => <span className="block text-right">{t('qty')}</span>,
+        cell: ({ row }) => (
+          <Input
+            // Same uncontrolled-input staleness fix as the "cell" column
+            // below: remount when the row's actual qty changes so a
+            // successful ADJUST movement is reflected without a reload.
+            key={`${row.original.id}-${row.original.qty}`}
+            type="number"
+            step="any"
+            min={0}
+            defaultValue={row.original.qty}
+            disabled={savingQty === row.original.id || !canAdjustStock}
+            className={cn('h-8 w-24 text-right tabular-nums', savingQty === row.original.id && 'opacity-50')}
+            onClick={(e) => e.stopPropagation()}
+            onBlur={(e) => {
+              if (e.target.value === row.original.qty) return;
+              saveQty(row.original, e.target.value);
+            }}
+          />
+        ),
+      },
       {
         id: 'name',
         accessorFn: (row) => row.productId,
@@ -408,29 +442,6 @@ export default function StockLevelsPage() {
         accessorKey: 'warehouseId',
         header: t('warehouse'),
         cell: ({ getValue }) => warehouseName.get(getValue() as string) ?? (getValue() as string),
-      },
-      {
-        accessorKey: 'qty',
-        header: () => <span className="block text-right">{t('qty')}</span>,
-        cell: ({ row }) => (
-          <Input
-            // Same uncontrolled-input staleness fix as the "cell" column
-            // above: remount when the row's actual qty changes so a
-            // successful ADJUST movement is reflected without a reload.
-            key={`${row.original.id}-${row.original.qty}`}
-            type="number"
-            step="any"
-            min={0}
-            defaultValue={row.original.qty}
-            disabled={savingQty === row.original.id || !canAdjustStock}
-            className={cn('h-8 w-24 text-right tabular-nums', savingQty === row.original.id && 'opacity-50')}
-            onClick={(e) => e.stopPropagation()}
-            onBlur={(e) => {
-              if (e.target.value === row.original.qty) return;
-              saveQty(row.original, e.target.value);
-            }}
-          />
-        ),
       },
       {
         accessorKey: 'reservedQty',
