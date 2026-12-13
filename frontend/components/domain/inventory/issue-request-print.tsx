@@ -94,7 +94,12 @@ export function IssueRequestPrint({ request }: { request: MaterialIssueRequestDe
         <PreviewButton printAreaId={ISSUE_REQUEST_PRINT_AREA_ID} />
       </div>
 
-      <PrintArea printAreaId={printOptions.printAreaId}>
+      {/*
+        * `portal`: these buttons live in the page header, and that header
+        * is `print:hidden` — without it the whole sheet was inside a
+        * `display: none` ancestor and printing produced a blank page.
+        */}
+      <PrintArea portal printAreaId={printOptions.printAreaId}>
         <PrintDocumentHeader title={`${t('issueRequestPrintTitle')} ${request.number}`} subtitle={subtitle} />
         {request.comment && <p className="mb-2 text-sm">{request.comment}</p>}
         <table>

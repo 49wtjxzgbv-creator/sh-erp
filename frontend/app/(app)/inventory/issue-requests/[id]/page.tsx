@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useApiErrorMessage } from '@/lib/api-error-message';
+import { useFilesForEntities } from '@/lib/hooks/use-files';
+import { Avatar } from '@/components/ui/avatar';
 import { useHasPermission } from '@/lib/hooks/use-roles';
 import { ProductPicker } from '@/components/domain/catalog/product-picker';
 import { IssueRequestPrint } from '@/components/domain/inventory/issue-request-print';
@@ -79,6 +81,15 @@ export default function MaterialIssueRequestPage() {
     setPicked(Object.fromEntries(request.lines.map((l) => [l.id, l.pickedQty ? String(l.pickedQty) : ''])));
     setRequired(Object.fromEntries(request.lines.map((l) => [l.id, String(l.requiredQty)])));
   }, [request]);
+
+  /*
+   * Фото в самій заявці (2026-12-13 — "коли створює заявку в цех то в
+   * чернетці немає фото товарів"). The chooser that forms the document
+   * shows them, the printed sheet shows them — the screen in between
+   * showed an article number and nothing to recognise the part by.
+   */
+  const productIds = useMemo(() => (request?.lines ?? []).map((line) => line.productId), [request]);
+  const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
 
   const closed = request?.status === 'ISSUED' || request?.status === 'CANCELLED';
   const isDraft = request?.status === 'DRAFT';
@@ -271,6 +282,7 @@ export default function MaterialIssueRequestPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-12 print:hidden" />
                 <TableHead>{t('issueRequestArticle')}</TableHead>
                 <TableHead>{t('issueRequestName')}</TableHead>
                 <TableHead numeric>{t('issueRequestRequired')}</TableHead>
@@ -290,6 +302,9 @@ export default function MaterialIssueRequestPage() {
                 const short = line.stockQty + 0.0005 < outstanding;
                 return (
                   <TableRow key={line.id}>
+                    <TableCell className="print:hidden">
+                      <Avatar src={photosByProduct?.[line.productId]?.[0]?.downloadUrl} size="sm" />
+                    </TableCell>
                     <TableCell className="font-medium tabular-nums">{line.article}</TableCell>
                     <TableCell>
                       {line.name}

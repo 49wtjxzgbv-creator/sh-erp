@@ -75,7 +75,17 @@ export function useIsPrintPreview(): boolean {
   return searchParams.get('print') === '1';
 }
 
-function PrintAreaInner({ children, printAreaId, className }: { children: ReactNode; printAreaId: string; className?: string }) {
+function PrintAreaInner({
+  children,
+  printAreaId,
+  className,
+  portal,
+}: {
+  children: ReactNode;
+  printAreaId: string;
+  className?: string;
+  portal?: boolean;
+}) {
   const isPreview = usePrintPreviewMode(printAreaId);
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
 
@@ -93,12 +103,20 @@ function PrintAreaInner({ children, printAreaId, className }: { children: ReactN
   // this becomes a completely ordinary, normally-flowed, normally-
   // scrollable block, no CSS trickery required at all.
   useEffect(() => {
-    if (!isPreview) {
-      setPortalTarget(null);
+    if (isPreview) {
+      setPortalTarget(document.getElementById(PRINT_PREVIEW_ROOT_ID));
       return;
     }
-    setPortalTarget(document.getElementById(PRINT_PREVIEW_ROOT_ID));
-  }, [isPreview]);
+    /*
+     * `portal` for a print area whose natural place in the page sits
+     * under a `print:hidden`/`no-print` ancestor (2026-12-13 — "кнопка
+     * друкувати там не працює"): its buttons belong in a header that is
+     * hidden at print time, and `display: none` on an ancestor hides the
+     * print area with it, so the sheet came out blank. Rendering into
+     * <body> puts it outside anything that can hide it.
+     */
+    setPortalTarget(portal ? document.body : null);
+  }, [isPreview, portal]);
 
   const content = (
     <div
@@ -114,7 +132,7 @@ function PrintAreaInner({ children, printAreaId, className }: { children: ReactN
   if (isPreview) {
     return portalTarget ? createPortal(content, portalTarget) : null;
   }
-  return content;
+  return portalTarget ? createPortal(content, portalTarget) : content;
 }
 
 /**
@@ -137,11 +155,14 @@ export function PrintArea({
   children,
   printAreaId,
   className,
+  portal,
 }: {
   children: ReactNode;
   printAreaId?: string;
   /** Extra class on the print area itself — `print-area--labels` (globals.css) drops the 12mm document padding for a sheet of stickers. */
   className?: string;
+  /** Render into <body> instead of in place — required when this sits under an ancestor that `print:hidden` removes at print time. */
+  portal?: boolean;
 }) {
   const fallbackId = useId();
   const resolvedId = printAreaId ?? fallbackId;
@@ -155,7 +176,7 @@ export function PrintArea({
         </div>
       }
     >
-      <PrintAreaInner printAreaId={resolvedId} className={className}>
+      <PrintAreaInner printAreaId={resolvedId} className={className} portal={portal}>
         {children}
       </PrintAreaInner>
     </Suspense>

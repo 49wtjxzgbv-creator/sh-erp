@@ -2,21 +2,20 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { FileDomain } from '@prisma/client';
 
-const FILE_DOMAINS: FileDomain[] = [
-  'PRODUCT_PHOTO',
-  'PRODUCT_DOCUMENT',
-  'ASSEMBLY_PHOTO',
-  'ASSEMBLY_DRAWING',
-  'ASSEMBLY_DOCUMENT',
-  'CUSTOMER_ORDER_DOCUMENT',
-  'PURCHASE_INVOICE',
-  'EMPLOYEE_PHOTO',
-  'QC_PHOTO',
-  'SHIPMENT_PHOTO',
-  'BRANDING',
-  'FINANCE_DOCUMENT',
-  'ASSEMBLY_3D_MODEL',
-];
+/*
+ * Every domain the schema has, not a hand-kept copy of it (2026-12-13 —
+ * "коли адміністратор хоче надіслати файл комірнику видає помилку і
+ * пише файл не прикріплено").
+ *
+ * The list used to be typed out here and had drifted six values behind
+ * the Prisma enum: INCOMING_DOCUMENT, QUOTATION_DOCUMENT,
+ * PRODUCTION_EXECUTION_PHOTO, PURCHASE_REQUEST_DOCUMENT,
+ * PURCHASE_ORDER_DOCUMENT and SOURCING_OUTREACH_LETTER all failed
+ * validation with a 400 — the row was created, the upload was refused,
+ * and the screen honestly reported «файл не прикріплено». Deriving it
+ * means a new domain can never be half-added again.
+ */
+const FILE_DOMAINS = Object.values(FileDomain);
 
 export class CreatePresignedUploadDto {
   @ApiProperty({ enum: FILE_DOMAINS })
