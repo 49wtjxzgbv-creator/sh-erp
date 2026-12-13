@@ -6,7 +6,7 @@ import { CodedBadRequestException, CodedConflictException, CodedNotFoundExceptio
 import { StockService } from '../inventory/stock.service';
 import { StockReservationService } from '../inventory/stock-reservation.service';
 import { CustomerOrderShortageService } from './customer-order-shortage.service';
-import { IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
+import { AddIssueLineDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12 — "коли ми беремо якесь замовлення в
@@ -125,6 +125,9 @@ export class MaterialIssueRequestsService {
       data: {
         customerOrderId,
         number,
+        // Чернетка (2026-12-13): the document is formed, but the
+        // storekeeper does not see it until somebody presses «Надіслати».
+        status: 'DRAFT',
         comment: comment ?? null,
         createdById: user.userId,
         /*
@@ -155,11 +158,32 @@ export class MaterialIssueRequestsService {
     return this.findOne(user, request.id);
   }
 
+  /**
+   * Чернетка must be invisible to the warehouse (2026-12-13 — "так
+   * потрібен крок спочатку чернетка"). Whoever may form and send the
+   * document is whoever may see it before it is sent, and that is the
+   * same key the create/send routes already require.
+   *
+   * Read from the role rather than carried on RequestUser because the
+   * token only holds `roleId` — the same lookup TenantScopeInterceptor
+   * does for `@RequirePermissions`, which cannot help here: this is a
+   * filter inside one route, not a gate on the whole route.
+   */
+  private async canSeeDrafts(user: RequestUser): Promise<boolean> {
+    const role = await this.prisma.tenant.role.findUnique({
+      where: { id: user.roleId },
+      include: { permissions: { include: { permission: true } } },
+    });
+    return Boolean(role?.permissions.some((rp) => rp.permission.key === 'customer-orders:manage'));
+  }
+
   async list(user: RequestUser, filters: { status?: string; customerOrderId?: string } = {}) {
+    const seesDrafts = await this.canSeeDrafts(user);
     const requests = await this.prisma.tenant.materialIssueRequest.findMany({
       where: {
         ...(filters.status ? { status: filters.status as never } : {}),
         ...(filters.customerOrderId ? { customerOrderId: filters.customerOrderId } : {}),
+        ...(seesDrafts ? {} : { status: { not: 'DRAFT' as never } }),
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -195,6 +219,12 @@ export class MaterialIssueRequestsService {
       },
     });
     if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    // A draft is not found rather than forbidden, for the same reason the
+    // list hides it: as far as the warehouse is concerned it does not
+    // exist yet, and a 403 would say otherwise.
+    if (request.status === 'DRAFT' && !(await this.canSeeDrafts(user))) {
+      throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    }
 
     // Stock beside every line: the storekeeper is standing at the shelf
     // deciding what can actually go, and "скільки є" is the one number
@@ -229,6 +259,92 @@ export class MaterialIssueRequestsService {
         unit: stockById.get(line.productId)?.unit?.name ?? null,
       })),
     };
+  }
+
+  /**
+   * Hands the draft over to the warehouse. The one moment the document
+   * becomes real for the storekeeper — before this it is not in their
+   * list at all.
+   */
+  async send(user: RequestUser, id: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, include: { lines: true } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    if (request.status !== 'DRAFT') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_ALREADY_SENT', 'This request has already been sent to the warehouse.');
+    }
+    if (request.lines.length === 0) {
+      throw new CodedBadRequestException('MATERIAL_ISSUE_REQUEST_EMPTY', 'An empty request cannot be sent — add at least one line.');
+    }
+
+    await this.prisma.tenant.materialIssueRequest.update({ where: { id }, data: { status: 'NEW' } });
+    this.logger.log(`Material issue request ${request.number} sent to the warehouse: ${request.lines.length} line(s).`);
+    return this.findOne(user, id);
+  }
+
+  /**
+   * A line the requirements did not produce — consumables, something the
+   * BOM does not carry, a replacement the shop asked for by phone. Only
+   * while the document is still a draft: once the storekeeper has it,
+   * changing what was asked for behind their back is how a pick list and
+   * a shelf stop agreeing.
+   */
+  async addLine(user: RequestUser, id: string, dto: AddIssueLineDto) {
+    const request = await this.requireDraft(id);
+
+    const product = await this.prisma.tenant.product.findUnique({
+      where: { id: dto.productId },
+      select: { id: true, article: true, name: true },
+    });
+    if (!product) throw new CodedNotFoundException('PRODUCT_NOT_FOUND', 'Product not found.');
+
+    const existing = await this.prisma.tenant.materialIssueRequestLine.findFirst({
+      where: { requestId: id, productId: dto.productId },
+    });
+    if (existing) {
+      // Adding the same product twice would hit the (requestId, productId)
+      // unique index anyway — adding to the line that is already there is
+      // what the person meant.
+      await this.prisma.tenant.materialIssueRequestLine.update({
+        where: { id: existing.id },
+        data: { requiredQty: { increment: dto.requiredQty } },
+      });
+      return this.findOne(user, id);
+    }
+
+    await this.prisma.tenant.materialIssueRequestLine.create({
+      data: {
+        requestId: request.id,
+        productId: product.id,
+        requiredQty: dto.requiredQty,
+        articleSnapshot: product.article,
+        nameSnapshot: product.name,
+        note: dto.note ?? null,
+      } as never,
+    });
+    return this.findOne(user, id);
+  }
+
+  /** Same draft-only rule as `addLine`, and for the same reason. */
+  async removeLine(user: RequestUser, id: string, lineId: string) {
+    await this.requireDraft(id);
+    const line = await this.prisma.tenant.materialIssueRequestLine.findUnique({ where: { id: lineId } });
+    if (!line || line.requestId !== id) {
+      throw new CodedBadRequestException('MATERIAL_ISSUE_LINE_NOT_FOUND', `Line ${lineId} does not belong to this request.`);
+    }
+    await this.prisma.tenant.materialIssueRequestLine.delete({ where: { id: lineId } });
+    return this.findOne(user, id);
+  }
+
+  private async requireDraft(id: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    if (request.status !== 'DRAFT') {
+      throw new CodedConflictException(
+        'MATERIAL_ISSUE_REQUEST_NOT_DRAFT',
+        'This request is already with the warehouse — its lines can no longer be added or removed.',
+      );
+    }
+    return request;
   }
 
   /**
@@ -360,7 +476,11 @@ export class MaterialIssueRequestsService {
     // list: somebody is gathering this, and the warehouse has not moved.
     const status = allIssued ? 'ISSUED' : anyIssued ? 'PARTIALLY_ISSUED' : anyPicked ? 'PICKING' : 'NEW';
 
-    const current = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, select: { issuedById: true } });
+    const current = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id }, select: { issuedById: true, status: true } });
+    // Editing a draft (quantities, lines) runs through the same save path
+    // as a sent document, so without this a single edit would publish it
+    // to the storekeeper behind the author's back.
+    if (current?.status === 'DRAFT') return this.findOne(user, id);
     await this.prisma.tenant.materialIssueRequest.update({
       where: { id },
       data: {

@@ -4,16 +4,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Check, Printer, Save, X } from 'lucide-react';
+import { Check, Plus, Printer, Save, Send, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { useApiErrorMessage } from '@/lib/api-error-message';
 import { useHasPermission } from '@/lib/hooks/use-roles';
+import { ProductPicker } from '@/components/domain/catalog/product-picker';
 import {
+  useAddMaterialIssueLine,
   useCancelMaterialIssueRequest,
+  useRemoveMaterialIssueLine,
+  useSendMaterialIssueRequest,
   useIssueMaterialIssueRequest,
   useMaterialIssueRequest,
   useSaveMaterialIssuePicked,
@@ -50,6 +55,15 @@ export default function MaterialIssueRequestPage() {
   const cancel = useCancelMaterialIssueRequest(params.id);
   const canIssue = useHasPermission('stock:adjust');
   const canCancel = useHasPermission('customer-orders:manage');
+  // Forming the document and sending it are the same right — see the
+  // controller. The draft belongs to whoever runs the order, not to the
+  // warehouse, which cannot even see it yet.
+  const canManageDraft = canCancel;
+  const send = useSendMaterialIssueRequest(params.id);
+  const addLine = useAddMaterialIssueLine(params.id);
+  const removeLine = useRemoveMaterialIssueLine(params.id);
+  const [newProductId, setNewProductId] = useState<string | undefined>();
+  const [newQty, setNewQty] = useState('');
 
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [required, setRequired] = useState<Record<string, string>>({});
@@ -65,6 +79,7 @@ export default function MaterialIssueRequestPage() {
   }, [request]);
 
   const closed = request?.status === 'ISSUED' || request?.status === 'CANCELLED';
+  const isDraft = request?.status === 'DRAFT';
 
   const pickedTotal = useMemo(
     () => Object.values(picked).reduce((sum, value) => sum + (Number(value) || 0), 0),
@@ -83,6 +98,44 @@ export default function MaterialIssueRequestPage() {
         (next, index) =>
           next.pickedQty !== request.lines[index].pickedQty || next.requiredQty !== request.lines[index].requiredQty,
       );
+  }
+
+  /**
+   * Sending saves first, deliberately: a quantity typed and not saved
+   * would otherwise go to the storekeeper as the old number, and this is
+   * the last moment anyone can change it.
+   */
+  async function handleSend() {
+    setError(null);
+    try {
+      const lines = changedLines();
+      if (lines.length > 0) await savePicked.mutateAsync(lines);
+      await send.mutateAsync();
+    } catch (e) {
+      setError(apiErrorMessage(e, tc('error')));
+    }
+  }
+
+  async function handleAddLine() {
+    setError(null);
+    const qty = Number(newQty);
+    if (!newProductId || !(qty > 0)) return;
+    try {
+      await addLine.mutateAsync({ productId: newProductId, requiredQty: qty });
+      setNewProductId(undefined);
+      setNewQty('');
+    } catch (e) {
+      setError(apiErrorMessage(e, tc('error')));
+    }
+  }
+
+  async function handleRemoveLine(lineId: string) {
+    setError(null);
+    try {
+      await removeLine.mutateAsync(lineId);
+    } catch (e) {
+      setError(apiErrorMessage(e, tc('error')));
+    }
   }
 
   async function handleSave() {
@@ -135,13 +188,28 @@ export default function MaterialIssueRequestPage() {
             <Printer className="mr-1.5 h-4 w-4" />
             {t('issueRequestPrint')}
           </Button>
-          {canIssue && !closed && (
+          {/* While it is a draft the only two buttons that make sense are
+              "save my edits" and "hand it over" — issuing belongs to the
+              storekeeper, who does not have this document yet. */}
+          {canManageDraft && isDraft && (
+            <Button type="button" variant="outline" onClick={handleSave} disabled={savePicked.isPending}>
+              <Save className="mr-1.5 h-4 w-4" />
+              {tc('save')}
+            </Button>
+          )}
+          {canManageDraft && isDraft && (
+            <Button type="button" onClick={handleSend} disabled={send.isPending || request.lines.length === 0}>
+              <Send className="mr-1.5 h-4 w-4" />
+              {t('issueRequestSend')}
+            </Button>
+          )}
+          {canIssue && !closed && !isDraft && (
             <Button type="button" variant="outline" onClick={handleSave} disabled={savePicked.isPending}>
               <Save className="mr-1.5 h-4 w-4" />
               {t('issueRequestSavePicked')}
             </Button>
           )}
-          {canIssue && !closed && (
+          {canIssue && !closed && !isDraft && (
             <Button type="button" onClick={handleIssue} disabled={issue.isPending || pickedTotal <= 0}>
               <Check className="mr-1.5 h-4 w-4" />
               {t('issueRequestConfirm')}
@@ -159,9 +227,10 @@ export default function MaterialIssueRequestPage() {
       {error && <p className="text-sm text-destructive print:hidden">{error}</p>}
 
       {/* Stated plainly, because the whole design rests on it. */}
-      {!closed && (
+      {!closed && !isDraft && (
         <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestWriteOffHint')}</p>
       )}
+      {isDraft && <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestDraftHint')}</p>}
 
       <Card>
         <CardHeader className="print:hidden">
@@ -176,9 +245,12 @@ export default function MaterialIssueRequestPage() {
                 <TableHead numeric>{t('issueRequestRequired')}</TableHead>
                 <TableHead numeric>{t('issueRequestInStock')}</TableHead>
                 <TableHead numeric>{t('issueRequestIssued')}</TableHead>
-                <TableHead numeric className="print:hidden">
-                  {t('issueRequestPicked')}
-                </TableHead>
+                {!isDraft && (
+                  <TableHead numeric className="print:hidden">
+                    {t('issueRequestPicked')}
+                  </TableHead>
+                )}
+                {canManageDraft && isDraft && <TableHead className="w-10 print:hidden" />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -193,7 +265,7 @@ export default function MaterialIssueRequestPage() {
                       {line.note && <span className="block text-xs text-muted-foreground">{line.note}</span>}
                     </TableCell>
                     <TableCell numeric>
-                      {canIssue && !closed ? (
+                      {(canIssue || canManageDraft) && !closed ? (
                         <Input
                           type="number"
                           step="any"
@@ -212,25 +284,76 @@ export default function MaterialIssueRequestPage() {
                       {line.unit ? ` ${line.unit}` : ''}
                     </TableCell>
                     <TableCell numeric>{line.issuedQty > 0 ? line.issuedQty : '—'}</TableCell>
-                    <TableCell numeric className="print:hidden">
-                      {canIssue && !closed ? (
-                        <Input
-                          type="number"
-                          step="any"
-                          min={0}
-                          className="w-24 text-right"
-                          value={picked[line.id] ?? ''}
-                          onChange={(e) => setPicked((prev) => ({ ...prev, [line.id]: e.target.value }))}
-                        />
-                      ) : (
-                        line.pickedQty || '—'
-                      )}
-                    </TableCell>
+                    {/* "Зібрано" is the storekeeper's column and means nothing
+                        before they have the document. */}
+                    {!isDraft && (
+                      <TableCell numeric className="print:hidden">
+                        {canIssue && !closed ? (
+                          <Input
+                            type="number"
+                            step="any"
+                            min={0}
+                            className="w-24 text-right"
+                            value={picked[line.id] ?? ''}
+                            onChange={(e) => setPicked((prev) => ({ ...prev, [line.id]: e.target.value }))}
+                          />
+                        ) : (
+                          line.pickedQty || '—'
+                        )}
+                      </TableCell>
+                    )}
+                    {canManageDraft && isDraft && (
+                      <TableCell className="print:hidden">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={tc('delete')}
+                          disabled={removeLine.isPending}
+                          onClick={() => handleRemoveLine(line.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
+
+          {/* Adding is draft-only: once the storekeeper has the sheet,
+              changing what it asks for behind their back is how a pick
+              list and a shelf stop agreeing. */}
+          {canManageDraft && isDraft && (
+            <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-border pt-4 print:hidden">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Label>{t('issueRequestAddLineProduct')}</Label>
+                <ProductPicker value={newProductId} onChange={(id) => setNewProductId(id)} />
+              </div>
+              <div className="w-28 space-y-1.5">
+                <Label htmlFor="new-line-qty">{t('issueRequestRequired')}</Label>
+                <Input
+                  id="new-line-qty"
+                  type="number"
+                  step="any"
+                  min={0}
+                  className="text-right"
+                  value={newQty}
+                  onChange={(e) => setNewQty(e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleAddLine}
+                disabled={addLine.isPending || !newProductId || !(Number(newQty) > 0)}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t('issueRequestAddLine')}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

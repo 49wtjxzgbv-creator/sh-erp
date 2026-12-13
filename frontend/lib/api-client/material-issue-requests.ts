@@ -13,7 +13,8 @@ import { apiClient } from './http';
  * at four call sites is worse than doing it once at the edge.
  */
 
-export type MaterialIssueRequestStatus = 'NEW' | 'PICKING' | 'PARTIALLY_ISSUED' | 'ISSUED' | 'CANCELLED';
+/** DRAFT is invisible to the warehouse — the backend filters it out for anyone without `customer-orders:manage`. */
+export type MaterialIssueRequestStatus = 'DRAFT' | 'NEW' | 'PICKING' | 'PARTIALLY_ISSUED' | 'ISSUED' | 'CANCELLED';
 
 export interface MaterialIssueRequestListRow {
   id: string;
@@ -92,4 +93,19 @@ export async function issueMaterialIssueRequest(id: string, lines?: Array<{ line
 
 export async function cancelMaterialIssueRequest(id: string) {
   return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/cancel`, {});
+}
+
+/** Hands the draft to the storekeeper. Until this, the document does not exist for them. */
+export function sendMaterialIssueRequest(id: string) {
+  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/send`, {});
+}
+
+/** Draft-only: a line the order's requirements never produced. */
+export function addMaterialIssueLine(id: string, line: { productId: string; requiredQty: number; note?: string }) {
+  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/lines`, line);
+}
+
+/** Draft-only, same reason as adding. */
+export function removeMaterialIssueLine(id: string, lineId: string) {
+  return apiClient.delete<MaterialIssueRequestDetail>(`material-issue-requests/${id}/lines/${lineId}`);
 }

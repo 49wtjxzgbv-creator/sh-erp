@@ -1,0 +1,13 @@
+-- Чернетка заявки в цех (2026-12-13).
+--
+-- Adding a value to an existing enum, nothing else: no table is touched and
+-- no existing row changes meaning. Every заявка already in the database is
+-- one that was already sent, so NEW/PICKING/… stay exactly as they are.
+--
+-- `BEFORE 'NEW'` only sets the sort order of the enum, which is what any
+-- `ORDER BY status` would use — a draft belongs ahead of a sent document.
+--
+-- Postgres allows ADD VALUE inside a transaction (which is how Prisma runs
+-- migrations) as long as the new value is not USED in that same
+-- transaction. This migration only declares it.
+ALTER TYPE "MaterialIssueRequestStatus" ADD VALUE IF NOT EXISTS 'DRAFT' BEFORE 'NEW';

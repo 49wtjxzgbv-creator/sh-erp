@@ -414,6 +414,7 @@
     "issueRequestLines": "Pozycji",
     "issueRequestOutstanding": "Pozostało",
     "issueRequestStatus": "Status",
+    "issueRequestStatus_DRAFT": "Szkic",
     "issueRequestStatus_NEW": "Nowe",
     "issueRequestStatus_PICKING": "Kompletowane",
     "issueRequestStatus_PARTIALLY_ISSUED": "Wydane częściowo",
@@ -428,6 +429,10 @@
     "issueRequestIssued": "Wydano",
     "issueRequestSavePicked": "Zapisz skompletowane",
     "issueRequestConfirm": "Potwierdź wydanie",
+    "issueRequestSend": "Wyślij do magazyniera",
+    "issueRequestDraftHint": "To szkic — magazynier jeszcze go nie widzi. Popraw ilości, usuń zbędne lub dodaj potrzebne, i dopiero wtedy wyślij.",
+    "issueRequestAddLine": "Dodaj pozycję",
+    "issueRequestAddLineProduct": "Towar spoza zapotrzebowania",
     "issueRequestPrint": "Drukuj arkusz",
     "issueRequestWriteOffHint": "Zapis nic nie zdejmuje ze stanu. Materiał opuszcza magazyn dopiero po potwierdzeniu wydania.",
     "issueRequestIssuedBy": "Wydał: {name}"

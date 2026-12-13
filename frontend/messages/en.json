@@ -414,6 +414,7 @@
     "issueRequestLines": "Lines",
     "issueRequestOutstanding": "Outstanding",
     "issueRequestStatus": "Status",
+    "issueRequestStatus_DRAFT": "Draft",
     "issueRequestStatus_NEW": "New",
     "issueRequestStatus_PICKING": "Being gathered",
     "issueRequestStatus_PARTIALLY_ISSUED": "Partly issued",
@@ -428,6 +429,10 @@
     "issueRequestIssued": "Issued",
     "issueRequestSavePicked": "Save gathered",
     "issueRequestConfirm": "Confirm issue",
+    "issueRequestSend": "Send to the storekeeper",
+    "issueRequestDraftHint": "A draft — the storekeeper cannot see it yet. Correct the quantities, drop what is not needed or add what is, and only then send it.",
+    "issueRequestAddLine": "Add line",
+    "issueRequestAddLineProduct": "A product the requirements do not cover",
     "issueRequestPrint": "Print sheet",
     "issueRequestWriteOffHint": "Saving writes nothing off. Material leaves the warehouse only when you press \"Confirm issue\".",
     "issueRequestIssuedBy": "Issued by {name}"

@@ -77,3 +77,25 @@ export class IssueMaterialDto {
   @Type(() => IssueMaterialLineDto)
   lines?: IssueMaterialLineDto[];
 }
+
+/**
+ * A line somebody adds by hand while the заявка is still a draft
+ * (2026-12-13). The requirements pool produces the lines this document
+ * starts with; this is for what it could not know — consumables, a
+ * replacement the shop asked for, anything outside the BOM.
+ */
+export class AddIssueLineDto {
+  @ApiProperty()
+  @IsUUID()
+  productId!: string;
+
+  @ApiProperty({ description: 'Скільки потрібно видати. Завжди додатна.' })
+  @IsNumber()
+  @Min(0.001)
+  requiredQty!: number;
+
+  @ApiPropertyOptional({ description: 'Примітка до рядка — наприклад, навіщо це додали.' })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}

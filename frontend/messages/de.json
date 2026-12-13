@@ -414,6 +414,7 @@
     "issueRequestLines": "Positionen",
     "issueRequestOutstanding": "Offen",
     "issueRequestStatus": "Status",
+    "issueRequestStatus_DRAFT": "Entwurf",
     "issueRequestStatus_NEW": "Neu",
     "issueRequestStatus_PICKING": "Wird kommissioniert",
     "issueRequestStatus_PARTIALLY_ISSUED": "Teilweise ausgegeben",
@@ -428,6 +429,10 @@
     "issueRequestIssued": "Ausgegeben",
     "issueRequestSavePicked": "Kommissionierung speichern",
     "issueRequestConfirm": "Ausgabe bestätigen",
+    "issueRequestSend": "An den Lagerverwalter senden",
+    "issueRequestDraftHint": "Ein Entwurf — der Lagerverwalter sieht ihn noch nicht. Mengen korrigieren, Überflüssiges entfernen oder Fehlendes ergänzen, und erst dann senden.",
+    "issueRequestAddLine": "Position hinzufügen",
+    "issueRequestAddLineProduct": "Artikel, den der Bedarf nicht enthält",
     "issueRequestPrint": "Liste drucken",
     "issueRequestWriteOffHint": "Speichern bucht nichts ab. Material verlässt das Lager erst mit der Bestätigung.",
     "issueRequestIssuedBy": "Ausgegeben von {name}"

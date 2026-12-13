@@ -1646,7 +1646,11 @@ model MaterialIssueRequestLine {
 }
 
 enum MaterialIssueRequestStatus {
-  /// Formed, the storekeeper has not touched it yet.
+  /// Being put together by whoever formed it — NOT visible to the storekeeper yet
+  /// (2026-12-13 — "так потрібен крок спочатку чернетка"). Lines can be added,
+  /// removed and re-quantified freely here; «Надіслати» is what hands it over.
+  DRAFT
+  /// Sent to the warehouse, the storekeeper has not touched it yet.
   NEW
   /// Being gathered: quantities saved, nothing written off yet.
   PICKING

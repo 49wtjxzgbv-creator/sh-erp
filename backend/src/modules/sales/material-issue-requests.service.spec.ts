@@ -51,7 +51,15 @@ describe('MaterialIssueRequestsService', () => {
         materialIssueRequestLine: {
           groupBy: jest.fn().mockResolvedValue([]),
           findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+          findUnique: jest.fn().mockResolvedValue({ id: 'l1', requestId: 'req1' }),
+          create: jest.fn().mockResolvedValue({ id: 'l3' }),
           update: jest.fn().mockResolvedValue({}),
+          delete: jest.fn().mockResolvedValue({}),
+        },
+        // canSeeDrafts(): the role behind `customer-orders:manage`.
+        role: {
+          findUnique: jest.fn().mockResolvedValue({ permissions: [{ permission: { key: 'customer-orders:manage' } }] }),
         },
         $queryRaw: jest.fn().mockResolvedValue([{ lastValue: 1 }]),
       },
@@ -344,4 +352,104 @@ describe('MaterialIssueRequestsService', () => {
       expect(stockService.applyMovement).not.toHaveBeenCalled();
     });
   });
+
+  /**
+   * Чернетка (2026-12-13 — "так потрібен крок спочатку чернетка"). The
+   * point of the whole status is that the warehouse cannot see the
+   * document until somebody deliberately hands it over, and that nothing
+   * about it changes under the storekeeper once they can.
+   */
+  describe('draft step', () => {
+    it('forms the document as a DRAFT, not straight into the storekeeper\'s list', async () => {
+      await service.createForOrder(user, 'ord1');
+
+      expect(prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data.status).toBe('DRAFT');
+    });
+
+    it('hides drafts from anyone who cannot form them', async () => {
+      prisma.tenant.role.findUnique.mockResolvedValue({ permissions: [{ permission: { key: 'stock:read' } }] });
+
+      await service.list(user);
+
+      expect(prisma.tenant.materialIssueRequest.findMany.mock.calls[0][0].where.status).toEqual({ not: 'DRAFT' });
+    });
+
+    it('shows drafts to whoever may form them', async () => {
+      await service.list(user);
+
+      expect(prisma.tenant.materialIssueRequest.findMany.mock.calls[0][0].where.status).toBeUndefined();
+    });
+
+    /** A direct link must not be a way around the list filter. */
+    it('answers "not found" when the storekeeper opens a draft by URL', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+      prisma.tenant.role.findUnique.mockResolvedValue({ permissions: [{ permission: { key: 'stock:read' } }] });
+
+      await expect(service.findOne(user, 'req1')).rejects.toMatchObject({ response: { code: 'MATERIAL_ISSUE_REQUEST_NOT_FOUND' } });
+    });
+
+    it('«Надіслати» moves it to NEW — the one moment it becomes real for the warehouse', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+
+      await service.send(user, 'req1');
+
+      expect(prisma.tenant.materialIssueRequest.update).toHaveBeenCalledWith({ where: { id: 'req1' }, data: { status: 'NEW' } });
+    });
+
+    it('refuses to send the same request twice', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'NEW' }));
+
+      await expect(service.send(user, 'req1')).rejects.toMatchObject({
+        response: { code: 'MATERIAL_ISSUE_REQUEST_ALREADY_SENT' },
+      });
+    });
+
+    /**
+     * Editing a draft goes through the same save path as a sent document.
+     * Without the guard in refreshStatus, correcting one quantity would
+     * publish the draft to the storekeeper behind the author's back.
+     */
+    it('editing a draft does not publish it', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+
+      await service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', pickedQty: 0, requiredQty: 7 }] } as any);
+
+      const statusWrites = prisma.tenant.materialIssueRequest.update.mock.calls.filter((c: any) => c[0].data.status);
+      expect(statusWrites).toHaveLength(0);
+    });
+
+    it('adds a line the requirements never produced', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+      prisma.tenant.product.findUnique = jest.fn().mockResolvedValue({ id: 'p9', article: '9999', name: 'Ганчірка' });
+
+      await service.addLine(user, 'req1', { productId: 'p9', requiredQty: 3 } as any);
+
+      expect(prisma.tenant.materialIssueRequestLine.create.mock.calls[0][0].data).toMatchObject({
+        productId: 'p9',
+        requiredQty: 3,
+        articleSnapshot: '9999',
+      });
+    });
+
+    it('refuses to add or remove lines once the warehouse has it', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'PICKING' }));
+      prisma.tenant.product.findUnique = jest.fn().mockResolvedValue({ id: 'p9', article: '9999', name: 'Ганчірка' });
+
+      await expect(service.addLine(user, 'req1', { productId: 'p9', requiredQty: 3 } as any)).rejects.toMatchObject({
+        response: { code: 'MATERIAL_ISSUE_REQUEST_NOT_DRAFT' },
+      });
+      await expect(service.removeLine(user, 'req1', 'l1')).rejects.toMatchObject({
+        response: { code: 'MATERIAL_ISSUE_REQUEST_NOT_DRAFT' },
+      });
+    });
+
+    it('removes a line from a draft', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+
+      await service.removeLine(user, 'req1', 'l1');
+
+      expect(prisma.tenant.materialIssueRequestLine.delete).toHaveBeenCalledWith({ where: { id: 'l1' } });
+    });
+  });
+
 });

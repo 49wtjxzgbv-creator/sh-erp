@@ -8,6 +8,9 @@ import {
   issueMaterialIssueRequest,
   listMaterialIssueRequests,
   saveMaterialIssuePicked,
+  sendMaterialIssueRequest,
+  addMaterialIssueLine,
+  removeMaterialIssueLine,
   type SavePickedLineInput,
 } from '../api-client/material-issue-requests';
 
@@ -68,6 +71,35 @@ export function useCancelMaterialIssueRequest(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => cancelMaterialIssueRequest(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+/**
+ * The three draft-only actions. All of them return the whole document, so
+ * the detail view updates from the response and the list picks the change
+ * up through the same invalidation as everything else here.
+ */
+export function useSendMaterialIssueRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => sendMaterialIssueRequest(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+export function useAddMaterialIssueLine(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (line: { productId: string; requiredQty: number; note?: string }) => addMaterialIssueLine(id, line),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+export function useRemoveMaterialIssueLine(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (lineId: string) => removeMaterialIssueLine(id, lineId),
     onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
   });
 }

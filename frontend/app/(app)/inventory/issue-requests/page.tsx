@@ -16,6 +16,8 @@ import type { MaterialIssueRequestStatus } from '@/lib/api-client/material-issue
  * later. The status chip carries the sorting the eye needs.
  */
 const STATUS_VARIANT: Record<MaterialIssueRequestStatus, 'default' | 'secondary' | 'outline' | 'destructive'> = {
+  // Only ever seen by whoever may form заявки — the warehouse never gets a draft in this list.
+  DRAFT: 'outline',
   NEW: 'default',
   PICKING: 'secondary',
   PARTIALLY_ISSUED: 'secondary',

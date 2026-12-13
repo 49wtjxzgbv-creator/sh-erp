@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { MaterialIssueRequestsService } from './material-issue-requests.service';
-import { CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
+import { AddIssueLineDto, CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12). Two audiences, two permissions:
@@ -46,6 +46,31 @@ export class MaterialIssueRequestsController {
     @Body() dto: CreateMaterialIssueRequestDto,
   ) {
     return this.service.createForOrder(user, customerOrderId, dto.comment);
+  }
+
+  @Post(':id/send')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({
+    summary:
+      'Надіслати чернетку комірнику. До цього моменту заявки для складу не існує — ' +
+      'її не видно ні в списку, ні за прямим посиланням.',
+  })
+  async send(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.service.send(user, id);
+  }
+
+  @Post(':id/lines')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({ summary: 'Додати позицію до чернетки — те, чого немає в потребах замовлення (витратні матеріали тощо).' })
+  async addLine(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: AddIssueLineDto) {
+    return this.service.addLine(user, id, dto);
+  }
+
+  @Delete(':id/lines/:lineId')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({ summary: 'Прибрати позицію з чернетки. Після надсилання рядки вже не змінюються.' })
+  async removeLine(@CurrentUser() user: RequestUser, @Param('id') id: string, @Param('lineId') lineId: string) {
+    return this.service.removeLine(user, id, lineId);
   }
 
   @Post(':id/picked')

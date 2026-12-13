@@ -415,6 +415,7 @@
     "issueRequestLines": "Позицій",
     "issueRequestOutstanding": "Залишилось",
     "issueRequestStatus": "Статус",
+    "issueRequestStatus_DRAFT": "Чернетка",
     "issueRequestStatus_NEW": "Нова",
     "issueRequestStatus_PICKING": "Збирається",
     "issueRequestStatus_PARTIALLY_ISSUED": "Видано частково",
@@ -429,6 +430,10 @@
     "issueRequestIssued": "Видано",
     "issueRequestSavePicked": "Зберегти зібране",
     "issueRequestConfirm": "Підтвердити видачу",
+    "issueRequestSend": "Надіслати комірнику",
+    "issueRequestDraftHint": "Це чернетка — комірник її ще не бачить. Виправте кількості, приберіть зайве чи додайте потрібне, і аж тоді надсилайте.",
+    "issueRequestAddLine": "Додати позицію",
+    "issueRequestAddLineProduct": "Товар, якого немає в потребах",
     "issueRequestPrint": "Друк аркуша",
     "issueRequestWriteOffHint": "Збереження нічого не списує. Матеріал піде зі складу лише коли ви натиснете «Підтвердити видачу».",
     "issueRequestIssuedBy": "Видав: {name}"
