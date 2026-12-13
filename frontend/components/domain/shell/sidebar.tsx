@@ -27,6 +27,7 @@ import {
   CalendarClock,
   GraduationCap,
   X,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   Scissors,
@@ -210,7 +211,17 @@ function NavLink({
   collapsed,
   badgeCount = 0,
   nested = false,
-}: (typeof NAV_ITEMS)[number] & { collapsed: boolean; badgeCount?: number; nested?: boolean }) {
+  hasChildren = false,
+  expanded = false,
+  onActivate,
+}: (typeof NAV_ITEMS)[number] & {
+  collapsed: boolean;
+  badgeCount?: number;
+  nested?: boolean;
+  hasChildren?: boolean;
+  expanded?: boolean;
+  onActivate?: () => void;
+}) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const best = NAV_ITEMS.filter((item) => matchesPath(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0];
@@ -219,6 +230,10 @@ function NavLink({
   const link = (
     <Link
       href={href}
+      // Opening the submenu is the SAME click that opens the page — the
+      // parent is a real entry, not a folder, so it must never stop
+      // being navigable just because something hangs under it.
+      onClick={onActivate}
       className={cn(
         'relative flex items-center gap-3 rounded-md border-l-2 py-2 text-sm transition-colors',
         // Indented, smaller icon: a child reads as belonging to the line
@@ -233,6 +248,13 @@ function NavLink({
       <Icon className={cn('shrink-0', nested && !collapsed ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
       {!collapsed && <span className="truncate">{t(labelKey)}</span>}
       <NavBadge count={badgeCount} collapsed={collapsed} />
+      {/* Says there is something under this entry before it is opened. */}
+      {hasChildren && !collapsed && (
+        <ChevronDown
+          className={cn('ml-auto h-3.5 w-3.5 shrink-0 transition-transform', expanded ? '' : '-rotate-90')}
+          aria-hidden="true"
+        />
+      )}
     </Link>
   );
 
@@ -258,14 +280,26 @@ function NavLink({
  * Takes the ALREADY-FILTERED list, so whether a parent is present is a
  * question about this user's menu, not about NAV_ITEMS.
  */
-export function orderNavItems<T extends { labelKey: string; under?: string }>(visible: readonly T[]): Array<{ item: T; nested: boolean }> {
+export function orderNavItems<T extends { labelKey: string; under?: string }>(
+  visible: readonly T[],
+  /**
+   * Which parents are open (2026-12-13 — "щоб це підменю зявлялося
+   * тільки коли натискаємо на заявка комірнику"). A closed parent still
+   * appears, it just carries no children. Omit to keep everything open.
+   */
+  isExpanded: (parentLabelKey: string) => boolean = () => true,
+): Array<{ item: T; nested: boolean; hasChildren: boolean; expanded: boolean }> {
   return visible.flatMap((item) => {
     if (item.under) {
-      return visible.some((candidate) => candidate.labelKey === item.under) ? [] : [{ item, nested: false }];
+      return visible.some((candidate) => candidate.labelKey === item.under)
+        ? []
+        : [{ item, nested: false, hasChildren: false, expanded: false }];
     }
+    const children = visible.filter((child) => child.under === item.labelKey);
+    const expanded = children.length > 0 && isExpanded(item.labelKey);
     return [
-      { item, nested: false },
-      ...visible.filter((child) => child.under === item.labelKey).map((child) => ({ item: child, nested: true })),
+      { item, nested: false, hasChildren: children.length > 0, expanded },
+      ...(expanded ? children.map((child) => ({ item: child, nested: true, hasChildren: false, expanded: false })) : []),
     ];
   });
 }
@@ -292,16 +326,38 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const showsIncomingDocuments = visible.some((item) => 'badge' in item && item.badge === 'new-incoming-documents');
   const { data: newIncomingDocuments } = useNewIncomingDocumentCount(showsIncomingDocuments);
 
-  const ordered = orderNavItems(visible);
+  /*
+   * The submenu opens on the parent's own click (2026-12-13 — "щоб це
+   * підменю зявлялося тільки коли натискаємо на заявка комірнику"), and
+   * opens by itself whenever the page you are ON is one of the children
+   * — otherwise the entry for the current page would be missing from the
+   * menu, which is worse than one extra open row.
+   */
+  const [openParents, setOpenParents] = useState<string[]>([]);
+  const pathname = usePathname();
+  const ordered = orderNavItems(visible, (parentLabelKey) =>
+    openParents.includes(parentLabelKey) ||
+    visible.some((child) => 'under' in child && child.under === parentLabelKey && matchesPath(pathname, child.href)),
+  );
 
   return (
     <nav data-tour="sidebar-nav" className="flex-1 space-y-0.5 overflow-y-auto p-2">
-      {ordered.map(({ item, nested }) => (
+      {ordered.map(({ item, nested, hasChildren, expanded }) => (
         <NavLink
           key={`${item.href}:${item.labelKey}`}
           {...item}
           collapsed={collapsed}
           nested={nested}
+          hasChildren={hasChildren}
+          expanded={expanded}
+          onActivate={
+            hasChildren
+              ? () =>
+                  setOpenParents((prev) =>
+                    prev.includes(item.labelKey) ? prev.filter((key) => key !== item.labelKey) : [...prev, item.labelKey],
+                  )
+              : undefined
+          }
           badgeCount={
             'badge' in item && item.badge === 'open-issue-requests'
               ? (openIssueRequests?.count ?? 0)
