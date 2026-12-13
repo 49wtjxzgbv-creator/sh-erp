@@ -7,6 +7,7 @@ import {
   getMaterialIssueRequest,
   issueMaterialIssueRequest,
   listMaterialIssueRequests,
+  getOpenMaterialIssueRequestCount,
   saveMaterialIssuePicked,
   sendMaterialIssueRequest,
   addMaterialIssueLine,
@@ -101,5 +102,27 @@ export function useRemoveMaterialIssueLine(id: string) {
   return useMutation({
     mutationFn: (lineId: string) => removeMaterialIssueLine(id, lineId),
     onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+/**
+ * The sidebar badge (2026-12-13 — "в меню буде підсвічуватись кількість
+ * заявок поки вона не обробить і не видасть").
+ *
+ * Polled rather than pushed: there is no socket in this app, and a
+ * storekeeper finding out within a minute that a new заявка arrived is
+ * the thing being asked for — not instant delivery. Sharing the
+ * `material-issue-requests` key prefix means issuing something refreshes
+ * the badge through the same invalidation every other mutation here
+ * already does.
+ */
+export function useOpenMaterialIssueRequestCount(enabled: boolean) {
+  return useQuery({
+    queryKey: [ROOT, 'open-count'] as const,
+    queryFn: () => getOpenMaterialIssueRequestCount(),
+    enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 30_000,
   });
 }

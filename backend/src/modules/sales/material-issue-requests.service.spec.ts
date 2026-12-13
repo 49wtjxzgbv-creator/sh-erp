@@ -43,6 +43,7 @@ describe('MaterialIssueRequestsService', () => {
         },
         warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'wMain', isDefault: true }) },
         materialIssueRequest: {
+          count: jest.fn().mockResolvedValue(3),
           create: jest.fn().mockResolvedValue({ id: 'req1' }),
           findUnique: jest.fn().mockResolvedValue(requestWithLines()),
           findMany: jest.fn().mockResolvedValue([]),
@@ -449,6 +450,32 @@ describe('MaterialIssueRequestsService', () => {
       await service.removeLine(user, 'req1', 'l1');
 
       expect(prisma.tenant.materialIssueRequestLine.delete).toHaveBeenCalledWith({ where: { id: 'l1' } });
+    });
+  });
+
+
+  /**
+   * The badge the storekeeper sees in the menu. The only thing that can
+   * go wrong here is counting the wrong statuses, so that is what this
+   * pins down.
+   */
+  describe('openCount', () => {
+    it('counts everything still owed — new, being gathered, and half-issued', async () => {
+      const result = await service.openCount(user);
+
+      expect(result).toEqual({ count: 3 });
+      expect(prisma.tenant.materialIssueRequest.count).toHaveBeenCalledWith({
+        where: { status: { in: ['NEW', 'PICKING', 'PARTIALLY_ISSUED'] } },
+      });
+    });
+
+    it('never counts a draft, which the warehouse cannot even see, nor a finished or cancelled one', async () => {
+      await service.openCount(user);
+
+      const statuses = prisma.tenant.materialIssueRequest.count.mock.calls[0][0].where.status.in;
+      expect(statuses).not.toContain('DRAFT');
+      expect(statuses).not.toContain('ISSUED');
+      expect(statuses).not.toContain('CANCELLED');
     });
   });
 

@@ -208,6 +208,27 @@ export class MaterialIssueRequestsService {
     });
   }
 
+  /**
+   * How many заявки the warehouse still owes something on — the number
+   * the sidebar badges (2026-12-13 — "в меню буде підсвічуватись
+   * кількість заявок поки вона не обробить і не видасть").
+   *
+   * PICKING and PARTIALLY_ISSUED count exactly like NEW: a half-gathered
+   * sheet is still work in front of the storekeeper, and that is the
+   * question the badge answers. DRAFT never counts — the warehouse
+   * cannot see those at all — and ISSUED/CANCELLED are done.
+   *
+   * A dedicated count rather than the list: this runs on every screen,
+   * every minute, for every storekeeper, and it has no business pulling
+   * every document and its lines to end up with one integer.
+   */
+  async openCount(user: RequestUser): Promise<{ count: number }> {
+    const count = await this.prisma.tenant.materialIssueRequest.count({
+      where: { status: { in: ['NEW', 'PICKING', 'PARTIALLY_ISSUED'] } },
+    });
+    return { count };
+  }
+
   async findOne(user: RequestUser, id: string) {
     const request = await this.prisma.tenant.materialIssueRequest.findUnique({
       where: { id },

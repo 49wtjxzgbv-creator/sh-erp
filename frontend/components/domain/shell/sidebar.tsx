@@ -37,6 +37,7 @@ import {
 import { cn } from '@/lib/utils';
 import { useMobileNav } from '@/components/domain/shell/mobile-nav-context';
 import { useMyPermissions } from '@/lib/hooks/use-roles';
+import { useOpenMaterialIssueRequestCount } from '@/lib/hooks/use-material-issue-requests';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Logo } from '@/components/domain/shell/logo';
 
@@ -80,7 +81,7 @@ export const NAV_ITEMS = [
    * work: the list of what the shop is waiting for. Same route either
    * way, so nothing is duplicated except the way in.
    */
-  { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read' },
+  { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read', badge: 'open-issue-requests' },
   /*
    * Three more warehouse jobs with their own way in (2026-12-13 — "зроби
    * в комірника окремо в боковому меню також імпорт накладної та
@@ -136,7 +137,38 @@ function matchesPath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavLink({ href, labelKey, icon: Icon, collapsed }: (typeof NAV_ITEMS)[number] & { collapsed: boolean }) {
+/**
+ * «Заявки в цех» carries a count (2026-12-13 — "коли комірнику буде
+ * приходити заявка в цех то в меню буде підсвічуватись кількість заявок
+ * поки вона не обробить і не видасть").
+ *
+ * Everything still owed: new, being gathered, and half-issued alike —
+ * the badge clears only once a заявка is fully issued or cancelled. It
+ * is deliberately quiet when there is nothing: a permanent "0" trains
+ * people to stop looking at the number at all.
+ */
+function NavBadge({ count, collapsed }: { count: number; collapsed: boolean }) {
+  if (count <= 0) return null;
+
+  if (collapsed) {
+    // No room for digits next to a centred icon — a dot says "something
+    // is waiting", and the tooltip carries the number.
+    return <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />;
+  }
+  return (
+    <span className="ml-auto shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums">
+      {count}
+    </span>
+  );
+}
+
+function NavLink({
+  href,
+  labelKey,
+  icon: Icon,
+  collapsed,
+  badgeCount = 0,
+}: (typeof NAV_ITEMS)[number] & { collapsed: boolean; badgeCount?: number }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const best = NAV_ITEMS.filter((item) => matchesPath(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0];
@@ -146,7 +178,7 @@ function NavLink({ href, labelKey, icon: Icon, collapsed }: (typeof NAV_ITEMS)[n
     <Link
       href={href}
       className={cn(
-        'flex items-center gap-3 rounded-md border-l-2 py-2 text-sm transition-colors',
+        'relative flex items-center gap-3 rounded-md border-l-2 py-2 text-sm transition-colors',
         collapsed ? 'justify-center border-l-0 px-0' : 'pl-[10px] pr-3',
         active
           ? 'border-primary bg-secondary/70 font-medium text-foreground'
@@ -155,6 +187,7 @@ function NavLink({ href, labelKey, icon: Icon, collapsed }: (typeof NAV_ITEMS)[n
     >
       <Icon className="h-4 w-4 shrink-0" />
       {!collapsed && <span className="truncate">{t(labelKey)}</span>}
+      <NavBadge count={badgeCount} collapsed={collapsed} />
     </Link>
   );
 
@@ -163,7 +196,10 @@ function NavLink({ href, labelKey, icon: Icon, collapsed }: (typeof NAV_ITEMS)[n
   return (
     <Tooltip>
       <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{t(labelKey)}</TooltipContent>
+      <TooltipContent side="right">
+        {t(labelKey)}
+        {badgeCount > 0 ? ` · ${badgeCount}` : ''}
+      </TooltipContent>
     </Tooltip>
   );
 }
@@ -180,10 +216,19 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
     if ('permissionAnyOf' in item) return item.permissionAnyOf.some((k) => granted.has(k));
     return true;
   });
+  // Only asked for by somebody who can actually see заявки — the hook
+  // stays disabled for everyone else rather than 403ing once a minute.
+  const { data: openIssueRequests } = useOpenMaterialIssueRequestCount(granted.has('stock:read'));
+
   return (
     <nav data-tour="sidebar-nav" className="flex-1 space-y-0.5 overflow-y-auto p-2">
       {visible.map((item) => (
-        <NavLink key={item.href} {...item} collapsed={collapsed} />
+        <NavLink
+          key={item.href}
+          {...item}
+          collapsed={collapsed}
+          badgeCount={'badge' in item && item.badge === 'open-issue-requests' ? (openIssueRequests?.count ?? 0) : 0}
+        />
       ))}
     </nav>
   );

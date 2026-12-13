@@ -26,6 +26,18 @@ export class MaterialIssueRequestsController {
     return this.service.list(user, { status, customerOrderId });
   }
 
+  /**
+   * Declared BEFORE `@Get(':id')` on purpose: Nest matches routes in
+   * declaration order, so the other way round "open-count" arrives as an
+   * id and 404s.
+   */
+  @Get('open-count')
+  @RequirePermissions('stock:read')
+  @ApiOperation({ summary: 'Скільки заявок ще не видано — для позначки в меню комірника.' })
+  async openCount(@CurrentUser() user: RequestUser) {
+    return this.service.openCount(user);
+  }
+
   @Get(':id')
   @RequirePermissions('stock:read')
   @ApiOperation({ summary: 'Одна заявка з рядками, залишком на складі по кожному та одиницями.' })

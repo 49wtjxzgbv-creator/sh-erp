@@ -109,3 +109,8 @@ export function addMaterialIssueLine(id: string, line: { productId: string; requ
 export function removeMaterialIssueLine(id: string, lineId: string) {
   return apiClient.delete<MaterialIssueRequestDetail>(`material-issue-requests/${id}/lines/${lineId}`);
 }
+
+/** Скільки заявок ще не видано — для позначки в меню. One integer, deliberately not the list. */
+export function getOpenMaterialIssueRequestCount() {
+  return apiClient.get<{ count: number }>('material-issue-requests/open-count');
+}
