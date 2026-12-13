@@ -118,7 +118,19 @@ export const NAV_ITEMS = [
    * carries the other's shortcut.
    */
   { href: '/inventory/incoming-documents', labelKey: 'incomingDocuments', icon: Inbox, permission: 'stock:read', badge: 'new-incoming-documents', hideIfAnyOf: ['purchase-orders:manage'] },
-  { href: '/inventory/incoming-documents', labelKey: 'incomingDocumentsForStorekeeper', icon: Inbox, permission: 'purchase-orders:manage' },
+  /*
+   * For whoever runs the orders this hangs UNDER «Заявка комірнику»
+   * (2026-12-13 — "зроби в адміністратора накладні комірнику як підменю
+   * до заявка комірнику"): both entries are the same errand — handing
+   * the warehouse something to act on — so one of them is the heading
+   * and the other sits beneath it, rather than two flat lines competing
+   * in a long menu. `under` carries the parent's labelKey, not its href:
+   * the two storekeeper/admin variants of a screen share an href.
+   *
+   * For the storekeeper it stays a top-level entry of its own (above):
+   * there the two lists are separate daily jobs, not one errand.
+   */
+  { href: '/inventory/incoming-documents', labelKey: 'incomingDocumentsForStorekeeper', icon: Inbox, permission: 'purchase-orders:manage', under: 'issueRequestForStorekeeper' },
   { href: '/inventory/receive', labelKey: 'receiveStock', icon: PackagePlus, permission: 'stock:adjust', hideIfAnyOf: ['customer-orders:manage'] },
   { href: '/inventory/sessions', labelKey: 'inventorySessions', icon: ListChecks, permission: 'inventory-sessions:manage', hideIfAnyOf: ['customer-orders:manage'] },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
@@ -197,7 +209,8 @@ function NavLink({
   icon: Icon,
   collapsed,
   badgeCount = 0,
-}: (typeof NAV_ITEMS)[number] & { collapsed: boolean; badgeCount?: number }) {
+  nested = false,
+}: (typeof NAV_ITEMS)[number] & { collapsed: boolean; badgeCount?: number; nested?: boolean }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const best = NAV_ITEMS.filter((item) => matchesPath(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0];
@@ -208,13 +221,16 @@ function NavLink({
       href={href}
       className={cn(
         'relative flex items-center gap-3 rounded-md border-l-2 py-2 text-sm transition-colors',
-        collapsed ? 'justify-center border-l-0 px-0' : 'pl-[10px] pr-3',
+        // Indented, smaller icon: a child reads as belonging to the line
+        // above it. Collapsed there is no room to indent anything — the
+        // icons stand alone, so a child renders exactly like a parent.
+        collapsed ? 'justify-center border-l-0 px-0' : nested ? 'pl-7 pr-3' : 'pl-[10px] pr-3',
         active
           ? 'border-primary bg-secondary/70 font-medium text-foreground'
           : 'border-transparent text-muted-foreground hover:bg-secondary/50 hover:text-foreground',
       )}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className={cn('shrink-0', nested && !collapsed ? 'h-3.5 w-3.5' : 'h-4 w-4')} />
       {!collapsed && <span className="truncate">{t(labelKey)}</span>}
       <NavBadge count={badgeCount} collapsed={collapsed} />
     </Link>
@@ -231,6 +247,27 @@ function NavLink({
       </TooltipContent>
     </Tooltip>
   );
+}
+
+/**
+ * Flattens the one level of nesting `under` declares: each child is
+ * emitted straight after its parent, indented. A child whose parent is
+ * NOT in this menu stays where it was declared, at top level — losing the
+ * indentation is right, losing the entry would not be.
+ *
+ * Takes the ALREADY-FILTERED list, so whether a parent is present is a
+ * question about this user's menu, not about NAV_ITEMS.
+ */
+export function orderNavItems<T extends { labelKey: string; under?: string }>(visible: readonly T[]): Array<{ item: T; nested: boolean }> {
+  return visible.flatMap((item) => {
+    if (item.under) {
+      return visible.some((candidate) => candidate.labelKey === item.under) ? [] : [{ item, nested: false }];
+    }
+    return [
+      { item, nested: false },
+      ...visible.filter((child) => child.under === item.labelKey).map((child) => ({ item: child, nested: true })),
+    ];
+  });
 }
 
 function SidebarNav({ collapsed }: { collapsed: boolean }) {
@@ -255,13 +292,16 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const showsIncomingDocuments = visible.some((item) => 'badge' in item && item.badge === 'new-incoming-documents');
   const { data: newIncomingDocuments } = useNewIncomingDocumentCount(showsIncomingDocuments);
 
+  const ordered = orderNavItems(visible);
+
   return (
     <nav data-tour="sidebar-nav" className="flex-1 space-y-0.5 overflow-y-auto p-2">
-      {visible.map((item) => (
+      {ordered.map(({ item, nested }) => (
         <NavLink
           key={`${item.href}:${item.labelKey}`}
           {...item}
           collapsed={collapsed}
+          nested={nested}
           badgeCount={
             'badge' in item && item.badge === 'open-issue-requests'
               ? (openIssueRequests?.count ?? 0)
