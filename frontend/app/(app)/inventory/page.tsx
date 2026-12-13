@@ -10,7 +10,7 @@ import { ArrowLeftRight, FileUp, PackagePlus, Plus } from 'lucide-react';
 import { useStockLevels, useWarehouses, useRecordStockMovement } from '@/lib/hooks/use-inventory';
 import { useProductsByIds } from '@/lib/hooks/use-catalog';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
-import { updateProduct } from '@/lib/api-client/catalog';
+import { updateProduct, type Product } from '@/lib/api-client/catalog';
 import { useApiErrorMessage } from '@/lib/api-error-message';
 import type { WarehouseStock } from '@/lib/api-client/inventory';
 import { DataTable } from '@/components/domain/data-table/data-table';
@@ -22,6 +22,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { RecordMovementDialog } from '@/components/domain/inventory/record-movement-dialog';
 import { ReceiveStockDialog } from '@/components/domain/inventory/receive-stock-dialog';
 import { MoveStockDialog } from '@/components/domain/inventory/move-stock-dialog';
+import { ALL, NONE, FacetFilter, matchesFacet, type FacetOption } from '@/components/domain/inventory/facet-filter';
 import { ReservationBreakdownPopover } from '@/components/domain/inventory/reservation-breakdown-popover';
 import { ShortageBreakdownPopover } from '@/components/domain/inventory/shortage-breakdown-popover';
 import { LearnThisButton } from '@/components/domain/training/learn-this-button';
@@ -36,17 +37,51 @@ import { cn } from '@/lib/utils';
 const HIDDEN_COLUMNS_KEY = 'sh-erp-inventory-hidden-columns-v1';
 
 /**
- * Sentinels for the Категорія/Товарна група selects. A Select item cannot
- * carry an empty value, and "not filtered" and "filtered to the products
- * with nothing filled in" are two different things that both need one.
+ * Counts every value of one facet over the rows that already pass the
+ * search box and the OTHER facet — the ordinary faceted-filter
+ * behaviour: the numbers say what you would actually get if you pressed
+ * that chip, not how big the catalogue is.
  */
-const ALL = '__all__';
-const NONE = '__none__';
+function buildFacetOptions(
+  rows: WarehouseStock[],
+  productsById: Map<string, Product> | undefined,
+  own: (p: Product) => string | null | undefined,
+  other: (p: Product) => string | null | undefined,
+  otherSelected: string,
+  selected: string,
+  labels: { all: string; none: string },
+): FacetOption[] {
+  const counts = new Map<string, number>();
+  let total = 0;
+  for (const row of rows) {
+    const p = productsById?.get(row.productId);
+    if (!p || !matchesFacet(other(p), otherSelected)) continue;
+    const key = own(p)?.trim() || NONE;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    total += 1;
+  }
 
-function matchesFacet(value: string | null | undefined, selected: string): boolean {
-  if (selected === ALL) return true;
-  const own = value?.trim() ?? '';
-  return selected === NONE ? own === '' : own === selected;
+  const named = Array.from(counts.entries())
+    .filter(([key]) => key !== NONE)
+    .sort((a, b) => a[0].localeCompare(b[0], 'uk'));
+  // Nothing filled in anywhere — there is nothing to filter BY, so the
+  // whole control stays off the screen rather than offering one option.
+  if (named.length === 0) return [];
+
+  const options: FacetOption[] = [
+    { value: ALL, label: labels.all, count: total },
+    ...named.map(([value, count]) => ({ value, label: value, count })),
+  ];
+  const none = counts.get(NONE) ?? 0;
+  if (none > 0) options.push({ value: NONE, label: labels.none, count: none });
+
+  // The active value must always be visible even once the other facet
+  // narrowed it down to zero rows — otherwise the table goes empty with
+  // no pressed chip anywhere to explain why, and no way back.
+  if (!options.some((o) => o.value === selected)) {
+    options.push({ value: selected, label: selected === NONE ? labels.none : selected, count: 0 });
+  }
+  return options;
 }
 
 function loadHiddenColumns(): Set<string> {
@@ -88,6 +123,8 @@ export default function StockLevelsPage() {
       { id: 'article', label: tCatalog('article') },
       { id: 'name', label: tCatalog('name') },
       { id: 'cell', label: tCatalog('cell') },
+      { id: 'category', label: tCatalog('category') },
+      { id: 'productGroup', label: tCatalog('productGroup') },
       { id: 'warehouseId', label: t('warehouse') },
       { id: 'qty', label: t('qty') },
       { id: 'reservedQty', label: t('reservedQty') },
@@ -147,33 +184,46 @@ export default function StockLevelsPage() {
    * group, so "show me the ones nobody filled in" is the filter most
    * likely to get used first.
    */
-  const { categories, productGroups } = useMemo(() => {
-    const cats = new Set<string>();
-    const groups = new Set<string>();
-    for (const productId of productIds) {
-      const p = productsById?.get(productId);
-      if (p?.category?.trim()) cats.add(p.category.trim());
-      if (p?.productGroup?.trim()) groups.add(p.productGroup.trim());
-    }
-    const byName = (a: string, b: string) => a.localeCompare(b, 'uk');
-    return { categories: Array.from(cats).sort(byName), productGroups: Array.from(groups).sort(byName) };
-  }, [productIds, productsById]);
-
-  // Client-side, same reason `levels` is resolved against Product client-side
-  // above: GET /stock/levels has no Product join to filter by name/article
-  // server-side against.
-  const filteredLevels = useMemo(() => {
+  /*
+   * Rows matching the search box alone — the base both facet counts are
+   * measured against (the warehouse filter is already applied
+   * server-side, by the query).
+   */
+  const searchedLevels = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q && category === ALL && productGroup === ALL) return levels ?? [];
+    if (!q) return levels ?? [];
     return (levels ?? []).filter((l) => {
       const p = productsById?.get(l.productId);
-      if (!p) return false;
-      if (q && !(p.article.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))) return false;
-      if (!matchesFacet(p.category, category)) return false;
-      if (!matchesFacet(p.productGroup, productGroup)) return false;
-      return true;
+      return Boolean(p && (p.article.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)));
     });
-  }, [levels, productsById, search, category, productGroup]);
+  }, [levels, productsById, search]);
+
+  const categoryOptions = useMemo(
+    () =>
+      buildFacetOptions(searchedLevels, productsById, (p) => p.category, (p) => p.productGroup, productGroup, category, {
+        all: t('allCategories'),
+        none: t('withoutCategory'),
+      }),
+    [searchedLevels, productsById, productGroup, category, t],
+  );
+
+  const productGroupOptions = useMemo(
+    () =>
+      buildFacetOptions(searchedLevels, productsById, (p) => p.productGroup, (p) => p.category, category, productGroup, {
+        all: t('allProductGroups'),
+        none: t('withoutProductGroup'),
+      }),
+    [searchedLevels, productsById, category, productGroup, t],
+  );
+
+  const filteredLevels = useMemo(() => {
+    if (category === ALL && productGroup === ALL) return searchedLevels;
+    return searchedLevels.filter((l) => {
+      const p = productsById?.get(l.productId);
+      if (!p) return false;
+      return matchesFacet(p.category, category) && matchesFacet(p.productGroup, productGroup);
+    });
+  }, [searchedLevels, productsById, category, productGroup]);
 
   // `cell` ("Комірка" — bin/shelf location) lives on `Product`, not per
   // warehouse (schema.prisma), so editing it here is a plain
@@ -271,6 +321,54 @@ export default function StockLevelsPage() {
           );
         },
       },
+      /*
+       * Visible columns, not just filters: the point of "відфільтрувати по
+       * категорії" is lost if a row never shows which category it is in.
+       * Clicking the value filters by it — the fastest way to say "show me
+       * the rest of these", and it needs no explaining.
+       */
+      {
+        id: 'category',
+        accessorFn: (row) => row.productId,
+        header: tCatalog('category'),
+        cell: ({ getValue }) => {
+          const value = productsById?.get(getValue() as string)?.category?.trim();
+          if (!value) return <span className="text-muted-foreground">—</span>;
+          return (
+            <button
+              type="button"
+              className="text-left underline-offset-2 hover:underline"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCategory(value);
+              }}
+            >
+              {value}
+            </button>
+          );
+        },
+      },
+      {
+        id: 'productGroup',
+        accessorFn: (row) => row.productId,
+        header: tCatalog('productGroup'),
+        cell: ({ getValue }) => {
+          const value = productsById?.get(getValue() as string)?.productGroup?.trim();
+          if (!value) return <span className="text-muted-foreground">—</span>;
+          return (
+            <button
+              type="button"
+              className="text-left underline-offset-2 hover:underline"
+              onClick={(e) => {
+                e.stopPropagation();
+                setProductGroup(value);
+              }}
+            >
+              {value}
+            </button>
+          );
+        },
+      },
       {
         accessorKey: 'warehouseId',
         header: t('warehouse'),
@@ -356,40 +454,6 @@ export default function StockLevelsPage() {
               ))}
             </SelectContent>
           </Select>
-          {/* Hidden outright when the catalogue has no values to offer —
-              an empty dropdown is worse than no dropdown. */}
-          {categories.length > 0 && (
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="max-w-xs">
-                <SelectValue placeholder={tCatalog('category')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t('allCategories')}</SelectItem>
-                <SelectItem value={NONE}>{t('withoutCategory')}</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          {productGroups.length > 0 && (
-            <Select value={productGroup} onValueChange={setProductGroup}>
-              <SelectTrigger className="max-w-xs">
-                <SelectValue placeholder={tCatalog('productGroup')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>{t('allProductGroups')}</SelectItem>
-                <SelectItem value={NONE}>{t('withoutProductGroup')}</SelectItem>
-                {productGroups.map((g) => (
-                  <SelectItem key={g} value={g}>
-                    {g}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
           <ColumnVisibilityMenu columns={columnOptions} hidden={hiddenColumns} onToggle={toggleColumn} />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -418,6 +482,14 @@ export default function StockLevelsPage() {
           )}
         </div>
       </div>
+
+      {/* Own line, directly above the table it filters. */}
+      {(categoryOptions.length > 0 || productGroupOptions.length > 0) && (
+        <div className="space-y-1.5">
+          <FacetFilter label={tCatalog('category')} options={categoryOptions} value={category} onChange={setCategory} />
+          <FacetFilter label={tCatalog('productGroup')} options={productGroupOptions} value={productGroup} onChange={setProductGroup} />
+        </div>
+      )}
 
       {rowError && <p className="text-sm text-destructive">{rowError}</p>}
 
