@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useHasPermission, useMyPermissions } from '@/lib/hooks/use-roles';
+import { useHasAnyPermission, useHasPermission, useMyPermissions } from '@/lib/hooks/use-roles';
 import { LoadingBlock } from '@/components/ui/loading-block';
 
 /**
@@ -18,16 +18,21 @@ import { LoadingBlock } from '@/components/ui/loading-block';
  */
 export function RequirePermission({
   permission,
+  anyOf = false,
   redirectTo,
   children,
 }: {
   permission: string | string[];
+  /** Treat the list as ANY-of instead of the default all-of — for a route two roles reach by two different rights. */
+  anyOf?: boolean;
   redirectTo: string;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const keys = Array.isArray(permission) ? permission : [permission];
-  const allowed = useHasPermission(...keys);
+  const hasAll = useHasPermission(...keys);
+  const hasAny = useHasAnyPermission(...keys);
+  const allowed = anyOf ? hasAny : hasAll;
   const { isSuccess } = useMyPermissions();
 
   useEffect(() => {

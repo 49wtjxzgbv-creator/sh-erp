@@ -56,6 +56,7 @@ export default function MaterialIssueRequestPage() {
   const cancel = useCancelMaterialIssueRequest(params.id);
   const canIssue = useHasPermission('stock:adjust');
   const canCancel = useHasPermission('customer-orders:manage');
+  const canReadOrders = useHasPermission('customer-orders:read');
   // Forming the document and sending it are the same right — see the
   // controller. The draft belongs to whoever runs the order, not to the
   // warehouse, which cannot even see it yet.
@@ -178,9 +179,20 @@ export default function MaterialIssueRequestPage() {
           <p className="text-sm text-muted-foreground">
             {request.customerOrder ? (
               <>
-                <Link className="underline" href={`/sales/${request.customerOrder.id}`}>
-                  {request.customerOrder.orderNumber}
-                </Link>
+                {/*
+                  * A link only for whoever may actually open it (audit,
+                  * 2026-12-13): the storekeeper has no `customer-orders:read`,
+                  * so for her this used to be a dead end — the order page
+                  * loads, the API says 403, and she is left on an error with
+                  * no way back to her own sheet.
+                  */}
+                {canReadOrders ? (
+                  <Link className="underline" href={`/sales/${request.customerOrder.id}`}>
+                    {request.customerOrder.orderNumber}
+                  </Link>
+                ) : (
+                  <span>{request.customerOrder.orderNumber}</span>
+                )}
                 {request.customerOrder.clientName ? ` · ${request.customerOrder.clientName}` : ''}
               </>
             ) : (

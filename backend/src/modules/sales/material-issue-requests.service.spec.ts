@@ -50,6 +50,15 @@ describe('MaterialIssueRequestsService', () => {
           ]),
         },
         warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'wMain', isDefault: true }) },
+        // The shelf the issue will actually debit — see
+        // issuableStockByProduct. p1 has 10 there even though Product.qty
+        // (the all-warehouse total) says 100.
+        warehouseStock: {
+          findMany: jest.fn().mockResolvedValue([
+            { productId: 'p1', qty: 10 },
+            { productId: 'p2', qty: 0 },
+          ]),
+        },
         materialIssueRequest: {
           count: jest.fn().mockResolvedValue(3),
           create: jest.fn().mockResolvedValue({ id: 'req1' }),
@@ -560,12 +569,40 @@ describe('MaterialIssueRequestsService', () => {
 
       expect(prisma.tenant.materialIssueRequest.create).not.toHaveBeenCalled();
       expect(preview.lines).toEqual([
-        expect.objectContaining({ productId: 'p1', article: '0013', category: 'комплектуючі', productGroup: 'метиз', supplierName: 'Кріпмаркет', stockQty: 100 }),
+        // stockQty 10, not Product.qty's 100 — see the test below.
+        expect.objectContaining({ productId: 'p1', article: '0013', category: 'комплектуючі', productGroup: 'метиз', supplierName: 'Кріпмаркет', stockQty: 10 }),
         expect.objectContaining({ productId: 'p2', article: '0020', category: null, supplierName: null }),
       ]);
       expect(preview.categories).toEqual(['комплектуючі']);
       expect(preview.productGroups).toEqual(['метиз']);
       expect(preview.suppliers).toEqual(['Кріпмаркет']);
+    });
+
+    /**
+     * Audit finding, 2026-12-13. `issue()` debits the DEFAULT warehouse,
+     * but the line used to show `Product.qty` — the total across every
+     * warehouse. On production 5 of 252 stock rows live on a second
+     * warehouse, so for those the sheet promised material the movement
+     * would then take from a shelf that does not have it, driving the
+     * default warehouse negative (applyMovement increments, it has no
+     * floor at zero). The number and the button must agree.
+     */
+    it('shows what is on the shelf the issue will debit, not the company-wide total', async () => {
+      const preview = await service.previewForOrder(user, 'ord1');
+
+      expect(prisma.tenant.warehouseStock.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ warehouseId: 'wMain' }) }),
+      );
+      expect(preview.lines.find((l) => l.productId === 'p1')?.stockQty).toBe(10);
+      expect(preview.lines.find((l) => l.productId === 'p2')?.stockQty).toBe(0);
+    });
+
+    it('falls back to the company-wide total when no default warehouse is configured — issuing refuses later, with its own error', async () => {
+      prisma.tenant.warehouse.findFirst.mockResolvedValueOnce(null);
+
+      const preview = await service.previewForOrder(user, 'ord1');
+
+      expect(preview.lines.find((l) => l.productId === 'p1')?.stockQty).toBe(100);
     });
 
     it('forms the document from the chosen products only', async () => {

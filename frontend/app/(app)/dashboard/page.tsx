@@ -17,6 +17,8 @@ import { PrintArea, PrintDocumentHeader, PrintButton, PreviewButton } from '@/co
 import { OperationsTimelineSection, OperationsTimelineLegend } from '@/components/domain/dashboard/operations-timeline';
 import { OnboardingChecklist } from '@/components/domain/dashboard/onboarding-checklist';
 import { RequirePermission } from '@/components/domain/auth/require-permission';
+import { WarehouseDashboard } from '@/components/domain/dashboard/warehouse-dashboard';
+import { useHasPermission } from '@/lib/hooks/use-roles';
 import { PlannerOrdersTimelineView } from '@/components/domain/planner/planner-orders-timeline';
 import { PlannerOrdersPrintTable, PlannerOrdersPrintLegend } from '@/components/domain/planner/planner-orders-print';
 import type { TimelineStage } from '@/lib/api-client/dashboard';
@@ -274,9 +276,18 @@ function DashboardContent() {
 }
 
 export default function DashboardPage() {
+  const isManager = useHasPermission('reports:read');
+
   return (
-    <RequirePermission permission="reports:read" redirectTo="/inventory">
-      <DashboardContent />
+    <RequirePermission anyOf permission={['reports:read', 'stock:read']} redirectTo="/inventory">
+      {/*
+        * Same route, two faces (2026-12-13). The company-wide summary is a
+        * manager's view and stays behind `reports:read`; the warehouse
+        * gets its own landing page instead of being bounced to Склад with
+        * no starting point at all. Whoever holds both sees the manager's
+        * one — it is the broader view, and Склад is one click away.
+        */}
+      {isManager ? <DashboardContent /> : <WarehouseDashboard />}
     </RequirePermission>
   );
 }

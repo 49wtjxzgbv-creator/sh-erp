@@ -27,6 +27,10 @@ const TABS = [
   { href: '/inventory/warehouses', labelKey: 'warehouses', permission: 'warehouses:manage' },
   { href: '/inventory/remnants', labelKey: 'remnantsTab', permission: 'cutting:read' },
   { href: '/inventory/issue-requests', labelKey: 'issueRequestsTab', permission: 'stock:read' },
+  // Added 2026-12-13 by the storekeeper audit: the page lives under
+  // /inventory, so this layout already wrapped it — without its own tab
+  // the bar highlighted «Залишки» while you stood on Вхідні документи.
+  { href: '/inventory/incoming-documents', labelKey: 'incomingDocumentsTitle', permission: 'stock:read' },
   { href: '/inventory/sessions', labelKey: 'sessions', permission: 'inventory-sessions:manage' },
   { href: '/inventory/expected', labelKey: 'expectedFromSupplier', permission: 'purchase-orders:read' },
 ] as const;

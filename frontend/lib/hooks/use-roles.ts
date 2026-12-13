@@ -70,6 +70,21 @@ export function useHasPermission(...keys: string[]): boolean {
   }, [data, keys]);
 }
 
+/**
+ * ANY of the keys, unlike `useHasPermission`'s all-of. For a screen that
+ * two different roles reach through two different rights — /dashboard is
+ * the manager's summary on `reports:read` and the warehouse's worklist on
+ * `stock:read`.
+ */
+export function useHasAnyPermission(...keys: string[]): boolean {
+  const { data } = useMyPermissions();
+  return useMemo(() => {
+    if (!data) return false;
+    const granted = new Set(data.permissionKeys);
+    return keys.some((k) => granted.has(k));
+  }, [data, keys]);
+}
+
 export function useCreateRole() {
   const qc = useQueryClient();
   return useMutation({

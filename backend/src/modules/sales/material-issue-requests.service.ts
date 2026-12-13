@@ -138,6 +138,9 @@ export class MaterialIssueRequestsService {
       },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
+    // Same "what can actually go out" number the заявка itself shows —
+    // see issuableStockByProduct.
+    const onHand = await this.issuableStockByProduct([...required.keys()]);
 
     return [...required.entries()]
       .map(([productId, requiredQty]) => ({ productId, outstanding: requiredQty - (alreadyIssued.get(productId) ?? 0) }))
@@ -153,7 +156,7 @@ export class MaterialIssueRequestsService {
           category: product?.category?.trim() || null,
           productGroup: product?.productGroup?.trim() || null,
           supplierName: supplier?.supplier.name ?? null,
-          stockQty: Number(product?.qty ?? 0),
+          stockQty: onHand.get(line.productId) ?? 0,
           unit: product?.unit?.name ?? null,
         };
       })
@@ -373,11 +376,13 @@ export class MaterialIssueRequestsService {
     // deciding what can actually go, and "скільки є" is the one number
     // that question needs.
     const lines = request.lines as Array<{ productId: string; requiredQty: unknown; issuedQty: unknown; [k: string]: unknown }>;
+    const productIds = lines.map((l) => l.productId);
     const products = await this.prisma.tenant.product.findMany({
-      where: { id: { in: lines.map((l) => l.productId) } },
+      where: { id: { in: productIds } },
       select: { id: true, qty: true, unit: { select: { name: true } } },
     });
     const stockById = new Map(products.map((p) => [p.id, p]));
+    const onHandById = await this.issuableStockByProduct(productIds);
 
     return {
       id: request.id,
@@ -398,7 +403,7 @@ export class MaterialIssueRequestsService {
         pickedQty: Number(line.pickedQty),
         issuedQty: Number(line.issuedQty),
         note: (line.note as string | null) ?? null,
-        stockQty: Number(stockById.get(line.productId)?.qty ?? 0),
+        stockQty: onHandById.get(line.productId) ?? 0,
         unit: stockById.get(line.productId)?.unit?.name ?? null,
       })),
     };
@@ -649,6 +654,39 @@ export class MaterialIssueRequestsService {
     if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
     await this.prisma.tenant.materialIssueRequest.update({ where: { id }, data: { status: 'CANCELLED' } });
     return this.findOne(user, id);
+  }
+
+  /**
+   * Скільки є САМЕ ТАМ, звідки видача спише (2026-12-13 audit).
+   *
+   * The line used to show `Product.qty`, which is the denormalized total
+   * across every warehouse, while `issue()` debits the default one. On
+   * production that is 247 rows on «Основний склад» and 5 on «Склад
+   * інструментів» — so for those five the sheet promised stock that the
+   * movement would then take from a shelf that does not have it, driving
+   * the default warehouse negative (applyMovement increments, it does not
+   * guard). Showing the issuable quantity makes the number and the button
+   * agree.
+   *
+   * No default warehouse configured: fall back to the company-wide total
+   * rather than showing zeroes everywhere — issuing will refuse with its
+   * own clear error long before anything moves.
+   */
+  private async issuableStockByProduct(productIds: string[]): Promise<Map<string, number>> {
+    if (productIds.length === 0) return new Map();
+    const warehouse = await this.prisma.tenant.warehouse.findFirst({ where: { isDefault: true, deletedAt: null } });
+    if (!warehouse) {
+      const products = await this.prisma.tenant.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, qty: true },
+      });
+      return new Map(products.map((p) => [p.id, Number(p.qty ?? 0)]));
+    }
+    const rows = await this.prisma.tenant.warehouseStock.findMany({
+      where: { warehouseId: warehouse.id, productId: { in: productIds } },
+      select: { productId: true, qty: true },
+    });
+    return new Map(rows.map((row) => [row.productId, Number(row.qty)]));
   }
 
   private async resolveDefaultWarehouseId(): Promise<string> {

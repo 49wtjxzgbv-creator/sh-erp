@@ -69,7 +69,14 @@ export const NAV_ITEMS = [
   // A company-wide summary (counts, low stock, open orders) — a manager's
   // view, not a warehouse one. `/dashboard` itself bounces a role without
   // this key to Склад, so nobody lands on a page they cannot navigate to.
-  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, permission: 'reports:read' },
+  /*
+   * Two audiences on one route (2026-12-13): the manager's company-wide
+   * summary on `reports:read`, the warehouse's own worklist on
+   * `stock:read` (components/domain/dashboard/warehouse-dashboard.tsx).
+   * Before this the storekeeper had no landing page at all — login
+   * bounced her straight into Склад.
+   */
+  { href: '/dashboard', labelKey: 'dashboard', icon: LayoutDashboard, permissionAnyOf: ['reports:read', 'stock:read'] },
   // Lists customer orders (ProductionPlanOrdersList -> useCustomerOrders).
   { href: '/production-plan', labelKey: 'productionPlan', icon: ClipboardCheck, permission: 'customer-orders:read' },
   { href: '/planner', labelKey: 'planner', icon: CalendarClock, permission: 'planner:read' },
