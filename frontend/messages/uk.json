@@ -295,7 +295,12 @@
     "labelsScaleHint": "друкуйте без масштабування (100%), поля — стандартні",
     "labelCopies": "Кількість етикеток",
     "labelWithPhoto": "Фото на етикетці",
-    "labelWithQr": "QR-код на етикетці"
+    "labelWithQr": "QR-код на етикетці",
+    "priceHistoryTitle": "Історія німецьких цін",
+    "priceHistoryDescription": "Кожна зміна ціни «з ПДВ» або «без ПДВ» — коли, ким і з чого на що. Поточна ціна лишається у полях вище.",
+    "priceHistorySourceImport": "Імпорт",
+    "priceHistoryNoPrice": "не було",
+    "priceHistoryCleared": "очищено"
   },
   "settings": {
     "title": "Налаштування компанії",

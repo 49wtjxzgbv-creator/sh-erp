@@ -294,7 +294,12 @@
     "labelsScaleHint": "print at 100% scale with default margins",
     "labelCopies": "Number of labels",
     "labelWithPhoto": "Photo on the label",
-    "labelWithQr": "QR code on the label"
+    "labelWithQr": "QR code on the label",
+    "priceHistoryTitle": "German price history",
+    "priceHistoryDescription": "Every change of the «with VAT» or «without VAT» price — when, by whom, and from what to what. The current price stays in the fields above.",
+    "priceHistorySourceImport": "Import",
+    "priceHistoryNoPrice": "not set",
+    "priceHistoryCleared": "cleared"
   },
   "settings": {
     "title": "Company settings",

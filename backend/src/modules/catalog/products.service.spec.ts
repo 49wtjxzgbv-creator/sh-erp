@@ -19,6 +19,7 @@ describe('ProductsService', () => {
   let service: ProductsService;
   let prisma: any;
   let audit: any;
+  let priceHistory: any;
   const user = { userId: 'u1', companyId: 'c1', email: 'a@b.com', roleId: 'r1' };
 
   beforeEach(() => {
@@ -41,7 +42,8 @@ describe('ProductsService', () => {
     };
     audit = { record: jest.fn() };
     const exchangeRatesService: any = { convert: jest.fn((amount: number) => Promise.resolve(amount)), getBaseCurrency: jest.fn().mockResolvedValue('EUR') };
-    service = new ProductsService(prisma, audit, exchangeRatesService);
+    priceHistory = { record: jest.fn(), list: jest.fn() };
+    service = new ProductsService(prisma, audit, exchangeRatesService, priceHistory);
   });
 
   it('create() persists the product and logs an audit event with the created row as `after`', async () => {

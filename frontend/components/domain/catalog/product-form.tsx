@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EntityPhotoField } from '@/components/domain/files/entity-photo-field';
 import { PendingPhotoField } from '@/components/domain/files/pending-photo-field';
 import { EntityDocumentsField, isGlbFile } from '@/components/domain/files/entity-documents-field';
+import { ProductPriceHistory } from './product-price-history';
 import { EntitySuppliersEditor } from '@/components/domain/procurement/entity-suppliers-editor';
 import { dataUrlToFile } from '@/components/domain/bom/use-create-product-from-part';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
@@ -682,6 +683,9 @@ export function ProductForm({
           </CardContent>
         )}
       </Card>
+
+      {/* Історія німецьких цін — ховається сама, поки змін не було. */}
+      {product && <ProductPriceHistory productId={product.id} />}
 
       {product && (
         <Card>

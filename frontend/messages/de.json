@@ -294,7 +294,12 @@
     "labelsScaleHint": "ohne Skalierung (100%) mit Standardrändern drucken",
     "labelCopies": "Anzahl der Etiketten",
     "labelWithPhoto": "Foto auf dem Etikett",
-    "labelWithQr": "QR-Code auf dem Etikett"
+    "labelWithQr": "QR-Code auf dem Etikett",
+    "priceHistoryTitle": "Verlauf der deutschen Preise",
+    "priceHistoryDescription": "Jede Änderung des Preises «mit MwSt.» oder «ohne MwSt.» — wann, von wem und von welchem auf welchen Wert. Der aktuelle Preis bleibt in den Feldern oben.",
+    "priceHistorySourceImport": "Import",
+    "priceHistoryNoPrice": "nicht gesetzt",
+    "priceHistoryCleared": "gelöscht"
   },
   "settings": {
     "title": "Unternehmenseinstellungen",

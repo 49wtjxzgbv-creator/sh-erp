@@ -24,6 +24,7 @@ import {
   type UpdateProductInput,
   type CreateCompanyUnitInput,
   type SetProductSupplierInput,
+  getProductPriceHistory,
 } from '@/lib/api-client/catalog';
 
 /**
@@ -59,6 +60,15 @@ export function useProductsByIds(ids: string[]) {
       return new Map(products.map((p) => [p.id, p]));
     },
     enabled: sortedIds.length > 0,
+  });
+}
+
+/** Історія німецьких цін — read-only, refetched whenever the product is saved (same `['products']` key prefix every product mutation invalidates). */
+export function useProductPriceHistory(productId: string | undefined) {
+  return useQuery({
+    queryKey: ['products', 'price-history', productId ?? ''] as const,
+    queryFn: () => getProductPriceHistory(productId as string),
+    enabled: Boolean(productId),
   });
 }
 

@@ -321,3 +321,27 @@ export function applyGermanPriceImport(
 ): Promise<{ updated: number; errors: { productId: string; message: string }[] }> {
   return apiClient.post('products/german-price-import/apply', { updates });
 }
+
+/**
+ * Історія німецьких цін товару (2026-12-13). One row per real change of
+ * one field — see backend ProductPriceHistoryService for why only the
+ * two German benchmarks are tracked.
+ */
+export type ProductPriceField = 'GERMAN_EXCL_VAT' | 'GERMAN_INCL_VAT';
+export type ProductPriceChangeSource = 'MANUAL' | 'IMPORT';
+
+export interface ProductPriceChange {
+  id: string;
+  field: ProductPriceField;
+  /** `null` = there was no price before this — a first entry, not a zero. */
+  oldValue: number | null;
+  /** `null` = the price was cleared. */
+  newValue: number | null;
+  source: ProductPriceChangeSource;
+  changedAt: string;
+  changedBy: { id: string; fullName: string } | null;
+}
+
+export function getProductPriceHistory(productId: string) {
+  return apiClient.get<ProductPriceChange[]>(`products/${productId}/price-history`);
+}

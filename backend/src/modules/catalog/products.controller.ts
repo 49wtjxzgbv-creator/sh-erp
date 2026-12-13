@@ -11,6 +11,7 @@ import { BulkDeleteProductsDto } from './dto/bulk-delete-products.dto';
 import { BatchProductIdsDto, BatchProductArticlesDto } from './dto/batch-products.dto';
 import { SetProductSuppliersDto } from './dto/product-supplier.dto';
 import { ApplyGermanPriceImportDto } from './dto/german-price-import.dto';
+import { ProductPriceHistoryService } from './product-price-history.service';
 import { ProductsService } from './products.service';
 import { ProductsImportExportService } from './import-export/products-import-export.service';
 import { GermanPriceImportService } from './import-export/german-price-import.service';
@@ -24,6 +25,7 @@ export class ProductsController {
     private readonly productsService: ProductsService,
     private readonly importExportService: ProductsImportExportService,
     private readonly germanPriceImportService: GermanPriceImportService,
+    private readonly priceHistoryService: ProductPriceHistoryService,
   ) {}
 
   @Post()
@@ -135,6 +137,17 @@ export class ProductsController {
   @ApiOperation({ summary: 'Get one product.' })
   async findOne(@CurrentUser() user: RequestUser, @Param('id') id: string) {
     return this.productsService.findOne(user, id);
+  }
+
+  @Get(':id/price-history')
+  @RequirePermissions('products:read')
+  @ApiOperation({
+    summary:
+      'Історія німецьких цін цього товару — по рядку на кожну реальну зміну (без ПДВ / з ПДВ), найновіші спершу. ' +
+      'Поточна ціна лишається на самому товарі; це слід за нею.',
+  })
+  async priceHistory(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.priceHistoryService.list(user, id);
   }
 
   @Get(':id/used-in-assemblies')

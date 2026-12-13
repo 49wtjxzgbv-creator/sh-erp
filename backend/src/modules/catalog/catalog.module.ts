@@ -8,6 +8,7 @@ import { ProductsController } from './products.controller';
 import { ProductsService } from './products.service';
 import { ProductsImportExportService } from './import-export/products-import-export.service';
 import { GermanPriceImportService } from './import-export/german-price-import.service';
+import { ProductPriceHistoryService } from './product-price-history.service';
 
 @Module({
   // InventoryModule: for StockService — ProductsImportExportService.
@@ -19,7 +20,7 @@ import { GermanPriceImportService } from './import-export/german-price-import.se
   // PRODUCT_PHOTO the same way legacy-import's photo migration does.
   imports: [InventoryModule, FilesModule, FinanceModule], // FinanceModule: ExchangeRatesService#getBaseCurrency — ProductsService.create() defaults currency to the company's own base currency (2026-10-29 multi-currency)
   controllers: [ProductsController, CompanyUnitsController],
-  providers: [ProductsService, CompanyUnitsService, ProductsImportExportService, GermanPriceImportService],
+  providers: [ProductsService, CompanyUnitsService, ProductsImportExportService, GermanPriceImportService, ProductPriceHistoryService],
   exports: [ProductsService, CompanyUnitsService],
 })
 export class CatalogModule {}

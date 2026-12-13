@@ -4,6 +4,7 @@ import * as ExcelJS from 'exceljs';
 import { PDFParse } from 'pdf-parse';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { RequestUser } from '../../../common/decorators/current-user.decorator';
+import { ProductPriceHistoryService } from '../product-price-history.service';
 import { AuditService } from '../../audit/audit.service';
 
 /** Article -> every distinct unit price seen for it in the uploaded document. A `Set` (not a single number) so a genuinely conflicting price within one document — rather than the same price repeated across many line items, which is the normal case — surfaces as `ambiguous` instead of silently picking one. */
@@ -65,6 +66,7 @@ export class GermanPriceImportService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly priceHistory: ProductPriceHistoryService,
   ) {}
 
   async preview(user: RequestUser, fileBuffer: Buffer, originalName: string): Promise<GermanPricePreviewResult> {
@@ -92,10 +94,17 @@ export class GermanPriceImportService {
     const errors: { productId: string; message: string }[] = [];
     for (const { productId, price } of updates) {
       try {
-        await this.prisma.tenant.product.update({
+        const before = await this.prisma.tenant.product.findUnique({
+          where: { id: productId },
+          select: { germanPriceExclVat: true, germanPriceInclVat: true },
+        });
+        const product = await this.prisma.tenant.product.update({
           where: { id: productId },
           data: { germanPriceExclVat: price },
         });
+        // Bulk changes are exactly the ones worth seeing in the trail —
+        // a history that only knew about hand edits would lose them.
+        await this.priceHistory.record(user, productId, before ?? {}, product, 'IMPORT');
         updated++;
       } catch (err) {
         errors.push({ productId, message: err instanceof Error ? err.message : 'Unknown error.' });

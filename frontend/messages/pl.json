@@ -294,7 +294,12 @@
     "labelsScaleHint": "drukuj w skali 100% ze standardowymi marginesami",
     "labelCopies": "Liczba etykiet",
     "labelWithPhoto": "Zdjęcie na etykiecie",
-    "labelWithQr": "Kod QR na etykiecie"
+    "labelWithQr": "Kod QR na etykiecie",
+    "priceHistoryTitle": "Historia cen niemieckich",
+    "priceHistoryDescription": "Każda zmiana ceny «z VAT» lub «bez VAT» — kiedy, przez kogo i z czego na co. Aktualna cena zostaje w polach powyżej.",
+    "priceHistorySourceImport": "Import",
+    "priceHistoryNoPrice": "brak",
+    "priceHistoryCleared": "wyczyszczono"
   },
   "settings": {
     "title": "Ustawienia firmy",

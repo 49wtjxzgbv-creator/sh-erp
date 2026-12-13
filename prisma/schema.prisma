@@ -195,6 +195,7 @@ model Company {
   productionScheduleSlots        ProductionScheduleSlot[]
   productSuppliers               ProductSupplier[]
   incomingDocuments              IncomingDocument[]
+  productPriceChanges            ProductPriceChange[]
   assemblySuppliers              AssemblySupplier[]
   stockReservations              StockReservation[]
   orderMaterialRequirements      OrderMaterialRequirement[]
@@ -325,6 +326,7 @@ model User {
   // asks "а хто це видавав".
   materialIssueRequestsCreated MaterialIssueRequest[] @relation("MaterialIssueRequestCreatedBy")
   incomingDocumentsSent        IncomingDocument[]     @relation("IncomingDocumentSentBy")
+  productPriceChanges          ProductPriceChange[]   @relation("ProductPriceChangeAuthor")
   incomingDocumentsProcessed   IncomingDocument[]     @relation("IncomingDocumentProcessedBy")
   materialIssueRequestsIssued  MaterialIssueRequest[] @relation("MaterialIssueRequestIssuedBy")
 
@@ -955,6 +957,8 @@ model Product {
   cuttingPlanCuts   CuttingPlanCut[]
   // Direct-product cutting (2026-11-01) — CuttingPlan.productId
   cuttingPlans      CuttingPlan[]
+
+  priceChanges ProductPriceChange[]
 
   @@unique([companyId, article])
   @@unique([companyId, id]) // composite-FK target for WarehouseStock/StockMovement/InventoryItem/ProductCuttingSpec/StockRemnant/CuttingPlanStock/CuttingPlanCut
@@ -5064,6 +5068,55 @@ model SourcingAppAccessLog {
 /// photographs an invoice. The file itself lives in FileAsset
 /// (entityType "IncomingDocument", domain INCOMING_DOCUMENT); this row
 /// is the envelope.
+/// Історія німецьких цін (2026-12-13 — "вносимо нову ціну німецьку з пдв
+/// і без пдв вона застосовується але також бачимо і стару ціну яка була
+/// до цього а потім якщо знову ціни змінилисб то також бачимо попередні").
+///
+/// One row per actual change of one field. The current value stays on
+/// Product — this table is the trail behind it, so nothing has to be
+/// recomputed to show today's price. Deliberately narrow: the two German
+/// benchmarks are the prices that come from outside and move on somebody
+/// else's schedule, which is exactly why their history is worth keeping.
+///
+/// An unchanged save writes nothing (see ProductPriceHistoryService), so
+/// the list is a list of real movements, not of times somebody pressed
+/// Save.
+model ProductPriceChange {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  productId String @db.Uuid
+
+  field    ProductPriceField
+  /// `null` = the price was not set before this change — a first entry, not a zero.
+  oldValue Decimal?                 @db.Decimal(14, 2)
+  /// `null` = the price was cleared.
+  newValue Decimal?                 @db.Decimal(14, 2)
+  source   ProductPriceChangeSource @default(MANUAL)
+
+  /// Null for a change nobody signed — none today, but an automated feed later would be exactly that.
+  changedById String?  @db.Uuid
+  changedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  product   Product @relation(fields: [companyId, productId], references: [companyId, id], onDelete: Restrict) // composite; Restrict because products are soft-deleted, never dropped out from under their history
+  changedBy User?   @relation("ProductPriceChangeAuthor", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, productId, changedAt])
+  @@map("product_price_changes")
+}
+
+enum ProductPriceField {
+  GERMAN_EXCL_VAT
+  GERMAN_INCL_VAT
+}
+
+enum ProductPriceChangeSource {
+  /// Typed on the product card.
+  MANUAL
+  /// Written by «Імпорт цін (Німеччина)».
+  IMPORT
+}
+
 model IncomingDocument {
   id         String                 @id @default(uuid()) @db.Uuid
   companyId  String                 @db.Uuid

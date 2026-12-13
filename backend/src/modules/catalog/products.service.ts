@@ -3,6 +3,7 @@ import { CodedConflictException, CodedNotFoundException } from '../../common/api
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestUser } from '../../common/decorators/current-user.decorator';
+import { ProductPriceHistoryService } from './product-price-history.service';
 import { AuditService } from '../audit/audit.service';
 import { ExchangeRatesService } from '../finance/exchange-rates.service';
 import { CreateProductDto, UpdateProductDto } from './dto/create-product.dto';
@@ -15,6 +16,7 @@ export class ProductsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly exchangeRatesService: ExchangeRatesService,
+    private readonly priceHistory: ProductPriceHistoryService,
   ) {}
 
   async create(user: RequestUser, dto: CreateProductDto) {
@@ -197,6 +199,10 @@ export class ProductsService {
     const before = await this.findOne(user, id);
     try {
       const product = await this.prisma.tenant.product.update({ where: { id }, data: dto as any });
+      // Трейл німецьких цін (2026-12-13) — one row per field that really
+      // moved; an untouched save writes nothing. See
+      // ProductPriceHistoryService.
+      await this.priceHistory.record(user, id, before, product);
       await this.auditService.record({
         companyId: user.companyId,
         actorUserId: user.userId,
