@@ -513,7 +513,8 @@
     "issueRequestPrintNote": "Uwaga",
     "issueRequestPrintClosedLines": "Pozycje już wydane",
     "issueRequestPrintAlreadyIssued": "już wydano: {qty}",
-    "issueRequestOverIssueHint": "Można wydać więcej, niż zamówiono — nie ma limitu: w kolumnie „Skompletowano” wpisz rzeczywistą ilość."
+    "issueRequestOverIssueHint": "Można wydać więcej, niż zamówiono — nie ma limitu: w kolumnie „Skompletowano” wpisz rzeczywistą ilość.",
+    "invoiceImportPrintLabels": "Drukuj etykiety ({count})"
   },
   "bom": {
     "title": "Bill of Materials",

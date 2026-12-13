@@ -20,9 +20,13 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar } from '@/components/ui/avatar';
+import { Tag } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { CreateProductDialog } from '@/components/domain/catalog/create-product-dialog';
+import { ProductLabelsDialog } from '@/components/domain/catalog/product-labels-dialog';
+import type { SelectedLabel } from '@/components/domain/catalog/product-labels';
+import { useProductsByIds } from '@/lib/hooks/use-catalog';
 
 /**
  * "а якось воно ж без аі розпізнавалось" (2026-10-27): upload a supplier
@@ -65,6 +69,7 @@ export default function InvoiceStockImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState<number | null>(null);
   const [createLineIndex, setCreateLineIndex] = useState<number | null>(null);
+  const [labelsOpen, setLabelsOpen] = useState(false);
 
   useEffect(() => {
     if (!warehouseId && warehouses?.length) {
@@ -154,6 +159,31 @@ export default function InvoiceStockImportPage() {
   const matchedProductIds = preview?.matched.map((m) => m.productId) ?? [];
   const { data: photosByProduct } = useFilesForEntities('Product', matchedProductIds, 'PRODUCT_PHOTO');
 
+  /*
+   * Етикетки на те, що щойно оприбуткували (2026-12-13 — "ми будемо
+   * оприходувати те на склад тай зразу роздрукуємо на них етикетки").
+   *
+   * The preview row knows the article and the name, but a label also
+   * carries the code and the bin — hence the batch lookup rather than
+   * reusing the recognizer's own row. One label per position, not per
+   * unit: a delivery of 500 screws needs one sticker on one box, and the
+   * count is editable in the dialog anyway.
+   */
+  const { data: productsById } = useProductsByIds(matchedProductIds);
+  const labelSelection: SelectedLabel[] = (preview?.matched ?? [])
+    .filter((m) => !excluded.has(m.productId))
+    .map((m) => {
+      const product = productsById?.get(m.productId);
+      return {
+        productId: m.productId,
+        article: m.article,
+        code: product?.code ?? null,
+        name: product?.name ?? m.productName,
+        cell: product?.cell ?? null,
+        copies: 1,
+      };
+    });
+
   if (!canAdjustStock) return null;
 
   const includedCount = preview ? preview.matched.filter((m) => !excluded.has(m.productId)).length : 0;
@@ -224,6 +254,13 @@ export default function InvoiceStockImportPage() {
         <div className="space-y-2">
           <p className="text-sm">{t('invoiceImportApplied', { count: applied })}</p>
           {sentDocumentId && <p className="text-sm text-muted-foreground">{t('incomingDocumentClosedByReceipt')}</p>}
+          {/* The natural next step once it is on the shelf. */}
+          {labelSelection.length > 0 && (
+            <Button variant="outline" onClick={() => setLabelsOpen(true)}>
+              <Tag className="mr-1.5 h-4 w-4" />
+              {t('invoiceImportPrintLabels', { count: labelSelection.length })}
+            </Button>
+          )}
         </div>
       )}
 
@@ -312,11 +349,19 @@ export default function InvoiceStockImportPage() {
             </div>
           )}
 
-          <Button onClick={handleApply} loading={applyMutation.isPending} disabled={includedCount === 0}>
-            {t('invoiceImportApply', { count: includedCount })}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleApply} loading={applyMutation.isPending} disabled={includedCount === 0}>
+              {t('invoiceImportApply', { count: includedCount })}
+            </Button>
+            <Button variant="outline" onClick={() => setLabelsOpen(true)} disabled={labelSelection.length === 0}>
+              <Tag className="mr-1.5 h-4 w-4" />
+              {t('invoiceImportPrintLabels', { count: labelSelection.length })}
+            </Button>
+          </div>
         </div>
       )}
+
+      <ProductLabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} initialSelection={labelSelection} />
 
       {createLineIndex !== null && preview && (
         <CreateProductDialog

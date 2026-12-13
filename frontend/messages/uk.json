@@ -514,7 +514,8 @@
     "issueRequestPrintNote": "Примітка",
     "issueRequestPrintClosedLines": "Позиції, що вже видані",
     "issueRequestPrintAlreadyIssued": "уже видано: {qty}",
-    "issueRequestOverIssueHint": "Видати можна і більше, ніж просили — обмеження немає: у графі «Зібрано» вписуйте стільки, скільки реально віддаєте."
+    "issueRequestOverIssueHint": "Видати можна і більше, ніж просили — обмеження немає: у графі «Зібрано» вписуйте стільки, скільки реально віддаєте.",
+    "invoiceImportPrintLabels": "Друк етикеток ({count})"
   },
   "bom": {
     "title": "Специфікації (BOM)",

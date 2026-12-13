@@ -513,7 +513,8 @@
     "issueRequestPrintNote": "Hinweis",
     "issueRequestPrintClosedLines": "Bereits ausgegebene Positionen",
     "issueRequestPrintAlreadyIssued": "bereits ausgegeben: {qty}",
-    "issueRequestOverIssueHint": "Es darf auch mehr ausgegeben werden als angefordert — es gibt keine Obergrenze: tragen Sie in «Kommissioniert» die tatsächliche Menge ein."
+    "issueRequestOverIssueHint": "Es darf auch mehr ausgegeben werden als angefordert — es gibt keine Obergrenze: tragen Sie in «Kommissioniert» die tatsächliche Menge ein.",
+    "invoiceImportPrintLabels": "Etiketten drucken ({count})"
   },
   "bom": {
     "title": "Bill of Materials",

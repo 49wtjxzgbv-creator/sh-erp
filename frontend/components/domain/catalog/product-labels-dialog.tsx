@@ -26,6 +26,14 @@ import { Avatar } from '@/components/ui/avatar';
 export interface ProductLabelsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Pre-filled selection (2026-12-13 — "ми будемо оприходувати те на
+   * склад тай зразу роздрукуємо на них етикетки"). Seeded each time the
+   * dialog opens, not once at mount, because the caller's list changes
+   * between openings — a different накладна has different lines. The
+   * picker stays fully usable on top of it: add, drop, change counts.
+   */
+  initialSelection?: SelectedLabel[];
 }
 
 /**
@@ -58,11 +66,17 @@ export interface ProductLabelsDialogProps {
  *     real sticker sizes, and no label may be split by a page break.
  *  3. Printing with nothing selected produced a blank page.
  */
-export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogProps) {
+export function ProductLabelsDialog({ open, onOpenChange, initialSelection }: ProductLabelsDialogProps) {
   const t = useTranslations('catalog');
   const tp = useTranslations('print');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<SelectedLabel[]>([]);
+  // Keyed on `open` alone: re-seeding mid-session would throw away edits
+  // the moment the caller's own list refetched.
+  useEffect(() => {
+    if (open && initialSelection?.length) setSelected(initialSelection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const [size, setSize] = useState<LabelSizeId>(DEFAULT_LABEL_SIZE);
   const [withPhoto, setWithPhoto] = useState(true);
   const [withQr, setWithQr] = useState(true);
