@@ -2952,17 +2952,17 @@
       },
       "wh-desk-overview": {
         "title": "Stanowisko magazyniera",
-        "what": "Strona główna pokazuje tylko to, co dotyczy magazynu: zapotrzebowania z produkcji, przychodzące dowody dostawy i faktury, oczekiwane dostawy oraz inwentaryzację.",
+        "what": "Strona główna pokazuje tylko to, co dotyczy magazynu: zapotrzebowania z produkcji, przychodzące dowody dostawy i faktury oraz inwentaryzację. Oczekiwane dostawy mają własną zakładkę w Magazynie, gdzie się nimi zajmujesz.",
         "why": "Żeby nie szukać pracy po sekcjach — wszystko, co czeka, jest na jednym ekranie."
       },
       "wh-desk-cards": {
-        "title": "Cztery karty u góry",
-        "what": "Każda karta to liczba i link. Podświetlona karta znaczy «tu coś czeka», szara — «tu wszystko zrobione».",
+        "title": "Trzy karty u góry",
+        "what": "Każda karta to liczba i link. Podświetlona karta znaczy «tu coś czeka», szara — «tu wszystko zrobione». Pod nimi są listy, z których te liczby pochodzą.",
         "why": "Kolor i liczba odpowiadają w sekundę, bez otwierania sekcji."
       },
       "wh-desk-menu": {
         "title": "Menu boczne",
-        "what": "W Twoim menu są tylko Twoje sekcje: Katalog, Magazyn, Zapotrzebowania, Import dowodu dostawy, Dokumenty przychodzące, Przyjęcia, Inwentaryzacja.",
+        "what": "W Twoim menu są tylko Twoje sekcje: Strona główna, Katalog, Magazyn, Zapotrzebowania, Import dowodu dostawy, Dokumenty przychodzące, Przyjęcia, Inwentaryzacja (plus Powiadomienia, Szkolenie i Ustawienia, które ma każdy).",
         "why": "Reszta modułów systemu nie jest Twoją pracą — dlatego nie ma ich w menu."
       },
       "wh-issue-list": {
@@ -2972,7 +2972,7 @@
       },
       "wh-issue-open": {
         "title": "Co jest w zapotrzebowaniu",
-        "what": "Wiersze: indeks, nazwa, ile potrzeba, ile jest na magazynie, ile już wydano. «Na magazynie» to stan magazynu głównego — dokładnie tego, z którego pójdzie rozchód.",
+        "what": "Wiersze: indeks, nazwa, ile potrzeba, ile jest na magazynie, ile już wydano. «Na stanie» to stan magazynu głównego — dokładnie tego, z którego pójdzie rozchód.",
         "why": "Liczba na ekranie i liczba, która zejdzie ze stanu, to ta sama liczba."
       },
       "wh-issue-picked": {
@@ -3001,13 +3001,13 @@
         "why": "Najkrótsza droga od papieru do stanu magazynowego."
       },
       "wh-docs-processed": {
-        "title": "«Opracowany»",
+        "title": "«Oznacz jako opracowany»",
         "what": "Po przyjęciu dokument sam oznacza się jako opracowany. Można też oznaczyć ręcznie — albo cofnąć do nowych, jeśli kliknięto przez pomyłkę.",
         "why": "Lista «Nowe» zawsze pokazuje dokładnie to, co jeszcze na Ciebie czeka."
       },
       "wh-invoice-upload": {
         "title": "Rozpoznawanie dowodu dostawy",
-        "what": "Strona przyjmuje PDF: albo plik z Twojego komputera, albo ten wysłany przez administratora. System znajduje w nim indeksy i ilości.",
+        "what": "Strona przyjmuje PDF: albo plik z Twojego komputera, albo ten wysłany przez administratora. Przycisk «Recognize» znajduje w nim indeksy i ilości.",
         "why": "Ręczne wpisanie dwudziestu wierszy to dwadzieścia szans na pomyłkę."
       },
       "wh-invoice-check": {
@@ -3017,7 +3017,7 @@
       },
       "wh-invoice-apply": {
         "title": "Przyjęcie na magazyn",
-        "what": "Wybierz magazyn i naciśnij «Przyjmij». Towar dopisuje się do stanów, a w historii ruchu pojawia się zapis.",
+        "what": "Wybierz magazyn i naciśnij «Receive to stock» — w nawiasie widać, ile pozycji zostanie przyjętych. Towar dopisuje się do stanów, a w historii ruchu pojawia się zapis.",
         "why": "To właśnie moment, w którym przywiezione staje się stanem w systemie."
       },
       "wh-invoice-labels": {
@@ -3032,12 +3032,12 @@
       },
       "wh-receive-lines": {
         "title": "Dokument z kilku wierszy",
-        "what": "Dodaj potrzebne pozycje, podaj ilości i zatwierdź. Jeden dokument ma dowolnie wiele wierszy — nie trzeba księgować każdej pozycji osobno.",
+        "what": "Dodaj pozycje przyciskiem «Dodaj pozycję», podaj ilości i naciśnij «Przyjmij» — w nawiasie widać, ile wierszy wypełniono. Jeden dokument ma dowolnie wiele wierszy.",
         "why": "Jedno działanie zamiast dziesięciu osobnych korekt."
       },
       "wh-stock-columns": {
         "title": "Kolumny stanów",
-        "what": "«Ilość» to tyle, ile jest fizycznie. «Zarezerwowane» to tyle, ile obiecano zamówieniom. «Dostępne» to różnica, czyli to, czym można swobodnie dysponować.",
+        "what": "«Quantity» to tyle, ile jest fizycznie. «Reserved» to tyle, ile obiecano zamówieniom. «Available» to różnica, czyli to, czym można swobodnie dysponować.",
         "why": "Materiał może leżeć na półce i być już czyjś — ta różnica jest istotą rezerwacji."
       },
       "wh-stock-filters": {
@@ -3047,32 +3047,32 @@
       },
       "wh-stock-movement": {
         "title": "Korekta ilości",
-        "what": "Jeśli stan faktyczny się nie zgadza, zaksięguj ruch «Korekta» z komentarzem — system zapisze, kto i po co zmienił.",
+        "what": "Jeśli stan faktyczny się nie zgadza, zaksięguj ruch «Adjust» z komentarzem — system zapisze, kto i po co zmienił.",
         "why": "Zmiana stanu bez śladu to początek rozbieżności, których potem nikt nie wyjaśni."
       },
       "wh-stock-history": {
         "title": "Historia ruchu",
-        "what": "Zakładka «Historia ruchu» pokazuje każdy ruch: co, kiedy, ile, kto i na podstawie jakiego dokumentu.",
+        "what": "Zakładka «Movement history» pokazuje każdy ruch: co, kiedy, ile, kto i na podstawie jakiego dokumentu.",
         "why": "Na pytanie «gdzie się podziało» odpowiada historia, a nie pamięć."
       },
       "wh-session-start": {
         "title": "Rozpoczęcie inwentaryzacji",
-        "what": "Utwórz sesję z nazwą — system zrobi zrzut oczekiwanych ilości na moment startu.",
+        "what": "Przycisk «New stocktake»: nadaj jej nazwę, a system zrobi zrzut oczekiwanych ilości na moment startu.",
         "why": "Przeliczenie musi mieć się do czego porównać, a ten punkt trzeba utrwalić."
       },
       "wh-session-count": {
-        "title": "Kolumna «Faktycznie»",
-        "what": "Dla każdej pozycji podstawiona jest już ilość oczekiwana — zmieniaj tylko tam, gdzie fakt jest inny. Różnica liczy się automatycznie.",
+        "title": "Kolumna «Actual»",
+        "what": "W kolumnie «Actual» stoi już ilość oczekiwana. Popraw ją tam, gdzie półka mówi inaczej, i zatwierdź wiersz (Enter albo przycisk w kolumnie «Akcje») — dopóki wiersz nie jest zatwierdzony, nie liczy się. Różnica wyliczana jest automatycznie.",
         "why": "Przeważnie wszystko się zgadza; wpisywać trzeba tylko rozbieżności."
       },
       "wh-session-complete": {
         "title": "Zakończenie",
-        "what": "Po «Zakończ» system sam księguje korekty rozbieżności — stany stają się równe faktowi.",
+        "what": "Przycisk «Complete stocktake» księguje korekty wszystkich zatwierdzonych rozbieżności — stany stają się równe faktowi.",
         "why": "Inwentaryzacja bez zaksięgowania wyniku zostawia ewidencję tak samo błędną, jaka była."
       },
       "wh-labels-open": {
         "title": "Gdzie drukować",
-        "what": "Katalog → «Drukuj etykiety». Dodaj potrzebne towary przez wyszukiwarkę i podaj liczbę naklejek dla każdego.",
+        "what": "Katalog → «Print labels». Dodaj potrzebne towary przez wyszukiwarkę i podaj liczbę naklejek dla każdego.",
         "why": "Podpisana półka to połowa porządku w magazynie."
       },
       "wh-labels-size": {
@@ -3082,17 +3082,17 @@
       },
       "wh-labels-print": {
         "title": "Druk",
-        "what": "«Podgląd» pokazuje dokładny arkusz, «Drukuj» wysyła go na drukarkę. Drukuj bez skalowania — wtedy rozmiar w milimetrach jest prawdziwy.",
+        "what": "«Podgląd» pokazuje dokładny arkusz, «Print labels» wysyła go na drukarkę. Drukuj bez skalowania — wtedy rozmiar w milimetrach jest prawdziwy.",
         "why": "Skalowanie drukarki to najczęstszy powód, dla którego naklejki nie pasują do półki."
       },
       "wh-expected-list": {
         "title": "Lista oczekiwanych",
-        "what": "Zakładka «Oczekiwane od dostawcy» pokazuje zakupy w drodze: dostawca, data zamówienia, data oczekiwana.",
+        "what": "Zakładka «Expected from supplier» pokazuje zakupy w drodze: dostawca, data zamówienia, data oczekiwana.",
         "why": "Widać, co przyjedzie dziś, a co miało przyjechać wczoraj."
       },
       "wh-expected-receive": {
         "title": "Przyjęcie zakupu",
-        "what": "Otwórz zakup i naciśnij «Przyjmij»: podaj, ile faktycznie przywieziono. Przyjmować można częściami — reszta zostanie oczekiwana.",
+        "what": "Kliknięcie dostawcy otwiera zakup. Na dole jego karty jest blok «Receive delivery»: w każdym wierszu wpisz, ile teraz przyjęto (i cenę rzeczywistą, jeśli się zmieniła), wybierz magazyn i zatwierdź. Przyjmować można częściami — reszta zostanie oczekiwana.",
         "why": "Dostawcy często wiozą nie wszystko naraz, a ewidencja musi to wytrzymać."
       }
     },

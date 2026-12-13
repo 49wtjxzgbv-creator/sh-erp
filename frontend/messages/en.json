@@ -2952,17 +2952,17 @@
       },
       "wh-desk-overview": {
         "title": "The warehouse workplace",
-        "what": "The home page shows only what concerns the warehouse: requests from the shop floor, incoming delivery notes and invoices, expected deliveries and the stock-take.",
+        "what": "The home page shows only what concerns the warehouse: requests from the shop floor, incoming delivery notes and invoices, and the stock-take. Expected deliveries live on their own Склад tab, where they are actually worked.",
         "why": "So that work does not have to be hunted for across sections — everything waiting is on one screen."
       },
       "wh-desk-cards": {
-        "title": "The four cards at the top",
-        "what": "Each card is a count and a link. A highlighted card means «something is waiting here», a quiet one means «everything here is done».",
+        "title": "The three cards at the top",
+        "what": "Each card is a count and a link. A highlighted card means «something is waiting here», a quiet one means «everything here is done». Below them are the lists those numbers came from.",
         "why": "The colour and the number answer in a second, without opening anything."
       },
       "wh-desk-menu": {
         "title": "The side menu",
-        "what": "Your menu holds only your sections: Catalogue, Stock, Requests to the warehouse, Invoice import, Incoming documents, Receiving, Stock-take.",
+        "what": "Your menu holds only your sections: Home, Catalogue, Stock, Requests to the warehouse, Invoice import, Incoming documents, Receiving, Stock-take (plus Notifications, Training and Settings, which everyone has).",
         "why": "The rest of the system's modules are not your work — which is why they are not in the menu."
       },
       "wh-issue-list": {
@@ -2976,13 +2976,13 @@
         "why": "The number on the screen and the number that will be written off are the same number."
       },
       "wh-issue-picked": {
-        "title": "The «Picked» column",
-        "what": "Type what you actually gathered and press «Save picked». Saving writes nothing off — it is your working count, and you can save as often as the pick takes.",
+        "title": "The «Gathered» column",
+        "what": "Type what you actually gathered and press «Save gathered». Saving writes nothing off — it is your working count, and you can save as often as the pick takes.",
         "why": "Picking takes time; the system must not write material off before you have handed it over."
       },
       "wh-issue-confirm": {
         "title": "«Confirm issue»",
-        "what": "This is the only button on the page that moves stock: it writes off exactly what stands in the «Picked» column. You may hand over more than was asked for — there is no cap.",
+        "what": "This is the only button on the page that moves stock: it writes off exactly what stands in the «Gathered» column. You may hand over more than was asked for — there is no cap.",
         "why": "The write-off must happen at the moment of handover, and only when you decide."
       },
       "wh-issue-print": {
@@ -2996,18 +2996,18 @@
         "why": "The paper no longer has to be found in an inbox or asked for again — it is already in the system."
       },
       "wh-docs-receive": {
-        "title": "The «Receive» button",
-        "what": "Next to a PDF there is a «Receive» button: it opens recognition of that very file straight away. There is nothing to upload.",
+        "title": "The «Receive stock» button",
+        "what": "Next to a PDF there is a «Receive stock» button: it opens recognition of that very file straight away. There is nothing to upload.",
         "why": "The shortest path from paper to a stock balance."
       },
       "wh-docs-processed": {
-        "title": "«Processed»",
+        "title": "«Mark processed»",
         "what": "After receiving, the document marks itself processed. You can also mark it by hand — or send it back to the new pile if you pressed it by mistake.",
         "why": "The «New» list then always shows exactly what is still waiting for you."
       },
       "wh-invoice-upload": {
         "title": "Recognising a delivery note",
-        "what": "The page takes a PDF: either a file from your own computer or the one the administrator sent. The system finds the articles and quantities in it.",
+        "what": "The page takes a PDF: either a file from your own computer or the one the administrator sent. The «Recognize» button finds the articles and quantities in it.",
         "why": "Typing twenty rows by hand is twenty chances to make a mistake."
       },
       "wh-invoice-check": {
@@ -3017,7 +3017,7 @@
       },
       "wh-invoice-apply": {
         "title": "Receiving into stock",
-        "what": "Choose the warehouse and press «Receive». The goods are added to the balances and a record appears in the movement history.",
+        "what": "Choose the warehouse and press «Receive to stock» — the brackets show how many positions will go. The goods are added to the balances and a record appears in the movement history.",
         "why": "This is the moment what arrived becomes a balance in the system."
       },
       "wh-invoice-labels": {
@@ -3032,7 +3032,7 @@
       },
       "wh-receive-lines": {
         "title": "A document of several rows",
-        "what": "Add the positions you need, give the quantities and confirm. One document holds as many rows as you like — there is no need to post each position separately.",
+        "what": "Add the positions with «Add line», give the quantities and press «Receive» — the brackets show how many rows are filled. One document holds as many rows as you like.",
         "why": "One action instead of ten separate corrections."
       },
       "wh-stock-columns": {
@@ -3047,7 +3047,7 @@
       },
       "wh-stock-movement": {
         "title": "Correcting a quantity",
-        "what": "If the real balance does not match, post a «Correction» movement with a comment — the system records who changed it and why.",
+        "what": "If the real balance does not match, post a «Adjust» movement with a comment — the system records who changed it and why.",
         "why": "A balance changed without a trace is the start of discrepancies nobody can explain later."
       },
       "wh-stock-history": {
@@ -3057,17 +3057,17 @@
       },
       "wh-session-start": {
         "title": "Starting a stock-take",
-        "what": "Create a session with a name — the system takes a snapshot of the expected quantities at that moment.",
+        "what": "The «New stocktake» button: give it a name, and the system takes a snapshot of the expected quantities at that moment.",
         "why": "A recount needs something to be compared against, and that point has to be fixed."
       },
       "wh-session-count": {
         "title": "The «Actual» column",
-        "what": "Every position already carries the expected quantity — change it only where the fact differs. The difference is calculated automatically.",
+        "what": "The «Actual» column already carries the expected quantity. Correct it where the shelf says otherwise, and confirm the row (Enter, or the button in the «Actions» column) — until a row is confirmed it does not count. The difference is calculated automatically.",
         "why": "Most of it matches; only the discrepancies need typing."
       },
       "wh-session-complete": {
         "title": "Completing it",
-        "what": "After «Complete» the system posts the corrections for the discrepancies itself — the balances become equal to the fact.",
+        "what": "The «Complete stocktake» button posts corrections for every confirmed discrepancy — the balances become equal to the fact.",
         "why": "A stock-take whose result is never posted leaves the books exactly as wrong as they were."
       },
       "wh-labels-open": {
@@ -3082,7 +3082,7 @@
       },
       "wh-labels-print": {
         "title": "Printing",
-        "what": "«Preview» shows the exact sheet, «Print» sends it to the printer. Print without scaling — then the size in millimetres is the real one.",
+        "what": "«Preview» shows the exact sheet, «Print labels» sends it to the printer. Print without scaling — then the size in millimetres is the real one.",
         "why": "Printer scaling is the most common reason labels do not match the shelf."
       },
       "wh-expected-list": {
@@ -3092,7 +3092,7 @@
       },
       "wh-expected-receive": {
         "title": "Receiving a purchase",
-        "what": "Open the purchase and press «Receive»: give the quantity that actually arrived. You may receive in parts — the rest stays expected.",
+        "what": "Clicking the supplier opens the purchase. At the bottom of its card is the «Receive delivery» block: enter how much arrived now in each row (and the actual price, if it changed), choose the warehouse and confirm. You may receive in parts — the rest stays expected.",
         "why": "Suppliers often deliver in instalments, and the books have to cope with that."
       }
     },

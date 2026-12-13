@@ -95,6 +95,60 @@ describe('training courses', () => {
     expect(everything).toContain('wh-issue-requests');
   });
 
+  /**
+   * A lesson that names a button the app does not have is worse than no
+   * lesson. Reviewing the warehouse track by hand (2026-12-13) turned up
+   * ten such slips at once — «Оприбуткувати» where the button says
+   * «Оприходувати на склад», «Додати рядок» where it says «Додати
+   * позицію», four cards on a dashboard that now has three. Every label
+   * a warehouse step quotes in «…» must exist verbatim in that same
+   * language's own UI strings.
+   */
+  describe.each(Object.keys(LOCALES))('quoted UI labels in %s', (locale) => {
+    const messages = LOCALES[locale] as unknown as Record<string, Record<string, unknown>>;
+    const uiStrings = new Set<string>();
+    for (const [namespace, entries] of Object.entries(messages)) {
+      if (namespace === 'trainingCourses' || typeof entries !== 'object') continue;
+      for (const value of Object.values(entries)) {
+        if (typeof value === 'string') uiStrings.add(value);
+      }
+    }
+
+    // Free-standing quotes that are narration, not a control's name.
+    const NARRATION = new Set([
+      'тут щось чекає',
+      'тут усе зроблено',
+      'куди поділося',
+      'something is waiting here',
+      'everything here is done',
+      'where did it go',
+      'tu coś czeka',
+      'tu wszystko zrobione',
+      'gdzie się podziało',
+      'hier wartet etwas',
+      'hier ist alles erledigt',
+      'wo ist es hin',
+    ]);
+
+    const steps = (messages.trainingCourses as unknown as { step: Record<string, Record<string, string>> }).step;
+
+    it('names only controls that exist', () => {
+      const unknown: string[] = [];
+      for (const [id, fields] of Object.entries(steps)) {
+        if (!id.startsWith('wh-')) continue;
+        for (const text of Object.values(fields)) {
+          for (const [, quoted] of text.matchAll(/«([^»]+)»/g)) {
+            if (NARRATION.has(quoted.toLowerCase())) continue;
+            // A label may be rendered with a count suffix, e.g. «Оприбуткувати (3)».
+            const exists = [...uiStrings].some((s) => s === quoted || s.startsWith(`${quoted} (`));
+            if (!exists) unknown.push(`${id}: «${quoted}»`);
+          }
+        }
+      }
+      expect(unknown).toEqual([]);
+    });
+  });
+
   /** A course with no steps would start and immediately end. */
   it('never ships an empty course', () => {
     for (const blueprint of COURSE_BLUEPRINTS) {

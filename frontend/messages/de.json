@@ -2952,17 +2952,17 @@
       },
       "wh-desk-overview": {
         "title": "Der Arbeitsplatz im Lager",
-        "what": "Die Startseite zeigt nur, was das Lager betrifft: Anforderungen aus der Fertigung, eingehende Lieferscheine und Rechnungen, erwartete Lieferungen und die Inventur.",
+        "what": "Die Startseite zeigt nur, was das Lager betrifft: Anforderungen aus der Fertigung, eingehende Lieferscheine und Rechnungen sowie die Inventur. Erwartete Lieferungen haben ihren eigenen Reiter im Lager, wo sie auch bearbeitet werden.",
         "why": "Damit Arbeit nicht in Bereichen gesucht werden muss — alles Offene steht auf einem Bildschirm."
       },
       "wh-desk-cards": {
-        "title": "Die vier Karten oben",
-        "what": "Jede Karte ist eine Zahl und ein Link. Eine hervorgehobene Karte heißt «hier wartet etwas», eine ruhige «hier ist alles erledigt».",
+        "title": "Die drei Karten oben",
+        "what": "Jede Karte ist eine Zahl und ein Link. Eine hervorgehobene Karte heißt «hier wartet etwas», eine ruhige «hier ist alles erledigt». Darunter stehen die Listen, aus denen diese Zahlen stammen.",
         "why": "Farbe und Zahl antworten in einer Sekunde, ohne dass etwas geöffnet werden muss."
       },
       "wh-desk-menu": {
         "title": "Das Seitenmenü",
-        "what": "Ihr Menü enthält nur Ihre Bereiche: Katalog, Lager, Anforderungen, Lieferschein-Import, Eingangsdokumente, Einbuchen, Inventur.",
+        "what": "Ihr Menü enthält nur Ihre Bereiche: Startseite, Katalog, Lager, Anforderungen, Lieferschein-Import, Eingangsdokumente, Einbuchen, Inventur (dazu Benachrichtigungen, Schulung und Einstellungen, die alle haben).",
         "why": "Die übrigen Module sind nicht Ihre Arbeit — deshalb stehen sie nicht im Menü."
       },
       "wh-issue-list": {
@@ -2972,12 +2972,12 @@
       },
       "wh-issue-open": {
         "title": "Was in einer Anforderung steht",
-        "what": "Die Zeilen: Artikelnummer, Name, wie viel gebraucht wird, wie viel auf Lager ist, wie viel schon ausgegeben wurde. «Auf Lager» ist der Bestand des Hauptlagers — genau desjenigen, von dem abgebucht wird.",
+        "what": "Die Zeilen: Artikelnummer, Name, wie viel gebraucht wird, wie viel auf Lager ist, wie viel schon ausgegeben wurde. «Bestand» ist der Bestand des Hauptlagers — genau desjenigen, von dem abgebucht wird.",
         "why": "Die Zahl auf dem Bildschirm und die Zahl, die abgebucht wird, sind dieselbe Zahl."
       },
       "wh-issue-picked": {
         "title": "Die Spalte «Kommissioniert»",
-        "what": "Tragen Sie ein, was Sie tatsächlich zusammengestellt haben, und drücken Sie «Kommissioniertes speichern». Das Speichern bucht nichts ab — es ist Ihre Arbeitsrechnung, und speichern können Sie beliebig oft.",
+        "what": "Tragen Sie ein, was Sie tatsächlich zusammengestellt haben, und drücken Sie «Kommissionierung speichern». Das Speichern bucht nichts ab — es ist Ihre Arbeitsrechnung, und speichern können Sie beliebig oft.",
         "why": "Kommissionieren dauert; das System darf Material nicht abbuchen, bevor Sie es herausgegeben haben."
       },
       "wh-issue-confirm": {
@@ -3001,13 +3001,13 @@
         "why": "Der kürzeste Weg vom Papier zum Lagerbestand."
       },
       "wh-docs-processed": {
-        "title": "«Bearbeitet»",
+        "title": "«Als bearbeitet markieren»",
         "what": "Nach dem Einbuchen markiert sich das Dokument selbst als bearbeitet. Man kann es auch von Hand markieren — oder zurück in die neuen legen, wenn man sich vertippt hat.",
-        "why": "Die Liste «Neu» zeigt dann immer genau das, was noch auf Sie wartet."
+        "why": "Die Liste «Neue» zeigt dann immer genau das, was noch auf Sie wartet."
       },
       "wh-invoice-upload": {
         "title": "Einen Lieferschein erkennen",
-        "what": "Die Seite nimmt eine PDF an: entweder eine Datei von Ihrem Rechner oder die, die die Verwaltung geschickt hat. Das System findet darin Artikelnummern und Mengen.",
+        "what": "Die Seite nimmt eine PDF an: entweder eine Datei von Ihrem Rechner oder die, die die Verwaltung geschickt hat. Die Schaltfläche «Recognize» findet darin Artikelnummern und Mengen.",
         "why": "Zwanzig Zeilen von Hand einzutippen sind zwanzig Gelegenheiten für einen Fehler."
       },
       "wh-invoice-check": {
@@ -3017,7 +3017,7 @@
       },
       "wh-invoice-apply": {
         "title": "Ins Lager einbuchen",
-        "what": "Wählen Sie das Lager und drücken Sie «Einbuchen». Die Ware kommt auf den Bestand, in der Bewegungshistorie entsteht ein Eintrag.",
+        "what": "Wählen Sie das Lager und drücken Sie «Receive to stock» — in Klammern steht, wie viele Positionen gebucht werden. Die Ware kommt auf den Bestand, in der Bewegungshistorie entsteht ein Eintrag.",
         "why": "Das ist der Moment, in dem Angeliefertes zum Bestand im System wird."
       },
       "wh-invoice-labels": {
@@ -3032,12 +3032,12 @@
       },
       "wh-receive-lines": {
         "title": "Ein Beleg aus mehreren Zeilen",
-        "what": "Fügen Sie die nötigen Positionen hinzu, geben Sie die Mengen an und bestätigen Sie. Ein Beleg fasst beliebig viele Zeilen — jede Position einzeln zu buchen ist nicht nötig.",
+        "what": "Fügen Sie die Positionen mit «Position hinzufügen» ein, geben Sie die Mengen an und drücken Sie «Buchen» — in Klammern steht, wie viele Zeilen gefüllt sind. Ein Beleg fasst beliebig viele Zeilen.",
         "why": "Eine Handlung statt zehn getrennter Korrekturen."
       },
       "wh-stock-columns": {
         "title": "Die Spalten der Bestände",
-        "what": "«Menge» ist, was physisch da ist. «Reserviert» ist, was Aufträgen zugesagt wurde. «Verfügbar» ist die Differenz, also das, worüber Sie frei verfügen.",
+        "what": "«Quantity» ist, was physisch da ist. «Reserved» ist, was Aufträgen zugesagt wurde. «Available» ist die Differenz, also das, worüber Sie frei verfügen.",
         "why": "Material kann im Regal liegen und doch schon jemandem gehören — diese Differenz sind Reservierungen."
       },
       "wh-stock-filters": {
@@ -3047,32 +3047,32 @@
       },
       "wh-stock-movement": {
         "title": "Eine Menge korrigieren",
-        "what": "Stimmt der tatsächliche Bestand nicht, buchen Sie eine Bewegung «Korrektur» mit Kommentar — das System hält fest, wer wann und warum geändert hat.",
+        "what": "Stimmt der tatsächliche Bestand nicht, buchen Sie eine Bewegung «Adjust» mit Kommentar — das System hält fest, wer wann und warum geändert hat.",
         "why": "Ein Bestand, der spurlos geändert wird, ist der Anfang von Abweichungen, die später niemand erklären kann."
       },
       "wh-stock-history": {
         "title": "Bewegungshistorie",
-        "what": "Der Reiter «Bewegungshistorie» zeigt jede Bewegung: was, wann, wie viel, von wem und zu welchem Beleg.",
+        "what": "Der Reiter «Movement history» zeigt jede Bewegung: was, wann, wie viel, von wem und zu welchem Beleg.",
         "why": "Die Frage «wo ist es hin» beantwortet die Historie, nicht das Gedächtnis."
       },
       "wh-session-start": {
         "title": "Eine Inventur starten",
-        "what": "Legen Sie eine Sitzung mit Namen an — das System macht eine Momentaufnahme der erwarteten Mengen zum Startzeitpunkt.",
+        "what": "Die Schaltfläche «New stocktake»: Geben Sie ihr einen Namen, und das System macht eine Momentaufnahme der erwarteten Mengen zum Startzeitpunkt.",
         "why": "Eine Zählung braucht etwas zum Vergleichen, und dieser Punkt muss festgehalten sein."
       },
       "wh-session-count": {
-        "title": "Die Spalte «Tatsächlich»",
-        "what": "Bei jeder Position steht die erwartete Menge bereits drin — ändern Sie nur dort, wo die Wirklichkeit abweicht. Die Differenz rechnet das System.",
+        "title": "Die Spalte «Actual»",
+        "what": "In der Spalte «Actual» steht die erwartete Menge bereits. Korrigieren Sie sie dort, wo das Regal etwas anderes sagt, und bestätigen Sie die Zeile (Enter oder die Schaltfläche in der Spalte «Aktionen») — eine unbestätigte Zeile zählt nicht. Die Differenz rechnet das System.",
         "why": "Das meiste stimmt; einzutragen sind nur die Abweichungen."
       },
       "wh-session-complete": {
         "title": "Abschluss",
-        "what": "Nach «Abschließen» bucht das System die Korrekturen für die Abweichungen selbst — die Bestände entsprechen danach der Wirklichkeit.",
+        "what": "Die Schaltfläche «Complete stocktake» bucht die Korrekturen für alle bestätigten Abweichungen — die Bestände entsprechen danach der Wirklichkeit.",
         "why": "Eine Inventur, deren Ergebnis nie gebucht wird, lässt die Bücher genauso falsch, wie sie waren."
       },
       "wh-labels-open": {
         "title": "Wo gedruckt wird",
-        "what": "Katalog → «Etiketten drucken». Fügen Sie die Artikel über die Suche hinzu und geben Sie je Artikel die Anzahl der Aufkleber an.",
+        "what": "Katalog → «Print labels». Fügen Sie die Artikel über die Suche hinzu und geben Sie je Artikel die Anzahl der Aufkleber an.",
         "why": "Ein beschriftetes Regal ist die halbe Ordnung im Lager."
       },
       "wh-labels-size": {
@@ -3082,17 +3082,17 @@
       },
       "wh-labels-print": {
         "title": "Drucken",
-        "what": "«Vorschau» zeigt genau das Blatt, «Drucken» schickt es zum Drucker. Drucken Sie ohne Skalierung — dann stimmt die Größe in Millimetern.",
+        "what": "«Vorschau» zeigt genau das Blatt, «Print labels» schickt es zum Drucker. Drucken Sie ohne Skalierung — dann stimmt die Größe in Millimetern.",
         "why": "Die Skalierung des Druckers ist der häufigste Grund, warum Etiketten nicht zum Regal passen."
       },
       "wh-expected-list": {
         "title": "Die Liste des Erwarteten",
-        "what": "Der Reiter «Vom Lieferanten erwartet» zeigt Einkäufe unterwegs: Lieferant, Bestelldatum, erwartetes Datum.",
+        "what": "Der Reiter «Expected from supplier» zeigt Einkäufe unterwegs: Lieferant, Bestelldatum, erwartetes Datum.",
         "why": "Man sieht, was heute kommt und was schon gestern hätte kommen sollen."
       },
       "wh-expected-receive": {
         "title": "Einen Einkauf annehmen",
-        "what": "Öffnen Sie den Einkauf und drücken Sie «Annehmen»: Geben Sie an, wie viel tatsächlich angeliefert wurde. Teillieferungen sind möglich — der Rest bleibt erwartet.",
+        "what": "Ein Klick auf den Lieferanten öffnet den Einkauf. Unten auf seiner Karte steht der Block «Receive delivery»: Tragen Sie je Zeile ein, wie viel jetzt angekommen ist (und den tatsächlichen Preis, falls er sich geändert hat), wählen Sie das Lager und bestätigen Sie. Teillieferungen sind möglich — der Rest bleibt erwartet.",
         "why": "Lieferanten liefern oft nicht alles auf einmal, und die Bücher müssen das aushalten."
       }
     },
