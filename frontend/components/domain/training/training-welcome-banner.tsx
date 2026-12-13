@@ -14,7 +14,13 @@ import { useTraining } from './training-provider';
  */
 export function TrainingWelcomeBanner() {
   const t = useTranslations('training');
-  const { hasSeenWelcome, dismissWelcome, startCourse } = useTraining();
+  const { hasSeenWelcome, dismissWelcome, startCourse, courses } = useTraining();
+  /*
+   * The first course THIS person has, not a hard-coded 'full-cycle'
+   * (2026-12-13): courses are filtered by permission now, and the
+   * warehouse does not have that one — the button silently did nothing.
+   */
+  const firstCourse = courses.find((course) => course.id === 'full-cycle') ?? courses[0];
 
   return (
     <Dialog open={!hasSeenWelcome} onOpenChange={(open) => { if (!open) dismissWelcome(); }}>
@@ -31,9 +37,10 @@ export function TrainingWelcomeBanner() {
             {t('skipTraining')}
           </Button>
           <Button
+            disabled={!firstCourse}
             onClick={() => {
               dismissWelcome();
-              startCourse('full-cycle');
+              if (firstCourse) startCourse(firstCourse.id);
             }}
           >
             {t('startTraining')}

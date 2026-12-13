@@ -2507,7 +2507,11 @@
     "completionBody": "You walked through the full cycle from creating a product to shipping it to a customer.",
     "backToErp": "Go to SH ERP",
     "repeatTraining": "Repeat training",
-    "noCoursesStarted": "No courses started yet"
+    "noCoursesStarted": "No courses started yet",
+    "nudgeStartTitle": "Wir empfehlen die Schulung",
+    "nudgeResumeTitle": "Schulung fortsetzen",
+    "nudgeProgress": "{done} von {total} Schritten",
+    "nudgeAllCourses": "Alle Kurse"
   },
   "customers": {
     "customerHeader": "Kundendaten",

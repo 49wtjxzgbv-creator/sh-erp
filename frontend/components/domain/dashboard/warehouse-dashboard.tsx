@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { TrainingNudge } from '@/components/domain/training/training-nudge';
 
 /**
  * Робочий стіл комірника (2026-12-13 — "продумай і зроби дашборд для
@@ -63,6 +64,9 @@ export function WarehouseDashboard() {
         </h1>
         <p className="text-sm text-muted-foreground">{t('warehouseSubtitle')}</p>
       </div>
+
+      {/* Disappears by itself once the courses are done — see TrainingNudge. */}
+      <TrainingNudge />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard

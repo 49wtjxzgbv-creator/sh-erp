@@ -2694,7 +2694,11 @@
     "completionBody": "Ви пройшли повний цикл від створення виробу до відвантаження клієнту.",
     "backToErp": "Перейти до SH ERP",
     "repeatTraining": "Повторити навчання",
-    "noCoursesStarted": "Ще не розпочато жодного курсу"
+    "noCoursesStarted": "Ще не розпочато жодного курсу",
+    "nudgeStartTitle": "Радимо пройти навчання",
+    "nudgeResumeTitle": "Продовжте навчання",
+    "nudgeProgress": "{done} із {total} кроків",
+    "nudgeAllCourses": "Усі курси"
   },
   "customers": {
     "customerHeader": "Дані клієнта",

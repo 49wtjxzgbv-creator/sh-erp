@@ -18,6 +18,7 @@ import { OperationsTimelineSection, OperationsTimelineLegend } from '@/component
 import { OnboardingChecklist } from '@/components/domain/dashboard/onboarding-checklist';
 import { RequirePermission } from '@/components/domain/auth/require-permission';
 import { WarehouseDashboard } from '@/components/domain/dashboard/warehouse-dashboard';
+import { TrainingNudge } from '@/components/domain/training/training-nudge';
 import { useHasPermission } from '@/lib/hooks/use-roles';
 import { PlannerOrdersTimelineView } from '@/components/domain/planner/planner-orders-timeline';
 import { PlannerOrdersPrintTable, PlannerOrdersPrintLegend } from '@/components/domain/planner/planner-orders-print';
@@ -113,6 +114,9 @@ function DashboardContent() {
       {isError && <p className="text-sm text-destructive">{t('loadFailed')}</p>}
 
       <OnboardingChecklist />
+
+      {/* Same recommendation the warehouse landing page carries. */}
+      <TrainingNudge />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map(({ key, navKey, href, icon: Icon, label, value, warn }) => (
