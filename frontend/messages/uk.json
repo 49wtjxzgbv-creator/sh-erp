@@ -504,7 +504,9 @@
     "issueRequestPrintOutstanding": "Зібрати",
     "issueRequestPrintPickedBlank": "Зібрано",
     "issueRequestPrintNote": "Примітка",
-    "issueRequestPrintOnlyOutstanding": "Лише те, що ще не видано"
+    "issueRequestPrintClosedLines": "Позиції, що вже видані",
+    "issueRequestPrintAlreadyIssued": "уже видано: {qty}",
+    "issueRequestOverIssueHint": "Видати можна і більше, ніж просили — обмеження немає: у графі «Зібрано» вписуйте стільки, скільки реально віддаєте."
   },
   "bom": {
     "title": "Специфікації (BOM)",

@@ -238,7 +238,16 @@ export default function MaterialIssueRequestPage() {
 
       {/* Stated plainly, because the whole design rests on it. */}
       {!closed && !isDraft && (
-        <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestWriteOffHint')}</p>
+        <>
+          <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestWriteOffHint')}</p>
+          {/*
+           * Said out loud because the screen looks like it caps you
+           * (2026-12-13 — "комірник може видати ж і більше не тільки
+           * менше"). It never did: issue() has no ceiling at requiredQty
+           * on purpose — see its own comment — and this input has no max.
+           */}
+          <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestOverIssueHint')}</p>
+        </>
       )}
       {isDraft && <p className="text-xs text-muted-foreground print:hidden">{t('issueRequestDraftHint')}</p>}
 

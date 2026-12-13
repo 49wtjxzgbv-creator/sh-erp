@@ -503,7 +503,9 @@
     "issueRequestPrintOutstanding": "Zu kommissionieren",
     "issueRequestPrintPickedBlank": "Kommissioniert",
     "issueRequestPrintNote": "Hinweis",
-    "issueRequestPrintOnlyOutstanding": "Nur was noch offen ist"
+    "issueRequestPrintClosedLines": "Bereits ausgegebene Positionen",
+    "issueRequestPrintAlreadyIssued": "bereits ausgegeben: {qty}",
+    "issueRequestOverIssueHint": "Es darf auch mehr ausgegeben werden als angefordert — es gibt keine Obergrenze: tragen Sie in «Kommissioniert» die tatsächliche Menge ein."
   },
   "bom": {
     "title": "Bill of Materials",

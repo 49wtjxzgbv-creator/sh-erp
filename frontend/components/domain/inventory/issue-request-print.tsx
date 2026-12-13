@@ -21,9 +21,16 @@ import type { MaterialIssueRequestDetail } from '@/lib/api-client/material-issue
  * minus already issued, NOT the original figure), where to find it (photo
  * + article), how much the shelf claims to hold, and an empty box to
  * write what was actually taken — the number that gets typed back in
- * afterwards. Fully-issued lines are left off the sheet by default for
- * the same reason: sending somebody to look for what is already on the
- * shop floor is the one thing a pick sheet must not do.
+ * afterwards.
+ *
+ * What is owed is NOT a ceiling (2026-12-13 — "комірник може видати ж і
+ * більше не тільки менше", and the backend's issue() says the same in
+ * its own comment: no cap at requiredQty, a fitter needing three more
+ * bolts should not need a new document). So a line that is already
+ * fully issued stays on the sheet, carrying what went out so far
+ * underneath its name — it is a fact, not a closed door. Unticking
+ * «позиції, що вже видані» drops them for a walk where they are only
+ * noise.
  */
 export const ISSUE_REQUEST_PRINT_AREA_ID = 'material-issue-request';
 
@@ -43,11 +50,11 @@ export function IssueRequestPrint({ request }: { request: MaterialIssueRequestDe
     { id: 'note', label: t('issueRequestPrintNote') },
     /*
      * Not a column — a filter, same trick pick-list-print.tsx uses for
-     * «повний склад». Every option starts ticked, so by default the sheet
-     * carries only what is still owed; untick it to print the document in
-     * full, closed lines included.
+     * «повний склад». Phrased as INCLUDE rather than "only outstanding"
+     * because every option in this dialog starts ticked: ticked prints
+     * the document in full, unticking narrows it to what is still owed.
      */
-    { id: 'onlyOutstanding', label: t('issueRequestPrintOnlyOutstanding') },
+    { id: 'closedLines', label: t('issueRequestPrintClosedLines') },
   ];
 
   /* Every line is pickable individually — half a заявка is a normal walk. */
@@ -62,7 +69,7 @@ export function IssueRequestPrint({ request }: { request: MaterialIssueRequestDe
   const lines = request.lines.filter(
     (line) =>
       printOptions.isRowVisible(line.id) &&
-      (!printOptions.isColumnVisible('onlyOutstanding') || line.requiredQty - line.issuedQty > 0),
+      (printOptions.isColumnVisible('closedLines') || line.requiredQty - line.issuedQty > 0),
   );
   const subtitle = [
     request.customerOrder?.orderNumber ?? t('issueRequestNoOrder'),
@@ -115,7 +122,19 @@ export function IssueRequestPrint({ request }: { request: MaterialIssueRequestDe
                     </td>
                   )}
                   {printOptions.isColumnVisible('article') && <td className="tabular-nums">{line.article}</td>}
-                  {printOptions.isColumnVisible('name') && <td>{line.name}</td>}
+                  {printOptions.isColumnVisible('name') && (
+                    <td>
+                      {line.name}
+                      {/* Said on the line itself rather than in a column of
+                          its own: for most rows it is zero, and an A4 pick
+                          sheet has no width to spare. */}
+                      {line.issuedQty > 0 && (
+                        <span className="block text-xs">
+                          {t('issueRequestPrintAlreadyIssued', { qty: line.issuedQty })}
+                        </span>
+                      )}
+                    </td>
+                  )}
                   {printOptions.isColumnVisible('required') && (
                     <td className="text-right tabular-nums">
                       {outstanding > 0 ? outstanding : 0}

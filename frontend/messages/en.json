@@ -503,7 +503,9 @@
     "issueRequestPrintOutstanding": "To pick",
     "issueRequestPrintPickedBlank": "Picked",
     "issueRequestPrintNote": "Note",
-    "issueRequestPrintOnlyOutstanding": "Only what is still owed"
+    "issueRequestPrintClosedLines": "Lines already issued",
+    "issueRequestPrintAlreadyIssued": "already issued: {qty}",
+    "issueRequestOverIssueHint": "You may hand over more than was asked for — there is no cap: put the real figure in «Picked»."
   },
   "bom": {
     "title": "Bill of Materials",

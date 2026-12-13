@@ -503,7 +503,9 @@
     "issueRequestPrintOutstanding": "Do skompletowania",
     "issueRequestPrintPickedBlank": "Skompletowano",
     "issueRequestPrintNote": "Uwaga",
-    "issueRequestPrintOnlyOutstanding": "Tylko to, czego jeszcze nie wydano"
+    "issueRequestPrintClosedLines": "Pozycje już wydane",
+    "issueRequestPrintAlreadyIssued": "już wydano: {qty}",
+    "issueRequestOverIssueHint": "Można wydać więcej, niż zamówiono — nie ma limitu: w kolumnie „Skompletowano” wpisz rzeczywistą ilość."
   },
   "bom": {
     "title": "Bill of Materials",
