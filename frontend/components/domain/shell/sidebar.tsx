@@ -81,17 +81,34 @@ export const NAV_ITEMS = [
    * work: the list of what the shop is waiting for. Same route either
    * way, so nothing is duplicated except the way in.
    */
-  { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read', badge: 'open-issue-requests' },
+  { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read', badge: 'open-issue-requests', hideIfAnyOf: ['customer-orders:manage'] },
   /*
    * Three more warehouse jobs with their own way in (2026-12-13 — "зроби
    * в комірника окремо в боковому меню також імпорт накладної та
    * оприбуткувати вручну та інвентаризація"). All three are tabs inside
    * Склад as well; for a storekeeper they are not screens buried one
    * level down, they are the day's work.
+   *
+   * `hideIfAnyOf` is how they stay the STOREKEEPER's menu (2026-12-13 —
+   * "йой ти додав в меню адміністратора пункти які в меню комірника").
+   * An admin holds every warehouse permission, so a permission gate
+   * alone put all four in their menu too, where they are clutter: an
+   * admin reaches these occasionally, from the tabs inside Склад. The
+   * screens themselves stay open to them — this hides the shortcut, not
+   * the access.
    */
-  { href: '/inventory/invoice-import', labelKey: 'invoiceImport', icon: FileUp, permission: 'stock:adjust' },
-  { href: '/inventory/receive', labelKey: 'receiveStock', icon: PackagePlus, permission: 'stock:adjust' },
-  { href: '/inventory/sessions', labelKey: 'inventorySessions', icon: ListChecks, permission: 'inventory-sessions:manage' },
+  /*
+   * The same screen, under the name it has for whoever runs the orders
+   * (2026-12-13 — "в адміна просто додай пункт заявка комірнику"). They
+   * do not work the заявки, they RAISE them, so one entry is all their
+   * menu needs — «Нова заявка» on that page offers both ways to form
+   * one. The two items are mutually exclusive by permission, so only
+   * ever one of them is in the menu.
+   */
+  { href: '/inventory/issue-requests', labelKey: 'issueRequestForStorekeeper', icon: ClipboardList, permission: 'customer-orders:manage' },
+  { href: '/inventory/invoice-import', labelKey: 'invoiceImport', icon: FileUp, permission: 'stock:adjust', hideIfAnyOf: ['customer-orders:manage'] },
+  { href: '/inventory/receive', labelKey: 'receiveStock', icon: PackagePlus, permission: 'stock:adjust', hideIfAnyOf: ['customer-orders:manage'] },
+  { href: '/inventory/sessions', labelKey: 'inventorySessions', icon: ListChecks, permission: 'inventory-sessions:manage', hideIfAnyOf: ['customer-orders:manage'] },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
   { href: '/sales', labelKey: 'sales', icon: ShoppingCart, permission: 'customer-orders:read' },
   /*
@@ -212,19 +229,23 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   // positively know they're ungranted, never before that's known.
   const visible = NAV_ITEMS.filter((item) => {
     if (!myPermissions) return true;
+    // Holding a BROADER right is what disqualifies these: they are
+    // somebody else's daily shortcuts, not a capability.
+    if ('hideIfAnyOf' in item && item.hideIfAnyOf.some((k) => granted.has(k))) return false;
     if ('permission' in item) return granted.has(item.permission);
     if ('permissionAnyOf' in item) return item.permissionAnyOf.some((k) => granted.has(k));
     return true;
   });
-  // Only asked for by somebody who can actually see заявки — the hook
-  // stays disabled for everyone else rather than 403ing once a minute.
-  const { data: openIssueRequests } = useOpenMaterialIssueRequestCount(granted.has('stock:read'));
+  // Tied to the entry, not to the permission: with the item hidden there
+  // is nothing to badge, so polling once a minute would be pure waste.
+  const showsIssueRequests = visible.some((item) => 'badge' in item && item.badge === 'open-issue-requests');
+  const { data: openIssueRequests } = useOpenMaterialIssueRequestCount(showsIssueRequests);
 
   return (
     <nav data-tour="sidebar-nav" className="flex-1 space-y-0.5 overflow-y-auto p-2">
       {visible.map((item) => (
         <NavLink
-          key={item.href}
+          key={`${item.href}:${item.labelKey}`}
           {...item}
           collapsed={collapsed}
           badgeCount={'badge' in item && item.badge === 'open-issue-requests' ? (openIssueRequests?.count ?? 0) : 0}

@@ -74,6 +74,7 @@
     "training": "Training",
     "quotations": "Oferty",
     "issueRequests": "Zlecenia wydania",
+    "issueRequestForStorekeeper": "Zapotrzebowanie do magazyniera",
     "invoiceImport": "Import faktury",
     "receiveStock": "Przyjęcie towaru",
     "inventorySessions": "Inwentaryzacja"

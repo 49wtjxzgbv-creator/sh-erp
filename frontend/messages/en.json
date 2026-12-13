@@ -74,6 +74,7 @@
     "training": "Training",
     "quotations": "Quotations",
     "issueRequests": "Issue requests",
+    "issueRequestForStorekeeper": "Request to the storekeeper",
     "invoiceImport": "Invoice import",
     "receiveStock": "Goods receipt",
     "inventorySessions": "Stock-take"

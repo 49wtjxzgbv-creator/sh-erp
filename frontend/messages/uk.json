@@ -75,6 +75,7 @@
     "training": "Навчання",
     "quotations": "Комерційні пропозиції",
     "issueRequests": "Заявки в цех",
+    "issueRequestForStorekeeper": "Заявка комірнику",
     "invoiceImport": "Імпорт накладної",
     "receiveStock": "Оприбуткування",
     "inventorySessions": "Інвентаризація"

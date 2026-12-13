@@ -74,6 +74,7 @@
     "training": "Training",
     "quotations": "Angebote",
     "issueRequests": "Materialausgaben",
+    "issueRequestForStorekeeper": "Anforderung ans Lager",
     "invoiceImport": "Rechnungsimport",
     "receiveStock": "Wareneingang",
     "inventorySessions": "Inventur"
