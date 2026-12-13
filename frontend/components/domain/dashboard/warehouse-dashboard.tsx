@@ -3,13 +3,11 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ClipboardList, Inbox, Truck, ListChecks, PackagePlus, FileUp, Tag, ArrowRight } from 'lucide-react';
+import { ClipboardList, Inbox, ListChecks, PackagePlus, FileUp, Tag, ArrowRight } from 'lucide-react';
 import { useMyProfile } from '@/lib/hooks/use-users';
 import { useMaterialIssueRequests } from '@/lib/hooks/use-material-issue-requests';
 import { useIncomingDocuments } from '@/lib/hooks/use-incoming-documents';
 import { useInventorySessions } from '@/lib/hooks/use-inventory';
-import { usePurchaseOrders } from '@/lib/hooks/use-procurement';
-import { useHasPermission } from '@/lib/hooks/use-roles';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,15 +24,19 @@ import { cn } from '@/lib/utils';
  * the same route wearing her face.
  *
  * Everything here answers one question: what is waiting for me right now.
- * Four counts across the top, then the three lists those counts came
- * from, then the four things she starts by hand. No charts, no money, no
+ * Three counts across the top, then the lists those counts came from,
+ * then the four things she starts by hand. No charts, no money, no
  * company totals — none of that is her job, and a number she cannot act
  * on is noise on a screen she opens twenty times a day.
  *
+ * Очікувані поставки прибрано на прохання (2026-12-13): the deliveries
+ * live on their own Склад tab, where they are actually worked, and the
+ * dashboard is for what lands on her desk.
+ *
  * Built entirely from endpoints her own role already reaches (заявки and
- * документи on `stock:read`, поставки on `purchase-orders:read`,
- * інвентаризація on `inventory-sessions:manage`) — no new backend, and
- * nothing here can 403 on her.
+ * документи on `stock:read`, інвентаризація on
+ * `inventory-sessions:manage`) — no new backend, and nothing here can
+ * 403 on her.
  */
 const OPEN_ISSUE_STATUSES = ['NEW', 'PICKING', 'PARTIALLY_ISSUED'] as const;
 
@@ -46,47 +48,12 @@ export function WarehouseDashboard() {
   const { data: requests } = useMaterialIssueRequests();
   const { data: newDocuments } = useIncomingDocuments({ status: 'NEW' });
   const { data: sessions } = useInventorySessions();
-  // The warehouse may read purchase orders but not manage them; without
-  // even `:read` the deliveries card simply does not render.
-  const canSeeDeliveries = useHasPermission('purchase-orders:read');
-  const { data: purchaseOrders } = usePurchaseOrders(canSeeDeliveries ? { limit: 100 } : { limit: 1 });
 
   const openRequests = useMemo(
     () => (requests ?? []).filter((r) => (OPEN_ISSUE_STATUSES as readonly string[]).includes(r.status)),
     [requests],
   );
   const activeSession = useMemo(() => (sessions ?? []).find((s) => s.status === 'IN_PROGRESS'), [sessions]);
-
-  /*
-   * "Прострочено" is measured against the START of today, not the moment
-   * the page loaded: a delivery expected today is not late at 09:00 and
-   * late again at 17:00 — it is late tomorrow.
-   */
-  const todayStart = useMemo(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  }, []);
-
-  const deliveries = useMemo(() => {
-    if (!canSeeDeliveries) return { open: [], overdue: 0, soon: 0 };
-    const open = (purchaseOrders?.items ?? [])
-      .filter((o) => o.status !== 'DELIVERED')
-      .sort((a, b) => {
-        // Undated orders last: they say nothing about what to expect today.
-        if (!a.expectedDeliveryDate) return 1;
-        if (!b.expectedDeliveryDate) return -1;
-        return a.expectedDeliveryDate.localeCompare(b.expectedDeliveryDate);
-      });
-    const inAWeek = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const overdue = open.filter((o) => o.expectedDeliveryDate && new Date(o.expectedDeliveryDate) < todayStart).length;
-    const soon = open.filter((o) => {
-      if (!o.expectedDeliveryDate) return false;
-      const date = new Date(o.expectedDeliveryDate);
-      return date >= todayStart && date <= inAWeek;
-    }).length;
-    return { open, overdue, soon };
-  }, [purchaseOrders, canSeeDeliveries, todayStart]);
 
   return (
     <div className="space-y-6">
@@ -97,7 +64,7 @@ export function WarehouseDashboard() {
         <p className="text-sm text-muted-foreground">{t('warehouseSubtitle')}</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard
           icon={ClipboardList}
           href="/inventory/issue-requests"
@@ -114,20 +81,6 @@ export function WarehouseDashboard() {
           hint={(newDocuments?.length ?? 0) === 0 ? t('warehouseNothingWaiting') : t('warehouseDocumentsHint')}
           urgent={(newDocuments?.length ?? 0) > 0}
         />
-        {canSeeDeliveries && (
-          <StatCard
-            icon={Truck}
-            href="/inventory/expected"
-            label={ti('expectedFromSupplier')}
-            value={deliveries.open.length}
-            hint={
-              deliveries.overdue > 0
-                ? t('warehouseDeliveriesOverdue', { count: deliveries.overdue })
-                : t('warehouseDeliveriesSoon', { count: deliveries.soon })
-            }
-            urgent={deliveries.overdue > 0}
-          />
-        )}
         <StatCard
           icon={ListChecks}
           href="/inventory/sessions"
@@ -223,47 +176,6 @@ export function WarehouseDashboard() {
           </CardContent>
         </Card>
       </div>
-
-      {canSeeDeliveries && deliveries.open.length > 0 && (
-        <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-base">{ti('expectedFromSupplier')}</CardTitle>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/inventory/expected">
-                {t('warehouseOpenAll')}
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('warehouseSupplier')}</TableHead>
-                  <TableHead>{t('warehouseExpectedOn')}</TableHead>
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {deliveries.open.slice(0, 5).map((order) => {
-                  const overdue = Boolean(order.expectedDeliveryDate && new Date(order.expectedDeliveryDate) < todayStart);
-                  return (
-                    <TableRow key={order.id}>
-                      <TableCell className="font-medium">{order.supplierNameSnapshot}</TableCell>
-                      <TableCell className={cn(overdue && 'text-destructive')}>
-                        {order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString() : '—'}
-                      </TableCell>
-                      <TableCell>
-                        {overdue && <Badge variant="destructive">{t('warehouseOverdue')}</Badge>}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
 
       {/* The four things she starts herself, rather than being handed. */}
       <Card>
