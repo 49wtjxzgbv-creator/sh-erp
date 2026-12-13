@@ -20,6 +20,7 @@ import { useMyPermissions } from '@/lib/hooks/use-roles';
 const TABS = [
   { href: '/inventory', labelKey: 'stockLevels', permission: 'stock:read' },
   { href: '/inventory/movements', labelKey: 'stockHistory', permission: 'stock:read' },
+  { href: '/inventory/receive', labelKey: 'receiveStock', permission: 'stock:adjust' },
   { href: '/inventory/invoice-import', labelKey: 'invoiceImportTitle', permission: 'stock:adjust' },
   { href: '/inventory/in-progress', labelKey: 'inProgress', permission: 'finished-goods:read' },
   { href: '/inventory/finished-goods', labelKey: 'finishedGoods', permission: 'finished-goods:read' },

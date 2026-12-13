@@ -74,7 +74,10 @@
     "planner": "План-графік",
     "training": "Навчання",
     "quotations": "Комерційні пропозиції",
-    "issueRequests": "Заявки в цех"
+    "issueRequests": "Заявки в цех",
+    "invoiceImport": "Імпорт накладної",
+    "receiveStock": "Оприбуткування",
+    "inventorySessions": "Інвентаризація"
   },
   "auth": {
     "loginTitle": "Вхід у систему",
@@ -345,6 +348,8 @@
     "receiveStockSourcePlaceholder": "Напр.: привіз Петро, готівка",
     "receiveStockAddLine": "Додати позицію",
     "receiveStockConfirm": "Оприбуткувати ({count})",
+    "receiveStockDone": "Оприбутковано позицій: {count}.",
+    "receiveStockNoPermission": "Немає доступу до оприбуткування.",
     "moveStock": "Переміщення між складами",
     "movementType": "Тип руху",
     "qtyDelta": "Зміна кількості",

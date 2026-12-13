@@ -30,6 +30,9 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Scissors,
+  FileUp,
+  PackagePlus,
+  ListChecks,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useMobileNav } from '@/components/domain/shell/mobile-nav-context';
@@ -78,6 +81,16 @@ export const NAV_ITEMS = [
    * way, so nothing is duplicated except the way in.
    */
   { href: '/inventory/issue-requests', labelKey: 'issueRequests', icon: ClipboardList, permission: 'stock:read' },
+  /*
+   * Three more warehouse jobs with their own way in (2026-12-13 — "зроби
+   * в комірника окремо в боковому меню також імпорт накладної та
+   * оприбуткувати вручну та інвентаризація"). All three are tabs inside
+   * Склад as well; for a storekeeper they are not screens buried one
+   * level down, they are the day's work.
+   */
+  { href: '/inventory/invoice-import', labelKey: 'invoiceImport', icon: FileUp, permission: 'stock:adjust' },
+  { href: '/inventory/receive', labelKey: 'receiveStock', icon: PackagePlus, permission: 'stock:adjust' },
+  { href: '/inventory/sessions', labelKey: 'inventorySessions', icon: ListChecks, permission: 'inventory-sessions:manage' },
   { href: '/quotations', labelKey: 'quotations', icon: FileText, permission: 'quotations:read' },
   { href: '/sales', labelKey: 'sales', icon: ShoppingCart, permission: 'customer-orders:read' },
   /*

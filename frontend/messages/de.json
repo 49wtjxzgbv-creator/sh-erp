@@ -73,7 +73,10 @@
     "planner": "Schedule",
     "training": "Training",
     "quotations": "Angebote",
-    "issueRequests": "Materialausgaben"
+    "issueRequests": "Materialausgaben",
+    "invoiceImport": "Rechnungsimport",
+    "receiveStock": "Wareneingang",
+    "inventorySessions": "Inventur"
   },
   "auth": {
     "loginTitle": "Anmelden",
@@ -344,6 +347,8 @@
     "receiveStockSourcePlaceholder": "z. B. von Petro gebracht, Barzahlung",
     "receiveStockAddLine": "Position hinzufügen",
     "receiveStockConfirm": "Buchen ({count})",
+    "receiveStockDone": "{count} Position(en) gebucht.",
+    "receiveStockNoPermission": "Kein Zugriff auf den Wareneingang.",
     "moveStock": "Move between warehouses",
     "movementType": "Movement type",
     "qtyDelta": "Quantity change",

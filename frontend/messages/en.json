@@ -73,7 +73,10 @@
     "planner": "Schedule",
     "training": "Training",
     "quotations": "Quotations",
-    "issueRequests": "Issue requests"
+    "issueRequests": "Issue requests",
+    "invoiceImport": "Invoice import",
+    "receiveStock": "Goods receipt",
+    "inventorySessions": "Stock-take"
   },
   "auth": {
     "loginTitle": "Sign in",
@@ -344,6 +347,8 @@
     "receiveStockSourcePlaceholder": "e.g. brought by Petro, cash",
     "receiveStockAddLine": "Add line",
     "receiveStockConfirm": "Receive ({count})",
+    "receiveStockDone": "Received {count} position(s).",
+    "receiveStockNoPermission": "You do not have access to goods receipt.",
     "moveStock": "Move between warehouses",
     "movementType": "Movement type",
     "qtyDelta": "Quantity change",

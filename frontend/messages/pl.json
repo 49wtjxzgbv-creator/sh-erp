@@ -73,7 +73,10 @@
     "planner": "Schedule",
     "training": "Training",
     "quotations": "Oferty",
-    "issueRequests": "Zlecenia wydania"
+    "issueRequests": "Zlecenia wydania",
+    "invoiceImport": "Import faktury",
+    "receiveStock": "Przyjęcie towaru",
+    "inventorySessions": "Inwentaryzacja"
   },
   "auth": {
     "loginTitle": "Logowanie",
@@ -344,6 +347,8 @@
     "receiveStockSourcePlaceholder": "np. przywiózł Petro, gotówka",
     "receiveStockAddLine": "Dodaj pozycję",
     "receiveStockConfirm": "Przyjmij ({count})",
+    "receiveStockDone": "Przyjęto pozycji: {count}.",
+    "receiveStockNoPermission": "Brak dostępu do przyjęcia towaru.",
     "moveStock": "Move between warehouses",
     "movementType": "Movement type",
     "qtyDelta": "Quantity change",
