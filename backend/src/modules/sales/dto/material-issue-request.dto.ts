@@ -7,6 +7,18 @@ export class CreateMaterialIssueRequestDto {
   @IsOptional()
   @IsString()
   comment?: string;
+
+  /**
+   * Вибрані позиції (2026-12-13 — "щоб ми могли обирати що саме нам
+   * поки треба з цього замовлення"). Omit for the whole sheet. What is
+   * left out stays outstanding and comes back in the next заявка for
+   * this order — nothing is lost by sending part of it today.
+   */
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  productIds?: string[];
 }
 
 export class SavePickedLineDto {

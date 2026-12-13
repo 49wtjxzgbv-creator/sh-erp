@@ -71,7 +71,35 @@ export class MaterialIssueRequestsService {
    * same order is subtracted, so re-forming after a partial handover asks
    * for the remainder rather than for everything again.
    */
-  async createForOrder(user: RequestUser, customerOrderId: string, comment?: string) {
+  /**
+   * What this order still owes the shop, with everything needed to
+   * decide what to send NOW (2026-12-13 — "щоб ми могли обирати що саме
+   * нам поки треба з цього замовлення чи по категорії чи типу чи по
+   * постачальнику").
+   *
+   * Creates nothing. The quantities are exactly what `createForOrder`
+   * would freeze into the lines — same pool, same subtraction of what
+   * earlier заявки already issued — so what the picker shows and what
+   * the document gets cannot drift apart.
+   */
+  async previewForOrder(user: RequestUser, customerOrderId: string) {
+    const lines = await this.buildOrderLines(user, customerOrderId);
+    return {
+      lines,
+      // The values actually present on these lines, so the filters can
+      // never offer a category that would return nothing.
+      categories: [...new Set(lines.map((l) => l.category).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'uk')),
+      productGroups: [...new Set(lines.map((l) => l.productGroup).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'uk')),
+      suppliers: [...new Set(lines.map((l) => l.supplierName).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'uk')),
+    };
+  }
+
+  /**
+   * The order's outstanding requirement, one row per product. Shared by
+   * the preview above and by `createForOrder` below — one source, so the
+   * sheet somebody chose from is the sheet they get.
+   */
+  private async buildOrderLines(user: RequestUser, customerOrderId: string) {
     const order = await this.prisma.tenant.customerOrder.findUnique({ where: { id: customerOrderId } });
     if (!order) throw new CodedNotFoundException('CUSTOMER_ORDER_NOT_FOUND', 'Customer order not found.');
 
@@ -95,23 +123,63 @@ export class MaterialIssueRequestsService {
 
     const products = await this.prisma.tenant.product.findMany({
       where: { id: { in: [...required.keys()] } },
-      select: { id: true, article: true, name: true },
+      select: {
+        id: true,
+        article: true,
+        name: true,
+        category: true,
+        productGroup: true,
+        qty: true,
+        unit: { select: { name: true } },
+        // One supplier per row is what a filter can work with: the
+        // default one if somebody marked it, otherwise whichever is
+        // there. Products with several are the exception here.
+        suppliers: { select: { isDefault: true, supplier: { select: { name: true } } } },
+      },
     });
     const productById = new Map(products.map((p) => [p.id, p]));
 
-    const lines = [...required.entries()]
+    return [...required.entries()]
       .map(([productId, requiredQty]) => ({ productId, outstanding: requiredQty - (alreadyIssued.get(productId) ?? 0) }))
       .filter((line) => line.outstanding > 0.0005)
       .map((line) => {
         const product = productById.get(line.productId);
+        const supplier = product?.suppliers.find((s) => s.isDefault) ?? product?.suppliers[0];
         return {
           productId: line.productId,
           requiredQty: line.outstanding,
-          articleSnapshot: product?.article ?? '—',
-          nameSnapshot: product?.name ?? '—',
+          article: product?.article ?? '—',
+          name: product?.name ?? '—',
+          category: product?.category?.trim() || null,
+          productGroup: product?.productGroup?.trim() || null,
+          supplierName: supplier?.supplier.name ?? null,
+          stockQty: Number(product?.qty ?? 0),
+          unit: product?.unit?.name ?? null,
         };
       })
-      .sort((a, b) => a.articleSnapshot.localeCompare(b.articleSnapshot, 'uk'));
+      .sort((a, b) => a.article.localeCompare(b.article, 'uk'));
+  }
+
+  async createForOrder(user: RequestUser, customerOrderId: string, comment?: string, productIds?: string[]) {
+    const order = await this.prisma.tenant.customerOrder.findUnique({ where: { id: customerOrderId } });
+    if (!order) throw new CodedNotFoundException('CUSTOMER_ORDER_NOT_FOUND', 'Customer order not found.');
+
+    const all = await this.buildOrderLines(user, customerOrderId);
+    /*
+     * An explicit selection means "this is what the shop needs now"
+     * (2026-12-13). Leaving it out still forms the whole sheet, which is
+     * what the button on the order page does. What is NOT sent stays
+     * outstanding and comes back in the next заявка for this order —
+     * the already-issued subtraction above is per product, so nothing is
+     * lost by sending part of it today.
+     */
+    const wanted = productIds?.length ? new Set(productIds) : null;
+    const lines = (wanted ? all.filter((line) => wanted.has(line.productId)) : all).map((line) => ({
+      productId: line.productId,
+      requiredQty: line.requiredQty,
+      articleSnapshot: line.article,
+      nameSnapshot: line.name,
+    }));
 
     if (lines.length === 0) {
       throw new CodedBadRequestException(

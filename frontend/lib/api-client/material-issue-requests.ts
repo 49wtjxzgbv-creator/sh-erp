@@ -78,8 +78,12 @@ export async function getMaterialIssueRequest(id: string) {
   return apiClient.get<MaterialIssueRequestDetail>(`material-issue-requests/${id}`);
 }
 
-export async function createMaterialIssueRequestForOrder(customerOrderId: string, comment?: string) {
-  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/for-order/${customerOrderId}`, { comment });
+/** `productIds` narrows the sheet to what the shop needs now; omit it for the whole order. */
+export async function createMaterialIssueRequestForOrder(customerOrderId: string, comment?: string, productIds?: string[]) {
+  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/for-order/${customerOrderId}`, {
+    comment,
+    ...(productIds?.length ? { productIds } : {}),
+  });
 }
 
 /** Saves the storekeeper's working copy. Explicitly does NOT move stock — see the service's own comment. */
@@ -122,4 +126,29 @@ export function createAdHocMaterialIssueRequest(input: {
   lines: Array<{ productId: string; requiredQty: number; note?: string }>;
 }) {
   return apiClient.post<MaterialIssueRequestDetail>('material-issue-requests', input);
+}
+
+/** One outstanding requirement of an order, with everything the chooser filters on. */
+export interface OrderIssueLinePreview {
+  productId: string;
+  article: string;
+  name: string;
+  requiredQty: number;
+  category: string | null;
+  productGroup: string | null;
+  supplierName: string | null;
+  stockQty: number;
+  unit: string | null;
+}
+
+export interface OrderIssuePreview {
+  lines: OrderIssueLinePreview[];
+  categories: string[];
+  productGroups: string[];
+  suppliers: string[];
+}
+
+/** Creates nothing — the sheet to choose from before forming a заявка. */
+export function previewOrderIssueLines(customerOrderId: string) {
+  return apiClient.get<OrderIssuePreview>(`material-issue-requests/for-order/${customerOrderId}/preview`);
 }

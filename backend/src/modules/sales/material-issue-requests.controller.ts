@@ -56,6 +56,17 @@ export class MaterialIssueRequestsController {
     return this.service.createAdHoc(user, dto);
   }
 
+  @Get('for-order/:customerOrderId/preview')
+  @RequirePermissions('customer-orders:manage')
+  @ApiOperation({
+    summary:
+      'Що це замовлення ще винне цеху — з категорією, товарною групою, постачальником і залишком по кожній позиції. ' +
+      'Нічого не створює: це перелік, з якого обирають, що відправити зараз.',
+  })
+  async previewForOrder(@CurrentUser() user: RequestUser, @Param('customerOrderId') customerOrderId: string) {
+    return this.service.previewForOrder(user, customerOrderId);
+  }
+
   @Post('for-order/:customerOrderId')
   @RequirePermissions('customer-orders:manage')
   @ApiOperation({
@@ -68,7 +79,7 @@ export class MaterialIssueRequestsController {
     @Param('customerOrderId') customerOrderId: string,
     @Body() dto: CreateMaterialIssueRequestDto,
   ) {
-    return this.service.createForOrder(user, customerOrderId, dto.comment);
+    return this.service.createForOrder(user, customerOrderId, dto.comment, dto.productIds);
   }
 
   @Post(':id/send')

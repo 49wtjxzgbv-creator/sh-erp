@@ -37,8 +37,16 @@ describe('MaterialIssueRequestsService', () => {
         customerOrder: { findUnique: jest.fn().mockResolvedValue({ id: 'ord1', orderNumber: '441835' }) },
         product: {
           findMany: jest.fn().mockResolvedValue([
-            { id: 'p1', article: '0013', name: 'Болт', qty: 100, unit: { name: 'шт' } },
-            { id: 'p2', article: '0020', name: 'Гайка', qty: 2, unit: { name: 'шт' } },
+            {
+              id: 'p1', article: '0013', name: 'Болт', qty: 100, unit: { name: 'шт' },
+              category: 'комплектуючі', productGroup: 'метиз',
+              suppliers: [{ isDefault: true, supplier: { name: 'Кріпмаркет' } }],
+            },
+            {
+              id: 'p2', article: '0020', name: 'Гайка', qty: 2, unit: { name: 'шт' },
+              category: null, productGroup: 'метиз',
+              suppliers: [],
+            },
           ]),
         },
         warehouse: { findFirst: jest.fn().mockResolvedValue({ id: 'wMain', isDefault: true }) },
@@ -536,6 +544,58 @@ describe('MaterialIssueRequestsService', () => {
 
       expect(stockService.applyMovement).toHaveBeenCalled();
       expect(stockReservationService.consume).not.toHaveBeenCalled();
+    });
+  });
+
+
+  /**
+   * Вибір позицій (2026-12-13 — "щоб ми могли обирати що саме нам поки
+   * треба з цього замовлення чи по категорії чи типу чи по
+   * постачальнику"). The preview is what the chooser sees; the create
+   * must agree with it, and must not quietly lose what was left out.
+   */
+  describe('choosing part of an order', () => {
+    it('previews the outstanding lines with what the filters need, creating nothing', async () => {
+      const preview = await service.previewForOrder(user, 'ord1');
+
+      expect(prisma.tenant.materialIssueRequest.create).not.toHaveBeenCalled();
+      expect(preview.lines).toEqual([
+        expect.objectContaining({ productId: 'p1', article: '0013', category: 'комплектуючі', productGroup: 'метиз', supplierName: 'Кріпмаркет', stockQty: 100 }),
+        expect.objectContaining({ productId: 'p2', article: '0020', category: null, supplierName: null }),
+      ]);
+      expect(preview.categories).toEqual(['комплектуючі']);
+      expect(preview.productGroups).toEqual(['метиз']);
+      expect(preview.suppliers).toEqual(['Кріпмаркет']);
+    });
+
+    it('forms the document from the chosen products only', async () => {
+      await service.createForOrder(user, 'ord1', undefined, ['p2']);
+
+      const lines = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data.lines.create;
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ productId: 'p2', articleSnapshot: '0020' });
+    });
+
+    it('still forms the whole sheet when nothing was chosen', async () => {
+      await service.createForOrder(user, 'ord1');
+
+      expect(prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data.lines.create).toHaveLength(2);
+    });
+
+    /**
+     * The quantities in the preview and in the document must come from
+     * the same place, or somebody picks 6 and the storekeeper is asked
+     * for 10.
+     */
+    it('carries the same quantity the preview showed, remainder and all', async () => {
+      prisma.tenant.materialIssueRequestLine.groupBy.mockResolvedValue([{ productId: 'p1', _sum: { issuedQty: 4 } }]);
+
+      const preview = await service.previewForOrder(user, 'ord1');
+      await service.createForOrder(user, 'ord1', undefined, ['p1']);
+
+      const line = prisma.tenant.materialIssueRequest.create.mock.calls[0][0].data.lines.create[0];
+      expect(preview.lines.find((l) => l.productId === 'p1')?.requiredQty).toBe(6);
+      expect(line.requiredQty).toBe(6);
     });
   });
 

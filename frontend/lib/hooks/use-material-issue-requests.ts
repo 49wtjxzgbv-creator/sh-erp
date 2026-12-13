@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelMaterialIssueRequest,
   createMaterialIssueRequestForOrder,
+  previewOrderIssueLines,
   createAdHocMaterialIssueRequest,
   getMaterialIssueRequest,
   issueMaterialIssueRequest,
@@ -36,8 +37,27 @@ export function useMaterialIssueRequest(id: string | undefined) {
 export function useCreateMaterialIssueRequest(customerOrderId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (comment?: string) => createMaterialIssueRequestForOrder(customerOrderId, comment),
+    mutationFn: (input?: string | { comment?: string; productIds?: string[] }) => {
+      // Accepts a bare comment so the button on the order page (which
+      // forms the whole sheet) stays a one-liner.
+      const { comment, productIds } = typeof input === 'string' || input === undefined ? { comment: input, productIds: undefined } : input;
+      return createMaterialIssueRequestForOrder(customerOrderId, comment, productIds);
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+/**
+ * What the order still owes the shop. Fetched only once an order is
+ * actually picked, and kept briefly fresh — the numbers move whenever
+ * another заявка is issued against the same order.
+ */
+export function useOrderIssuePreview(customerOrderId: string | undefined) {
+  return useQuery({
+    queryKey: [ROOT, 'preview', customerOrderId ?? ''] as const,
+    queryFn: () => previewOrderIssueLines(customerOrderId as string),
+    enabled: Boolean(customerOrderId),
+    staleTime: 30_000,
   });
 }
 
