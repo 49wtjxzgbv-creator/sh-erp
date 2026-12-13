@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink, X } from 'lucide-react';
 import { useProducts } from '@/lib/hooks/use-catalog';
+import { useFilesForEntities } from '@/lib/hooks/use-files';
 import { PrintArea, PrintButton, openInPopup } from '@/components/domain/print/print-area';
 import { ProductLabelsPrintContent } from './product-labels-print-content';
 import {
@@ -19,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Avatar } from '@/components/ui/avatar';
 
 export interface ProductLabelsDialogProps {
   open: boolean;
@@ -62,6 +64,24 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
   const [selected, setSelected] = useState<SelectedLabel[]>([]);
   const [size, setSize] = useState<LabelSizeId>(DEFAULT_LABEL_SIZE);
   const { data } = useProducts({ search, limit: 20 });
+
+  /*
+   * Фото і в списку, і на етикетці (2026-12-13). One batched request for
+   * everything on screen — the search results AND what is already picked,
+   * because the two lists rarely overlap once you have searched again.
+   */
+  const photoProductIds = useMemo(
+    () => Array.from(new Set([...(data?.items ?? []).map((p) => p.id), ...selected.map((s) => s.productId)])),
+    [data, selected],
+  );
+  const { data: photosByProduct } = useFilesForEntities('Product', photoProductIds, 'PRODUCT_PHOTO');
+  const photoUrls = useMemo(
+    () =>
+      Object.fromEntries(
+        photoProductIds.map((id) => [id, photosByProduct?.[id]?.[0]?.downloadUrl]),
+      ) as Record<string, string | undefined>,
+    [photoProductIds, photosByProduct],
+  );
 
   function addProduct(p: { id: string; article: string; code: string | null; name: string; cell: string | null }) {
     setSelected((prev) =>
@@ -124,9 +144,12 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
                       key={p.id}
                       type="button"
                       onClick={() => addProduct(p)}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-secondary"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-secondary"
                     >
-                      <span>{p.article} — {p.name}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Avatar src={photoUrls[p.id]} size="sm" zoomable={false} />
+                        <span className="truncate">{p.article} — {p.name}</span>
+                      </span>
                       <span className="text-xs text-muted-foreground">+</span>
                     </button>
                   ))
@@ -140,6 +163,7 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
               <div className="space-y-2">
                 {selected.map((s) => (
                   <div key={s.productId} className="flex items-center justify-between gap-2 rounded-md border border-border p-2">
+                    <Avatar src={photoUrls[s.productId]} size="sm" zoomable={false} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{s.article}</p>
                       <p className="truncate text-xs text-muted-foreground">{s.name}</p>
@@ -208,7 +232,7 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
        */}
       {open && labelInstances.length > 0 && (
         <PrintArea className="print-area--labels">
-          <ProductLabelsPrintContent labelInstances={labelInstances} size={size} />
+          <ProductLabelsPrintContent labelInstances={labelInstances} size={size} photoUrls={photoUrls} />
         </PrintArea>
       )}
     </>

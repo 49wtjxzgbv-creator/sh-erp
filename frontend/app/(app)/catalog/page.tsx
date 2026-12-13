@@ -111,6 +111,18 @@ function CatalogLabelsPreview({ payload, size }: { payload: string; size: string
   );
   const productIds = useMemo(() => parsed.map((p) => p.productId), [parsed]);
   const { data: productsById } = useProductsByIds(productIds);
+  // The label carries a photo now, and a presigned URL cannot survive the
+  // trip through the URL bar — so the preview resolves its own, same as
+  // the dialog does for the real print.
+  const { data: labelPhotos } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
+  const labelPhotoUrls = useMemo(
+    () =>
+      Object.fromEntries(productIds.map((id) => [id, labelPhotos?.[id]?.[0]?.downloadUrl])) as Record<
+        string,
+        string | undefined
+      >,
+    [productIds, labelPhotos],
+  );
 
   const selected: SelectedLabel[] = parsed
     .map(({ productId, copies }) => {
@@ -125,6 +137,7 @@ function CatalogLabelsPreview({ payload, size }: { payload: string; size: string
       <ProductLabelsPrintContent
         labelInstances={expandLabelCopies(selected)}
         size={isLabelSizeId(size) ? size : DEFAULT_LABEL_SIZE}
+        photoUrls={labelPhotoUrls}
       />
     </PrintArea>
   );
