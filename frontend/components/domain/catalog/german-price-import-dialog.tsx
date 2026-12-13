@@ -1,12 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePreviewGermanPriceImport, useApplyGermanPriceImport } from '@/lib/hooks/use-catalog';
+import { useFilesForEntities } from '@/lib/hooks/use-files';
 import type { GermanPricePreviewResult } from '@/lib/api-client/catalog';
 import { useApiErrorMessage } from '@/lib/api-error-message';
+import { PrintArea, PrintButton } from '@/components/domain/print/print-area';
+import { GermanPriceImportPrintContent } from './german-price-import-print-content';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Avatar } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 
 export interface GermanPriceImportDialogProps {
@@ -29,6 +33,7 @@ export interface GermanPriceImportDialogProps {
 export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImportDialogProps) {
   const t = useTranslations('catalog');
   const tc = useTranslations('common');
+  const tp = useTranslations('print');
   const apiErrorMessage = useApiErrorMessage();
   const previewMutation = usePreviewGermanPriceImport();
   const applyMutation = useApplyGermanPriceImport();
@@ -84,7 +89,26 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
 
   const includedCount = preview ? preview.matched.length - excluded.size : 0;
 
+  /*
+   * Фото біля артикулів (2026-12-13 — "треба щоб також було фото біля
+   * артикулів"): one batched request for every matched row. Only the
+   * matched rows have a productId at all — an unmatched article is, by
+   * definition, not a product in this catalog, so there is no photo to
+   * show next to it.
+   */
+  const matchedProductIds = useMemo(() => (preview?.matched ?? []).map((m) => m.productId), [preview]);
+  const { data: photosByProduct } = useFilesForEntities('Product', matchedProductIds, 'PRODUCT_PHOTO');
+  const photoUrls = useMemo(
+    () =>
+      Object.fromEntries(matchedProductIds.map((id) => [id, photosByProduct?.[id]?.[0]?.downloadUrl])) as Record<
+        string,
+        string | undefined
+      >,
+    [matchedProductIds, photosByProduct],
+  );
+
   return (
+    <>
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
@@ -95,6 +119,8 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
           <div className="space-y-4">
             <p className="text-sm">{t('germanPriceImportApplied', { count: applied })}</p>
             <DialogFooter>
+              {/* Still printable after the write — "ось що я оновила" is the sheet worth keeping. */}
+              <PrintButton label={tp('printRecognized')} className="mr-auto" />
               <Button onClick={() => onOpenChange(false)}>{tc('close')}</Button>
             </DialogFooter>
           </div>
@@ -113,6 +139,7 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
                   <thead className="sticky top-0 bg-background">
                     <tr className="border-b border-border text-left text-xs text-muted-foreground">
                       <th className="w-8 p-2" />
+                      <th className="w-12 p-2" />
                       <th className="p-2">{t('article')}</th>
                       <th className="p-2">{t('name')}</th>
                       <th className="p-2 text-right">{t('germanPriceImportCurrent')}</th>
@@ -130,6 +157,9 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
                             onChange={() => toggle(m.productId)}
                             aria-label={m.article}
                           />
+                        </td>
+                        <td className="p-2">
+                          <Avatar src={photoUrls[m.productId]} size="sm" />
                         </td>
                         <td className="max-w-[8rem] truncate p-2" title={m.article}>{m.article}</td>
                         <td className="max-w-[12rem] truncate p-2" title={m.productName}>{m.productName}</td>
@@ -171,6 +201,7 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
             )}
             {error && <p className="text-sm text-destructive">{error}</p>}
             <DialogFooter>
+              <PrintButton label={tp('printRecognized')} className="mr-auto" />
               <Button variant="outline" onClick={reset}>{tc('cancel')}</Button>
               <Button onClick={handleApply} loading={applyMutation.isPending} disabled={includedCount === 0}>
                 {t('germanPriceImportApply', { count: includedCount })}
@@ -197,5 +228,22 @@ export function GermanPriceImportDialog({ open, onOpenChange }: GermanPriceImpor
         )}
       </DialogContent>
     </Dialog>
+
+    {/*
+      * OUTSIDE the dialog, same as ProductLabelsDialog: DialogContent is
+      * fixed, translated and scroll-clipped, and a print area inside it
+      * prints clipped (the blank-sheet bug of 2026-12-13).
+      */}
+    {open && preview && (
+      <PrintArea>
+        <GermanPriceImportPrintContent
+          preview={preview}
+          excluded={excluded}
+          photoUrls={photoUrls}
+          fileName={file?.name}
+        />
+      </PrintArea>
+    )}
+    </>
   );
 }

@@ -300,7 +300,8 @@
     "priceHistoryDescription": "Кожна зміна ціни «з ПДВ» або «без ПДВ» — коли, ким і з чого на що. Поточна ціна лишається у полях вище.",
     "priceHistorySourceImport": "Імпорт",
     "priceHistoryNoPrice": "не було",
-    "priceHistoryCleared": "очищено"
+    "priceHistoryCleared": "очищено",
+    "germanPriceImportApplyColumn": "Оновити"
   },
   "settings": {
     "title": "Налаштування компанії",
@@ -1911,7 +1912,9 @@
     "printProfitReport": "Друкувати (PDF)",
     "profitReportTitle": "Прибуток по замовленню",
     "printOrderPayroll": "Друкувати (PDF)",
-    "orderPayrollTitle": "Зарплата по замовленню"
+    "orderPayrollTitle": "Зарплата по замовленню",
+    "printRecognized": "Друкувати розпізнане",
+    "germanPriceImportTitle": "Розпізнані ціни (Німеччина)"
   },
   "legacyImport": {
     "title": "Джерела імпорту",
