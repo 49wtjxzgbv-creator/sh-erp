@@ -67,6 +67,19 @@ export default function InventorySessionDetailPage() {
   const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
 
   const [savingProductId, setSavingProductId] = useState<string | null>(null);
+  /*
+   * Which rows the person actually touched (2026-12-13 — "зроби щоб
+   * графа фактично була автоматично заповнена кількістю очікувано але
+   * було можна редагувати").
+   *
+   * The pre-filled number is a SUGGESTION, so simply tabbing past a row
+   * must not record a count: otherwise running the cursor down a
+   * 143-row sheet would mark everything as counted-and-matching without
+   * anybody looking at a shelf, and завершення would then reconcile
+   * nothing while claiming the stock was verified. A row is saved when
+   * it is edited, or when Enter confirms it as it stands.
+   */
+  const [touched, setTouched] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [completeResult, setCompleteResult] = useState<number | null>(null);
 
@@ -155,6 +168,8 @@ export default function InventorySessionDetailPage() {
         </p>
       )}
 
+      {isOpen && items && items.length > 0 && <p className="text-xs text-muted-foreground">{t('sessionCountHint')}</p>}
+
       {completeResult !== null && (
         <p className="text-sm text-success">
           {t('discrepanciesReconciled')}: {completeResult}
@@ -210,17 +225,32 @@ export default function InventorySessionDetailPage() {
                       type="number"
                       step="any"
                       min={0}
-                      defaultValue={item.actualQty ?? ''}
-                      placeholder={t('actualQtyPlaceholder')}
-                      className={cn('h-8 w-24 text-right', savingProductId === item.productId && 'opacity-50')}
+                      // Pre-filled with what the system expects, so the
+                      // common case — it matches — needs no typing at
+                      // all, and the uncommon one is a correction rather
+                      // than an entry from scratch.
+                      defaultValue={item.actualQty ?? item.expectedQty}
+                      className={cn(
+                        'h-8 w-24 text-right',
+                        // Until the row is actually counted the number in
+                        // the box is the system's guess, not a fact, and
+                        // it should not read like one.
+                        !item.counted && !touched.has(item.productId) && 'text-muted-foreground',
+                        savingProductId === item.productId && 'opacity-50',
+                      )}
+                      onChange={() => setTouched((prev) => (prev.has(item.productId) ? prev : new Set(prev).add(item.productId)))}
                       onBlur={(e) => {
+                        if (!touched.has(item.productId)) return;
                         if (e.target.value.trim() === String(item.actualQty ?? '')) return;
                         handleCount(item.productId, e.target.value);
                       }}
-                      // Enter saves without reaching for the mouse — a
-                      // whole sheet gets typed one row after another.
+                      // Enter confirms the row as it stands — the way to
+                      // accept the pre-filled number without retyping it.
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                        if (e.key !== 'Enter') return;
+                        setTouched((prev) => new Set(prev).add(item.productId));
+                        handleCount(item.productId, (e.target as HTMLInputElement).value);
+                        (e.target as HTMLInputElement).blur();
                       }}
                     />
                   ) : (
