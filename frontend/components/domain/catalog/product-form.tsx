@@ -362,7 +362,12 @@ export function ProductForm({
   const currency = watch('currency');
   const initialWarehouseId = watch('initialWarehouseId');
   const sellPriceEur = watch('sellPriceEur');
-  const germanPriceExclVat = watch('germanPriceExclVat');
+  // З ПДВ, не без (2026-12-13 — "має порівнювати ціну продажу з ціною
+  // німецькою з пдв"): our own sale price is what a customer pays, so the
+  // German number it is held against has to be what a customer pays
+  // there. Comparing against the ex-VAT figure quietly flattered every
+  // margin on this screen by the German VAT rate.
+  const germanPriceInclVat = watch('germanPriceInclVat');
 
   // "щоб бачити різницю між нашими цінами і чужими... собівартість наша
   // ціна ціна в німеччині і різниця з собівартістю" (2026-10-10): same
@@ -379,7 +384,7 @@ export function ProductForm({
   // empty) — zod's own coercion only runs at submit time, same reality
   // assembly-form.tsx's own `numeric` helper already works around.
   const sellPriceRaw = sellPriceEur as unknown as number | string | undefined;
-  const germanPriceRaw = germanPriceExclVat as unknown as number | string | undefined;
+  const germanPriceRaw = germanPriceInclVat as unknown as number | string | undefined;
   const sellPriceNum = sellPriceRaw === '' || sellPriceRaw === undefined ? null : Number(sellPriceRaw);
   const germanPriceNum = germanPriceRaw === '' || germanPriceRaw === undefined ? null : Number(germanPriceRaw);
   const priceDiff =
@@ -663,7 +668,7 @@ export function ProductForm({
               <p className="text-lg font-semibold">{formatEur(sellPriceNum!)}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">{t('germanPriceExclVat')}</p>
+              <p className="text-xs text-muted-foreground">{t('germanPriceInclVat')}</p>
               <p className="text-lg font-semibold">{formatEur(germanPriceNum!)}</p>
             </div>
             <div>
