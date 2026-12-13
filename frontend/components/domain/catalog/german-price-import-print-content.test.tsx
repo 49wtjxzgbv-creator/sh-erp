@@ -68,6 +68,40 @@ describe('GermanPriceImportPrintContent', () => {
     expect(screen.getByText('germanPriceImportApply:{"count":1}')).toBeInTheDocument();
   });
 
+  /**
+   * "в друці там де різниця в ціні також хай буде червоним та зеленим так
+   * як і в передперегляді" (2026-12-14). Same sign convention as the
+   * dialog's own table — a price that went UP is green — and nothing is
+   * coloured where there is no previous price to compare against.
+   */
+  it('colours the difference the same way the on-screen table does', () => {
+    renderSheet();
+    const rows = screen.getAllByRole('row').slice(1);
+    const diffCell = (row: HTMLElement) => row.querySelectorAll('td')[6];
+
+    expect(diffCell(rows[0]).className).toContain('text-success');
+    expect(diffCell(rows[0]).className).not.toContain('text-destructive');
+    // No previous price → no direction, so no colour at all.
+    expect(diffCell(rows[1]).className).not.toMatch(/text-(success|destructive)/);
+  });
+
+  it('colours a price that went down red', () => {
+    render(
+      <GermanPriceImportPrintContent
+        preview={{
+          matched: [{ article: 'A-3', productId: 'p3', productName: 'Вал', recognizedPrice: 7, currentPrice: 10, diff: -3 }],
+          unmatched: [],
+          ambiguous: [],
+        }}
+        excluded={new Set()}
+      />,
+    );
+
+    const diffCell = screen.getAllByRole('row')[1].querySelectorAll('td')[6];
+    expect(diffCell.className).toContain('text-destructive');
+    expect(diffCell).toHaveTextContent('-3.00');
+  });
+
   it('prints an em dash where there was no previous price, not a zero', () => {
     renderSheet();
     const rows = screen.getAllByRole('row').slice(1);

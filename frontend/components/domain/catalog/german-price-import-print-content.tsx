@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import type { GermanPricePreviewResult } from '@/lib/api-client/catalog';
 import { PrintDocumentHeader } from '@/components/domain/print/print-area';
+import { cn } from '@/lib/utils';
 
 /**
  * Printable sheet of what the «Імпорт цін (Німеччина)» recognition found
@@ -85,7 +86,23 @@ export function GermanPriceImportPrintContent({
                     {m.currentPrice === null ? '—' : m.currentPrice.toFixed(2)}
                   </td>
                   <td className="py-1 pr-2 text-right font-semibold tabular-nums">{m.recognizedPrice.toFixed(2)}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">
+                  {/*
+                    * Coloured on paper exactly as on screen (2026-12-14 —
+                    * "в друці там де різниця в ціні також хай буде червоним
+                    * та зеленим так як і в передперегляді"). Safe to rely on
+                    * here: globals.css forces `print-color-adjust: exact` on
+                    * every element and re-declares the light-theme
+                    * --success/--destructive inside `.print-area`, so the
+                    * colours survive a real print and never depend on the
+                    * viewer's dark mode. Same sign convention as the dialog:
+                    * a price that went UP is green, down is red.
+                    */}
+                  <td
+                    className={cn(
+                      'py-1 pr-2 text-right tabular-nums',
+                      m.diff !== null && m.diff !== 0 && (m.diff > 0 ? 'text-success' : 'text-destructive'),
+                    )}
+                  >
                     {m.diff === null ? '—' : (m.diff > 0 ? '+' : '') + m.diff.toFixed(2)}
                   </td>
                   <td className="py-1 text-right">{excluded.has(m.productId) ? tc('no') : tc('yes')}</td>
