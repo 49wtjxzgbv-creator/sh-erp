@@ -280,7 +280,9 @@
     "labelsPerPage": "na arkuszu: {count}",
     "labelsTotal": "Etykiet: {labels} · arkuszy: {pages}",
     "labelsScaleHint": "drukuj w skali 100% ze standardowymi marginesami",
-    "labelCopies": "Liczba etykiet"
+    "labelCopies": "Liczba etykiet",
+    "labelWithPhoto": "Zdjęcie na etykiecie",
+    "labelWithQr": "Kod QR na etykiecie"
   },
   "settings": {
     "title": "Ustawienia firmy",

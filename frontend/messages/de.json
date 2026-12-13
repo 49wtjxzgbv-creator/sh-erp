@@ -280,7 +280,9 @@
     "labelsPerPage": "pro Blatt: {count}",
     "labelsTotal": "Etiketten: {labels} · Blätter: {pages}",
     "labelsScaleHint": "ohne Skalierung (100%) mit Standardrändern drucken",
-    "labelCopies": "Anzahl der Etiketten"
+    "labelCopies": "Anzahl der Etiketten",
+    "labelWithPhoto": "Foto auf dem Etikett",
+    "labelWithQr": "QR-Code auf dem Etikett"
   },
   "settings": {
     "title": "Unternehmenseinstellungen",

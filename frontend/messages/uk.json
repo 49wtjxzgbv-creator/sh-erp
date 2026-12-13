@@ -281,7 +281,9 @@
     "labelsPerPage": "на аркуші: {count}",
     "labelsTotal": "Етикеток: {labels} · аркушів: {pages}",
     "labelsScaleHint": "друкуйте без масштабування (100%), поля — стандартні",
-    "labelCopies": "Кількість етикеток"
+    "labelCopies": "Кількість етикеток",
+    "labelWithPhoto": "Фото на етикетці",
+    "labelWithQr": "QR-код на етикетці"
   },
   "settings": {
     "title": "Налаштування компанії",

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink, X } from 'lucide-react';
 import { useProducts } from '@/lib/hooks/use-catalog';
@@ -9,9 +9,10 @@ import { PrintArea, PrintButton, openInPopup } from '@/components/domain/print/p
 import { ProductLabelsPrintContent } from './product-labels-print-content';
 import {
   expandLabelCopies,
-  LABEL_SIZES,
+  LABEL_LAYOUTS,
   DEFAULT_LABEL_SIZE,
   labelsPerPage,
+  labelDimensions,
   type LabelSizeId,
   type SelectedLabel,
 } from './product-labels';
@@ -63,6 +64,8 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<SelectedLabel[]>([]);
   const [size, setSize] = useState<LabelSizeId>(DEFAULT_LABEL_SIZE);
+  const [withPhoto, setWithPhoto] = useState(true);
+  const [withQr, setWithQr] = useState(true);
   const { data } = useProducts({ search, limit: 20 });
 
   /*
@@ -104,6 +107,15 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
     setSelected([]);
   }
 
+  /*
+   * The QR points at this very deployment's own product page, so the
+   * origin has to come from the browser — on the server there is none,
+   * and a label printed with a hard-coded host would scan into the wrong
+   * system the day this runs anywhere else.
+   */
+  const [origin, setOrigin] = useState<string | undefined>(undefined);
+  useEffect(() => setOrigin(window.location.origin), []);
+
   const labelInstances = expandLabelCopies(selected);
   const perPage = labelsPerPage(size);
   const pages = Math.ceil(labelInstances.length / perPage);
@@ -123,6 +135,8 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
     url.searchParams.set('print', '1');
     url.searchParams.set('labels', payload);
     url.searchParams.set('labelSize', size);
+    url.searchParams.set('labelPhoto', withPhoto ? '1' : '0');
+    url.searchParams.set('labelQr', withQr ? '1' : '0');
     openInPopup(url.toString());
   }
 
@@ -191,13 +205,28 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Object.keys(LABEL_SIZES) as LabelSizeId[]).map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {LABEL_SIZES[id].width}×{LABEL_SIZES[id].height} {t('labelSizeMm')} · {t('labelsPerPage', { count: labelsPerPage(id) })}
-                    </SelectItem>
-                  ))}
+                  {(Object.keys(LABEL_LAYOUTS) as LabelSizeId[]).map((id) => {
+                    const { width, height } = labelDimensions(id);
+                    return (
+                      <SelectItem key={id} value={id}>
+                        {t('labelsPerPage', { count: labelsPerPage(id) })} · {width.toFixed(0)}×{height.toFixed(0)}{' '}
+                        {t('labelSizeMm')}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={withPhoto} onChange={(e) => setWithPhoto(e.target.checked)} />
+                {t('labelWithPhoto')}
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={withQr} onChange={(e) => setWithQr(e.target.checked)} />
+                {t('labelWithQr')}
+              </label>
             </div>
 
             {labelInstances.length > 0 && (
@@ -232,7 +261,14 @@ export function ProductLabelsDialog({ open, onOpenChange }: ProductLabelsDialogP
        */}
       {open && labelInstances.length > 0 && (
         <PrintArea className="print-area--labels">
-          <ProductLabelsPrintContent labelInstances={labelInstances} size={size} photoUrls={photoUrls} />
+          <ProductLabelsPrintContent
+            labelInstances={labelInstances}
+            size={size}
+            photoUrls={photoUrls}
+            withPhoto={withPhoto}
+            withQr={withQr}
+            origin={origin}
+          />
         </PrintArea>
       )}
     </>

@@ -1,5 +1,15 @@
 import { useTranslations } from 'next-intl';
-import { LABEL_SIZES, DEFAULT_LABEL_SIZE, type LabelSizeId, type SelectedLabel } from './product-labels';
+import {
+  LABEL_LAYOUTS,
+  DEFAULT_LABEL_SIZE,
+  labelDimensions,
+  articleFontMm,
+  labelSquareMm,
+  productLabelQrPayload,
+  type LabelSizeId,
+  type SelectedLabel,
+} from './product-labels';
+import { QrCode } from './qr-code';
 
 /**
  * The actual printable markup, extracted out of ProductLabelsDialog so the
@@ -16,7 +26,15 @@ import { LABEL_SIZES, DEFAULT_LABEL_SIZE, type LabelSizeId, type SelectedLabel }
  * Фото замість назви (2026-12-13 — "на самій етикетці теж [фото], а назву
  * з етикетки забери"): on a bin label the photo is what the eye actually
  * matches against the part in hand, while the name was eating two of the
- * four lines a 70×37 sticker has.
+ * four lines a sticker has. What is left is read at three distances —
+ * photo from across the aisle, article from arm's length, QR from a
+ * phone held against it.
+ *
+ * Layout: the article across the FULL width on top, photo · cell · QR in
+ * a row beneath. Measured on a rendered sheet (2026-12-13), the obvious
+ * photo|article|QR row left the article a 20mm column on a 63mm label
+ * and clipped 16 of 18 articles — giving it the whole width instead is
+ * what makes "bigger and bolder" possible at all.
  *
  * `photoUrls` is passed in rather than carried on the label itself
  * because a presigned URL expires — the dialog and the preview each
@@ -26,36 +44,54 @@ export function ProductLabelsPrintContent({
   labelInstances,
   size = DEFAULT_LABEL_SIZE,
   photoUrls,
+  withPhoto = true,
+  withQr = true,
+  origin,
 }: {
   labelInstances: SelectedLabel[];
   size?: LabelSizeId;
   photoUrls?: Record<string, string | undefined>;
+  withPhoto?: boolean;
+  withQr?: boolean;
+  /** Absolute origin the QR points at — only known in the browser, so the caller fills it in once mounted. */
+  origin?: string;
 }) {
   const t = useTranslations('catalog');
-  const { width, height } = LABEL_SIZES[size];
-  // Below this there is no room beside the photo for anything but the
-  // article — the one thing a label must always carry.
+  const { columns } = LABEL_LAYOUTS[size];
+  const { width, height } = labelDimensions(size);
+  // Below this the label holds the article, the photo and the QR, and
+  // nothing else fits beside them.
   const compact = height < 30;
-  const padding = compact ? 1.5 : 3;
-  /*
-   * Square, but never more than a third of the width: full height looked
-   * right on paper until the article got measured against what was left
-   * beside it — on a 70mm label a 31mm photo leaves 30mm of text, which
-   * truncates a normal article number. The photo is for recognition, the
-   * article is for ordering; neither may eat the other.
-   */
-  const photoSide = Math.min(height - 2 * padding, width * 0.35);
+  const padding = compact ? 1.5 : 2.5;
+  const gap = compact ? 1 : 1.5;
+  const contentWidth = width - 2 * padding;
+  const contentHeight = height - 2 * padding;
 
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(auto-fill, ${width}mm)`,
+        // Explicit column count, not auto-fill: the grid is chosen to
+        // divide the page, so it must tile exactly even if a rounding
+        // error makes the row a hair wider than the sheet.
+        gridTemplateColumns: `repeat(${columns}, ${width}mm)`,
         justifyContent: 'start',
       }}
     >
+      {/*
+        * The photo/QR row claims its height first and the article takes
+        * what is left — the other way round, a three-line article left a
+        * 5mm QR nothing could scan (seen on a rendered sheet).
+        */}
       {labelInstances.map((label, i) => {
-        const photoUrl = photoUrls?.[label.productId];
+        const photoUrl = withPhoto ? photoUrls?.[label.productId] : undefined;
+        const squareSide = withPhoto || withQr ? labelSquareMm(width, contentHeight) : 0;
+        const article = articleFontMm({
+          availableHeightMm: contentHeight - (squareSide ? squareSide + gap : 0),
+          textWidthMm: contentWidth,
+          articleLength: label.article.length,
+        });
+
         return (
           <div
             key={i}
@@ -79,66 +115,71 @@ export function ProductLabelsPrintContent({
               padding: `${padding}mm`,
               overflow: 'hidden',
               display: 'flex',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: `${padding}mm`,
+              flexDirection: 'column',
+              justifyContent: 'center',
+              gap: `${gap}mm`,
               // A label cut in half by a page break is waste paper.
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
             }}
           >
-            {photoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={photoUrl}
-                alt=""
-                style={{
-                  width: `${photoSide}mm`,
-                  height: `${photoSide}mm`,
-                  flex: `0 0 ${photoSide}mm`,
-                  // `contain`, not `cover`: a part cropped square stops
-                  // being recognisable, which is the whole point of
-                  // putting it on the label.
-                  objectFit: 'contain',
-                }}
-              />
-            )}
+            {/*
+             * Sized to the line count it was fitted for — picking a font
+             * for two lines and then allowing three is how text pushes
+             * the photo out of the label.
+             */}
             <div
               style={{
-                minWidth: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                gap: compact ? '0.5mm' : '1mm',
+                fontSize: `${article.fontMm}mm`,
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                lineHeight: 1.05,
+                overflow: 'hidden',
+                /*
+                 * `break-all`, not `anywhere`: with hyphens in the
+                 * article the browser prefers to break at them, so
+                 * `ДУЖЕ-ДОВГИЙ-АРТИКУЛ-12` wrapped as `ДУЖЕ-` + the
+                 * rest and clipped — the first line held five of the
+                 * eleven characters it was sized for. Breaking anywhere
+                 * fills every line, which is what the fit assumes.
+                 */
+                wordBreak: 'break-all',
+                display: '-webkit-box',
+                WebkitLineClamp: article.lines,
+                WebkitBoxOrient: 'vertical',
               }}
             >
-              {label.code && !compact && <div style={{ fontSize: '2.5mm', lineHeight: 1.1 }}>{label.code}</div>}
-              {/*
-                * Wraps rather than truncates (measured 2026-12-13: on the
-                * 38×21 sticker `AL-2040-12` came out as `AL-204…`). An
-                * article with characters missing is not an article — two
-                * lines of it still fit beside the photo, and a long one
-                * breaks mid-token rather than pushing the cell out.
-                */}
-              <div
-                style={{
-                  fontSize: compact ? '3.5mm' : '5mm',
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  overflow: 'hidden',
-                  overflowWrap: 'anywhere',
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                }}
-              >
-                {label.article}
-              </div>
-              {label.cell && (
-                <div style={{ fontSize: compact ? '2.2mm' : '3mm', lineHeight: 1.1, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                  {t('cell')}: {label.cell}
-                </div>
+              {label.article}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: `${gap}mm`, minHeight: 0 }}>
+              {photoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={photoUrl}
+                  alt=""
+                  style={{
+                    width: `${squareSide}mm`,
+                    height: `${squareSide}mm`,
+                    flex: `0 0 ${squareSide}mm`,
+                    // `contain`, not `cover`: a part cropped square stops
+                    // being recognisable, which is the whole point of
+                    // putting it on the label.
+                    objectFit: 'contain',
+                  }}
+                />
               )}
+              <div style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden' }}>
+                {label.cell && (
+                  <div style={{ fontSize: compact ? '2.4mm' : '3.2mm', fontWeight: 600, lineHeight: 1.15, overflowWrap: 'anywhere' }}>
+                    {t('cell')}: {label.cell}
+                  </div>
+                )}
+                {label.code && !compact && (
+                  <div style={{ fontSize: '2.5mm', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{label.code}</div>
+                )}
+              </div>
+              {withQr && origin && <QrCode value={productLabelQrPayload(origin, label.productId)} sizeMm={squareSide} />}
             </div>
           </div>
         );

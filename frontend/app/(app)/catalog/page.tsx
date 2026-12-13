@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -97,7 +97,17 @@ function loadHiddenColumns(): Set<string> {
  * same `labelSize` — a preview of 70×37 labels for a sheet that will
  * print at 38×21 is worse than no preview.
  */
-function CatalogLabelsPreview({ payload, size }: { payload: string; size: string | null }) {
+function CatalogLabelsPreview({
+  payload,
+  size,
+  withPhoto,
+  withQr,
+}: {
+  payload: string;
+  size: string | null;
+  withPhoto: boolean;
+  withQr: boolean;
+}) {
   const parsed = useMemo(
     () =>
       payload
@@ -115,6 +125,10 @@ function CatalogLabelsPreview({ payload, size }: { payload: string; size: string
   // trip through the URL bar — so the preview resolves its own, same as
   // the dialog does for the real print.
   const { data: labelPhotos } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
+  // Same reason as the dialog: the QR must point at the host it was
+  // printed from, and only the browser knows that.
+  const [origin, setOrigin] = useState<string | undefined>(undefined);
+  useEffect(() => setOrigin(window.location.origin), []);
   const labelPhotoUrls = useMemo(
     () =>
       Object.fromEntries(productIds.map((id) => [id, labelPhotos?.[id]?.[0]?.downloadUrl])) as Record<
@@ -138,6 +152,9 @@ function CatalogLabelsPreview({ payload, size }: { payload: string; size: string
         labelInstances={expandLabelCopies(selected)}
         size={isLabelSizeId(size) ? size : DEFAULT_LABEL_SIZE}
         photoUrls={labelPhotoUrls}
+        withPhoto={withPhoto}
+        withQr={withQr}
+        origin={origin}
       />
     </PrintArea>
   );
@@ -352,7 +369,14 @@ export default function CatalogPage() {
   );
 
   if (labelsPreviewPayload) {
-    return <CatalogLabelsPreview payload={labelsPreviewPayload} size={searchParams.get('labelSize')} />;
+    return (
+      <CatalogLabelsPreview
+        payload={labelsPreviewPayload}
+        size={searchParams.get('labelSize')}
+        withPhoto={searchParams.get('labelPhoto') !== '0'}
+        withQr={searchParams.get('labelQr') !== '0'}
+      />
+    );
   }
 
   return (

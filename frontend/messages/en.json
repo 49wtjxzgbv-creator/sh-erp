@@ -280,7 +280,9 @@
     "labelsPerPage": "per page: {count}",
     "labelsTotal": "Labels: {labels} · pages: {pages}",
     "labelsScaleHint": "print at 100% scale with default margins",
-    "labelCopies": "Number of labels"
+    "labelCopies": "Number of labels",
+    "labelWithPhoto": "Photo on the label",
+    "labelWithQr": "QR code on the label"
   },
   "settings": {
     "title": "Company settings",
