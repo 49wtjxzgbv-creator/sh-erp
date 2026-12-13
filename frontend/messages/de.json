@@ -2943,12 +2943,12 @@
       "basics-welcome": {
         "title": "Willkommen bei SH ERP",
         "what": "SH ERP ist ein System zur Abbildung der Gerätefertigung: vom Artikel im Katalog bis zum Versand des fertigen Produkts an den Kunden.",
-        "why": "Diese Schulung führt durch den ganzen echten Zyklus — genau so, wie er heute im System funktioniert."
+        "why": "Diese Schulung führt Sie durch die Bereiche, die Ihr eigenes Menü enthält, in der Reihenfolge, in der sie in der Arbeit verwendet werden."
       },
       "basics-sidebar": {
         "title": "Das Seitenmenü",
-        "what": "Jeder Menüpunkt ist ein eigenes Modul: Katalog, Lager, Stücklisten (BOM), Fertigung, Einkauf, Vertrieb, Plantafel.",
-        "why": "Die folgenden Lektionen gehen genau diese Module durch, in der Reihenfolge, in der sie tatsächlich benutzt werden."
+        "what": "Jeder Eintrag im Seitenmenü ist ein eigener Bereich des Systems. Ihr Menü enthält nur die Bereiche, die Ihre Arbeit betreffen: im Lager sind das Lager und alles darum herum, bei einer Führungskraft Aufträge, Fertigung und Einkauf.",
+        "why": "Die folgenden Kurse behandeln genau Ihre Bereiche — was nicht in Ihrem Menü steht, wird Ihnen auch nicht gezeigt."
       },
       "wh-desk-overview": {
         "title": "Der Arbeitsplatz im Lager",

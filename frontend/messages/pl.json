@@ -2943,12 +2943,12 @@
       "basics-welcome": {
         "title": "Witamy w SH ERP",
         "what": "SH ERP to system ewidencji produkcji urządzeń: od towaru w katalogu po wysyłkę gotowego wyrobu do klienta.",
-        "why": "To szkolenie przeprowadzi Cię przez cały realny cykl — dokładnie tak, jak działa on dziś w systemie."
+        "why": "To szkolenie przeprowadzi Cię przez sekcje, które masz w swoim menu, w kolejności, w jakiej używa się ich w pracy."
       },
       "basics-sidebar": {
         "title": "Menu boczne",
-        "what": "Każda pozycja menu to osobny moduł: Katalog, Magazyn, Specyfikacje (BOM), Produkcja, Zakupy, Sprzedaż, Harmonogram.",
-        "why": "Kolejne lekcje przejdą właśnie przez te moduły, w kolejności, w jakiej realnie się ich używa."
+        "what": "Każda pozycja menu bocznego to osobna sekcja systemu. W Twoim menu są tylko te sekcje, których dotyczy Twoja praca: u magazyniera to Magazyn i wszystko wokół niego, u menedżera — zamówienia, produkcja i zakupy.",
+        "why": "Kolejne kursy dotyczą właśnie Twoich sekcji — tego, czego nie ma w Twoim menu, nikt Ci nie pokazuje."
       },
       "wh-desk-overview": {
         "title": "Stanowisko magazyniera",

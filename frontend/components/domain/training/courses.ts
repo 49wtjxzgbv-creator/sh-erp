@@ -482,7 +482,9 @@ export const COURSE_BLUEPRINTS: CourseBlueprint[] = [
   ]),
   course('catalog', 'products:write', catalog),
   course('bom', 'assemblies:read', bom),
-  course('warehouse', 'stock:read', warehouse),
+  // 04 is the office person's stock overview; the warehouse itself gets
+  // the deeper «Склад 06 — Залишки і рух» instead of both (2026-12-13).
+  course('warehouse', 'customer-orders:read', warehouse),
   course('client', 'customer-orders:manage', orderClient),
   course('sales-order', 'customer-orders:manage', salesOrder),
   course('planning', 'customer-orders:manage', [orderClient[0], salesOrder[1]]),
@@ -491,9 +493,13 @@ export const COURSE_BLUEPRINTS: CourseBlueprint[] = [
   course('stages', 'production-orders:read', stages),
   course('planner', 'planner:read', planner),
   course('procurement', 'purchase-orders:manage', procurement),
-  course('receiving', 'purchase-orders:receive', receiving),
+  // Приймання from the procurement side; the warehouse has its own
+  // «Склад 09 — Очікувані поставки» covering the same act from her screen.
+  course('receiving', 'purchase-orders:manage', receiving),
   course('finished-goods', 'finished-goods:read', finishedGoods),
-  course('shipments', 'shipments:read', shipments),
+  // `:manage`, not `:read` — the course teaches creating a shipment and
+  // marking it delivered, and read-only roles can do neither.
+  course('shipments', 'shipments:manage', shipments),
   course('full-cycle', 'customer-orders:manage', [
       ...orderClient,
       ...salesOrder.filter((s) => s.mode === 'demo'),

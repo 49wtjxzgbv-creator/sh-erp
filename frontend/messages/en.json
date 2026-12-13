@@ -2943,12 +2943,12 @@
       "basics-welcome": {
         "title": "Welcome to SH ERP",
         "what": "SH ERP is an accounting system for equipment manufacturing: from a product in the catalogue to the shipment of a finished item to the customer.",
-        "why": "This training walks you through the whole real cycle — exactly as it works in the system today."
+        "why": "This training walks you through the sections your own menu holds, in the order they are used in the work."
       },
       "basics-sidebar": {
         "title": "The side menu",
-        "what": "Every menu entry is a module of its own: Catalogue, Stock, Specifications (BOM), Production, Purchasing, Sales, Planner.",
-        "why": "The lessons that follow go through exactly these modules, in the order they are really used in."
+        "what": "Every entry in the side menu is a section of the system. Your menu holds only the sections your work touches: for the warehouse that is Stock and everything around it, for a manager it is orders, production and purchasing.",
+        "why": "The courses that follow cover your own sections — what is not in your menu is not shown to you."
       },
       "wh-desk-overview": {
         "title": "The warehouse workplace",

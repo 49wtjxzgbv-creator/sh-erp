@@ -84,6 +84,34 @@ describe('training courses', () => {
       }
     });
 
+    /**
+     * Found by reading her list end to end (2026-12-13): four office
+     * courses still reached her. «04 — Склад» and «13 — Приймання» say
+     * the same things as her own «Склад 06» and «Склад 09», and «15 —
+     * Відвантаження» teaches creating a shipment, which needs
+     * `shipments:manage` she does not hold.
+     */
+    it('does not duplicate her own track with the office version of it', () => {
+      for (const id of ['warehouse', 'receiving', 'shipments']) {
+        expect(ids).not.toContain(id);
+      }
+    });
+
+    it('leaves her exactly the warehouse track plus the basics', () => {
+      expect(ids).toEqual([
+        'basics',
+        'wh-desk',
+        'wh-issue-requests',
+        'wh-incoming-documents',
+        'wh-invoice-import',
+        'wh-manual-receive',
+        'wh-stock',
+        'wh-stock-take',
+        'wh-labels',
+        'wh-deliveries',
+      ]);
+    });
+
     it('keeps the ungated basics', () => {
       expect(ids).toContain('basics');
     });
