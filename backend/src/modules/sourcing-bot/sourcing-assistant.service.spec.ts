@@ -325,3 +325,76 @@ describe('SourcingAssistantService — stock, shop-floor names and conversation 
     });
   });
 });
+
+/**
+ * Seen on production, 2026-12-14 18:51 UTC: the model called
+ * getProductDetails with "281655" — the article, which is what a human
+ * says — and Prisma died with "Error creating UUID, invalid length:
+ * expected 32, found 6". The tool returned an error and the user got a
+ * shrug. Demanding an opaque id was the tool's problem, not the model's.
+ */
+describe('SourcingAssistantService — an article is a valid way to name a thing', () => {
+  let sourcingAppService: any;
+  let adapter: any;
+  let service: SourcingAssistantService;
+
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false } as any;
+  const UUID = '2c1a15d7-ec6b-477f-91d6-b7f15e8cfd8d';
+
+  function callTool(toolName: string, args: Record<string, unknown>) {
+    adapter.generateContent
+      .mockResolvedValueOnce({ message: { role: 'model', parts: [{ functionCall: { name: toolName, args } }] } })
+      .mockResolvedValueOnce({ message: { role: 'model', parts: [{ text: 'ок' }] } });
+  }
+
+  beforeEach(() => {
+    adapter = { generateContent: jest.fn() };
+    sourcingAppService = {
+      resolveAiAdapter: jest.fn().mockResolvedValue({ adapter, apiKey: 'test-key', contextText: '' }),
+      search: jest.fn().mockResolvedValue({ items: [{ id: UUID, article: '281655', name: 'U-Blech', prices: [], supplierCount: 0, stockQty: 600 }] }),
+      getProductDetail: jest.fn().mockResolvedValue({ article: '281655', name: 'U-Blech', prices: [], realSuppliers: [], candidateSuppliers: [], usedInAssemblies: [], stockQty: 600, reservedQty: 0 }),
+      getAssemblies: jest.fn().mockResolvedValue([{ id: 'asm-uuid', article: '437146', name: 'Grundgestell/SWT', componentCount: 12 }]),
+      getAssemblyProducts: jest.fn().mockResolvedValue({ total: 0, items: [] }),
+      getSuppliers: jest.fn().mockResolvedValue({ items: [] }),
+      getStatusOverview: jest.fn().mockResolvedValue({}),
+    };
+    service = new SourcingAssistantService(sourcingAppService);
+  });
+
+  it('resolves an article to the real id before querying, instead of handing Prisma a 6-character "uuid"', async () => {
+    callTool('getProductDetails', { productId: '281655' });
+
+    await service.ask(identity, 'скільки 281655 на складі');
+
+    expect(sourcingAppService.search).toHaveBeenCalledWith(identity, '281655', undefined);
+    expect(sourcingAppService.getProductDetail).toHaveBeenCalledWith(identity, UUID);
+  });
+
+  it('passes a real uuid straight through without a lookup', async () => {
+    callTool('getProductDetails', { productId: UUID });
+
+    await service.ask(identity, 'деталі');
+
+    expect(sourcingAppService.search).not.toHaveBeenCalled();
+    expect(sourcingAppService.getProductDetail).toHaveBeenCalledWith(identity, UUID);
+  });
+
+  it('says plainly that nothing matched rather than failing the query', async () => {
+    sourcingAppService.search.mockResolvedValue({ items: [] });
+    callTool('getProductDetails', { productId: 'НЕМАЄ-ТАКОГО' });
+
+    await service.ask(identity, 'деталі');
+
+    expect(sourcingAppService.getProductDetail).not.toHaveBeenCalled();
+    const payload = JSON.stringify(adapter.generateContent.mock.calls[1][0].at(-1));
+    expect(payload).toContain('не знайдено');
+  });
+
+  it('resolves an assembly by its article too', async () => {
+    callTool('getAssemblyParts', { assemblyId: '437146' });
+
+    await service.ask(identity, 'з чого складається 437146');
+
+    expect(sourcingAppService.getAssemblyProducts).toHaveBeenCalledWith(identity, 'asm-uuid', undefined, 0, undefined);
+  });
+});

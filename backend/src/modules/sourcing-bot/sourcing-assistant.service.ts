@@ -46,6 +46,42 @@ export class SourcingAssistantService {
 
   constructor(private readonly sourcingAppService: SourcingAppService) {}
 
+  /**
+   * The model passes whatever a human would say — and a human says
+   * "281655", not "2c1a15d7-ec6b-477f-91d6-b7f15e8cfd8d". Before this,
+   * `getProductDetails` handed that straight to Prisma and the query died
+   * with "Error creating UUID, invalid length: expected 32, found 6"
+   * (seen on production 2026-12-14, 18:51 UTC), the tool returned an
+   * error, and the user got a shrug instead of an answer.
+   *
+   * Demanding an opaque id was the tool's problem, not the model's: the
+   * article is the identifier this whole company runs on. An exact article
+   * match wins; otherwise the best search hit, so "U-Blech 3661" resolves
+   * too.
+   */
+  private static readonly UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  private async resolveProductId(identity: ResolvedSourcingIdentity, raw: string): Promise<string | null> {
+    const value = raw.trim();
+    if (value.length === 0) return null;
+    if (SourcingAssistantService.UUID_RE.test(value)) return value;
+
+    const found = await this.sourcingAppService.search(identity, value, undefined);
+    const exact = found.items.find((p) => p.article.toLowerCase() === value.toLowerCase());
+    return (exact ?? found.items[0])?.id ?? null;
+  }
+
+  private async resolveAssemblyId(identity: ResolvedSourcingIdentity, raw: string): Promise<string | null> {
+    const value = raw.trim();
+    if (value.length === 0) return null;
+    if (SourcingAssistantService.UUID_RE.test(value)) return value;
+
+    const list = await this.sourcingAppService.getAssemblies(identity);
+    const needle = value.toLowerCase();
+    const exact = list.find((a) => (a.article ?? '').toLowerCase() === needle);
+    return (exact ?? list.find((a) => a.name.toLowerCase().includes(needle)))?.id ?? null;
+  }
+
   private tools(): AssistantTool[] {
     return [
       {
@@ -88,15 +124,17 @@ export class SourcingAssistantService {
         declaration: {
           name: 'getProductDetails',
           description:
-            'Повні дані одного товару за його id (id беруть із searchProducts): усі наші ціни, залишок на складі та скільки з нього зарезервовано, реальні постачальники з їхніми цінами, можливі постачальники, і до яких виробів цей товар входить.',
+            'Повні дані одного товару: усі наші ціни, залишок на складі та скільки з нього зарезервовано, реальні постачальники з їхніми цінами, можливі постачальники, і до яких виробів цей товар входить. Можна передати або id із searchProducts, або просто артикул (напр. "281655").',
           parameters: {
             type: 'object',
-            properties: { productId: { type: 'string', description: 'id товару з searchProducts' } },
+            properties: { productId: { type: 'string', description: 'id товару з searchProducts АБО артикул' } },
             required: ['productId'],
           },
         },
         run: async (identity, args) => {
-          const d = await this.sourcingAppService.getProductDetail(identity, String(args.productId ?? ''));
+          const productId = await this.resolveProductId(identity, String(args.productId ?? ''));
+          if (!productId) return { error: `Товар «${String(args.productId ?? '')}» не знайдено ні за id, ні за артикулом.` };
+          const d = await this.sourcingAppService.getProductDetail(identity, productId);
           return {
             article: d.article,
             name: d.name,
@@ -135,15 +173,21 @@ export class SourcingAssistantService {
       {
         declaration: {
           name: 'getAssemblyParts',
-          description: 'Усі товари, що входять у конкретний виріб (рекурсивно, через підвироби), з кількістю на один виріб. id беруть із listAssemblies.',
+          description:
+            'Усі товари, що входять у конкретний виріб (рекурсивно, через підвироби), з кількістю на один виріб. Можна передати або id із listAssemblies, або артикул чи назву виробу.',
           parameters: {
             type: 'object',
-            properties: { assemblyId: { type: 'string', description: 'id виробу' } },
+            properties: { assemblyId: { type: 'string', description: 'id виробу з listAssemblies АБО його артикул/назва' } },
             required: ['assemblyId'],
           },
         },
         run: async (identity, args) => {
-          const res = await this.sourcingAppService.getAssemblyProducts(identity, String(args.assemblyId ?? ''), undefined, 0, undefined);
+          // Same article-instead-of-uuid slip as getProductDetails — see
+          // resolveProductId's comment. Resolved against the assembly list
+          // rather than by search, which only covers products.
+          const assemblyId = await this.resolveAssemblyId(identity, String(args.assemblyId ?? ''));
+          if (!assemblyId) return { error: `Виріб «${String(args.assemblyId ?? '')}» не знайдено ні за id, ні за артикулом чи назвою.` };
+          const res = await this.sourcingAppService.getAssemblyProducts(identity, assemblyId, undefined, 0, undefined);
           return {
             total: res.total,
             items: res.items.map((p) => ({ article: p.article, name: p.name, qtyPerAssembly: p.qtyInAssembly, supplierCount: p.supplierCount })),
