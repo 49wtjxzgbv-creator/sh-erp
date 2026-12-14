@@ -7,6 +7,7 @@ import { SourcingBotApiClient } from './sourcing-bot-api.client';
 import { SourcingBotService } from './sourcing-bot.service';
 import { SourcingIdentityService } from './sourcing-identity.service';
 import { StaleOutreachReminderService } from './stale-outreach-reminder.service';
+import { MorningAuditService } from './morning-audit.service';
 
 /**
  * Procurement sourcing bot (2026-11-09) — deliberately NOT part of
@@ -40,7 +41,7 @@ import { StaleOutreachReminderService } from './stale-outreach-reminder.service'
  */
 @Module({
   imports: [PrismaModule, FilesModule, AuditModule],
-  providers: [SourcingBotService, SourcingBotApiClient, SourcingBotPrismaService, SourcingIdentityService, StaleOutreachReminderService],
+  providers: [SourcingBotService, SourcingBotApiClient, SourcingBotPrismaService, SourcingIdentityService, StaleOutreachReminderService, MorningAuditService],
   exports: [SourcingIdentityService],
 })
 export class SourcingBotModule {}
