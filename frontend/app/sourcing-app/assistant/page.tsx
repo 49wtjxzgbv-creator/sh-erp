@@ -67,8 +67,23 @@ export default function SourcingAppAssistantPage() {
     const index = turns.length;
     setTurns((prev) => [...prev, { question: trimmed, answer: null, usedTools: [], error: null }]);
 
+    /*
+     * Only turns that actually completed go back as context — a bubble
+     * that errored has no answer, and sending the question alone would
+     * make the model think it had already replied to it. Capped at the
+     * last 10 exchanges (20 messages, the DTO's own limit): every turn is
+     * resent and paid for again on each question.
+     */
+    const history = turns
+      .filter((t) => t.answer !== null)
+      .slice(-10)
+      .flatMap((t) => [
+        { role: 'user' as const, text: t.question },
+        { role: 'assistant' as const, text: t.answer as string },
+      ]);
+
     try {
-      const reply = await ask.mutateAsync(trimmed);
+      const reply = await ask.mutateAsync({ question: trimmed, history });
       setTurns((prev) => prev.map((t, i) => (i === index ? { ...t, answer: reply.answer, usedTools: reply.usedTools } : t)));
       getTelegramWebApp()?.HapticFeedback.notificationOccurred('success');
     } catch (err) {

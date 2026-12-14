@@ -46,6 +46,9 @@ export interface Assembly {
   name: string;
   article: string | null;
   note: string | null;
+  /** Same as Product.aliases/purpose — a виріб gets its own shop-floor names too (2026-12-14). */
+  aliases: string | null;
+  purpose: string | null;
   laborCostPerUnit: DecimalString;
   packagingCostPerUnit: DecimalString;
   deliveryCostPerUnit: DecimalString;
@@ -78,6 +81,8 @@ export interface CreateAssemblyInput {
   name: string;
   article?: string;
   note?: string;
+  aliases?: string;
+  purpose?: string;
   laborCostPerUnit?: number;
   packagingCostPerUnit?: number;
   deliveryCostPerUnit?: number;

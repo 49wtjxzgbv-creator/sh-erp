@@ -882,6 +882,20 @@ model Product {
   /// purpose: `name` stays the single source of truth (it is what
   /// suppliers quote against), this is a search/display aid beside it.
   nameUk       String?
+  /// "може в картці товару зробити можливість вносити слова як називаємо і
+  /// для чого та чи інша деталь" (2026-12-14). `aliases` holds the names
+  /// the shop floor actually uses — the real case that prompted it: the
+  /// team says "короб" for what the catalogue calls "U-Blech", so a search
+  /// (and the Telegram assistant) found nothing for the word everybody
+  /// says out loud. Free text, comma-separated by convention only: a
+  /// closed vocabulary would be a rule this shop does not have.
+  /// Searched alongside `name`/`nameUk`, never displayed instead of them.
+  aliases      String?
+  /// What the part is FOR, in the team's own words ("тримає роликову
+  /// планку збоку конвеєра"). Not shown in lists — it exists so the
+  /// assistant can answer "навіщо ця деталь" and pick the right variant
+  /// when several differ only by size.
+  purpose      String?
   description  String?
   category     String?
   productGroup String?
@@ -1778,6 +1792,10 @@ model Assembly {
   name    String
   article String?
   note    String?
+  /// Same purpose as Product.aliases/purpose — see their comments. A виріб
+  /// gets called by its own shop-floor names just as often as a part does.
+  aliases String?
+  purpose String?
 
   laborCostPerUnit     Decimal @default(0) @db.Decimal(14, 2)
   packagingCostPerUnit Decimal @default(0) @db.Decimal(14, 2)

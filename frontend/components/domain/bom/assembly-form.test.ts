@@ -7,6 +7,8 @@ const baseAssembly: Assembly = {
   name: 'Widget assembly',
   article: 'ASM-1',
   note: null,
+  aliases: null,
+  purpose: null,
   laborCostPerUnit: '3.500',
   packagingCostPerUnit: '0.750',
   deliveryCostPerUnit: '0.000',

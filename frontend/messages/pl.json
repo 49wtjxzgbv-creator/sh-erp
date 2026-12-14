@@ -304,7 +304,13 @@
     "germanPriceImportApplyColumn": "Aktualizuj",
     "germanPriceImportOnlyChanged": "Drukuj tylko zmienione ceny",
     "germanPriceImportOnlyChangedCount": "zmieniło się {count} z {total}",
-    "germanPriceImportOnlyChangedNote": "Wydrukowano tylko pozycje ze zmienioną ceną: {shown} z {total}."
+    "germanPriceImportOnlyChangedNote": "Wydrukowano tylko pozycje ze zmienioną ceną: {shown} z {total}.",
+    "aliases": "Jak to nazywamy",
+    "aliasesPlaceholder": "np. koryto, listwa — po przecinku",
+    "aliasesHint": "Nazwy używane w hali, których nie ma w samej nazwie towaru. Wyszukiwarka i asystent w Telegramie je uwzględniają.",
+    "purpose": "Do czego służy",
+    "purposePlaceholder": "np. trzyma listwę rolkową z boku przenośnika",
+    "purposeHint": "Przeznaczenie części Twoimi słowami. Nie pokazuje się na listach — służy asystentowi, by odpowiadał „do czego to jest” i wybierał właściwy rozmiar spośród podobnych."
   },
   "settings": {
     "title": "Ustawienia firmy",

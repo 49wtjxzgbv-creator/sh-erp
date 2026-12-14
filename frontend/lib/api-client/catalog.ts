@@ -38,6 +38,10 @@ export interface Product {
   code: string | null;
   name: string;
   description: string | null;
+  /** Shop-floor names for this part ("короб" for a U-Blech) — free text, searched alongside name/nameUk and read by the Telegram assistant (2026-12-14). */
+  aliases: string | null;
+  /** What the part is for, in the team's own words. Not shown in lists; it exists so the assistant can answer "навіщо це" and tell near-identical sizes apart. */
+  purpose: string | null;
   category: string | null;
   productGroup: string | null;
   family: string | null;
@@ -97,6 +101,8 @@ export interface CreateProductInput {
   code?: string;
   name: string;
   description?: string;
+  aliases?: string;
+  purpose?: string;
   category?: string;
   productGroup?: string;
   family?: string;

@@ -284,9 +284,23 @@ export function useUpsertNote() {
  * there is no `onSuccess` invalidation here — the assistant is read-only
  * and changes nothing the other screens show).
  */
+export interface AssistantHistoryTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 export function useAskAssistant() {
   return useMutation({
-    mutationFn: (question: string) => sourcingAppClient.post<AssistantReply>('assistant/ask', { question }),
+    /*
+     * `history` makes the conversation an actual conversation (2026-12-14
+     * — "хотілося б з ним говорити як з джпт"). The chat screen already
+     * held every turn in local state purely to DRAW them; none of it ever
+     * reached the model, so each answer was given by something that had
+     * never read the previous one. The screen now sends its own tail —
+     * the backend keeps no session, see AskAssistantDto's comment.
+     */
+    mutationFn: ({ question, history }: { question: string; history: AssistantHistoryTurn[] }) =>
+      sourcingAppClient.post<AssistantReply>('assistant/ask', { question, history }),
   });
 }
 

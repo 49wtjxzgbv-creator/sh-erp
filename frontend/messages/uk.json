@@ -304,7 +304,13 @@
     "germanPriceImportApplyColumn": "Оновити",
     "germanPriceImportOnlyChanged": "Друкувати лише змінені ціни",
     "germanPriceImportOnlyChangedCount": "змінилося {count} з {total}",
-    "germanPriceImportOnlyChangedNote": "Надруковано лише позиції зі зміненою ціною: {shown} з {total}."
+    "germanPriceImportOnlyChangedNote": "Надруковано лише позиції зі зміненою ціною: {shown} з {total}.",
+    "aliases": "Як називаємо",
+    "aliasesPlaceholder": "напр. короб, планка — через кому",
+    "aliasesHint": "Цехові назви, яких немає в самій назві товару. Пошук і помічник у Telegram їх враховують — напишіть сюди «короб», і бот знайде U-Blech.",
+    "purpose": "Для чого",
+    "purposePlaceholder": "напр. тримає роликову планку збоку конвеєра",
+    "purposeHint": "Призначення деталі вашими словами. У списках не показується — це для помічника, щоб він відповідав «навіщо це» і вибирав потрібний розмір із кількох схожих."
   },
   "settings": {
     "title": "Налаштування компанії",

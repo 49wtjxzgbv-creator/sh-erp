@@ -177,3 +177,151 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
     expect(result.answer).toBe('Не вдалося сформувати відповідь.');
   });
 });
+
+/**
+ * "в боті телеграм я задаю питання які короба в нас є та яка наявність
+ * кожного з них на складі а він не знає" (2026-12-14).
+ *
+ * Two separate causes, both reproduced here: the search tool was throwing
+ * away the `stockQty` it already received, and the conversation had no
+ * memory at all, so no follow-up could ever resolve.
+ */
+describe('SourcingAssistantService — stock, shop-floor names and conversation memory', () => {
+  let sourcingAppService: any;
+  let adapter: any;
+  let service: SourcingAssistantService;
+
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false } as any;
+
+  /** One tool call, then a plain-text answer — the shape every real exchange has. A call arrives as a `functionCall` part, not a separate array. */
+  function respondWithToolThenText(toolName: string, args: Record<string, unknown> = {}) {
+    adapter.generateContent
+      .mockResolvedValueOnce({ message: { role: 'model', parts: [{ functionCall: { name: toolName, args } }] } })
+      .mockResolvedValueOnce({ message: { role: 'model', parts: [{ text: 'ок' }] } });
+  }
+
+  beforeEach(() => {
+    adapter = { generateContent: jest.fn() };
+    sourcingAppService = {
+      resolveAiAdapter: jest.fn().mockResolvedValue({ adapter, apiKey: 'test-key', contextText: '' }),
+      search: jest.fn().mockResolvedValue({
+        items: [
+          {
+            id: 'p1',
+            article: '281655',
+            name: 'U-Blech; 3x98x173x3661 für Förderband',
+            nameUk: 'U-подібний лист',
+            aliases: 'короб',
+            purpose: 'бокова стінка конвеєра',
+            prices: [{ label: 'наша', value: 12 }],
+            supplierCount: 1,
+            stockQty: 600,
+            unit: 'шт',
+            weightKg: 9,
+          },
+        ],
+      }),
+      getProductDetail: jest.fn().mockResolvedValue({
+        article: '281655',
+        name: 'U-Blech',
+        nameUk: 'U-подібний лист',
+        aliases: 'короб',
+        purpose: 'бокова стінка конвеєра',
+        stockQty: 600,
+        reservedQty: 40,
+        unit: 'шт',
+        prices: [],
+        realSuppliers: [],
+        candidateSuppliers: [],
+        usedInAssemblies: [],
+        note: null,
+      }),
+      getAssemblies: jest.fn().mockResolvedValue([]),
+      getAssemblyProducts: jest.fn(),
+      getSuppliers: jest.fn().mockResolvedValue({ items: [] }),
+      getStatusOverview: jest.fn().mockResolvedValue({}),
+    };
+    service = new SourcingAssistantService(sourcingAppService);
+  });
+
+  /** The row already carried the number; the tool dropped it on the floor. */
+  it('hands the model the stock quantity it already had, instead of discarding it', async () => {
+    respondWithToolThenText('searchProducts', { query: 'короб' });
+
+    await service.ask(identity, 'які короба в нас є та скільки на складі');
+
+    const toolResult = adapter.generateContent.mock.calls[1][0].at(-1);
+    const payload = JSON.stringify(toolResult);
+    expect(payload).toContain('600');
+    expect(payload).toContain('stockQty');
+  });
+
+  it('passes the shop-floor names through, so the model can confirm it found the right thing', async () => {
+    respondWithToolThenText('searchProducts', { query: 'короб' });
+
+    await service.ask(identity, 'які короба в нас є');
+
+    const payload = JSON.stringify(adapter.generateContent.mock.calls[1][0].at(-1));
+    expect(payload).toContain('короб');
+    expect(payload).toContain('бокова стінка конвеєра');
+  });
+
+  it('reports what is reserved as well as what is physically there', async () => {
+    respondWithToolThenText('getProductDetails', { productId: 'p1' });
+
+    await service.ask(identity, 'скільки 281655 доступно');
+
+    const payload = JSON.stringify(adapter.generateContent.mock.calls[1][0].at(-1));
+    expect(payload).toContain('reservedQty');
+    expect(payload).toContain('40');
+  });
+
+  it('tells the model what the stock fields mean, so 0 is read as "немає" and not as missing data', async () => {
+    adapter.generateContent.mockResolvedValue({ message: { role: 'model', parts: [{ text: 'ок' }] } });
+
+    await service.ask(identity, 'питання');
+
+    const systemPrompt = adapter.generateContent.mock.calls[0][0][0].parts[0].text;
+    expect(systemPrompt).toContain('stockQty');
+    expect(systemPrompt).toContain('reservedQty');
+    expect(systemPrompt).toContain('короб');
+  });
+
+  describe('conversation memory', () => {
+    beforeEach(() => {
+      adapter.generateContent.mockResolvedValue({ message: { role: 'model', parts: [{ text: 'ок' }] } });
+    });
+
+    it('replays earlier turns so a follow-up has something to resolve against', async () => {
+      await service.ask(identity, 'а скільки з них 4191?', [
+        { role: 'user', text: 'які короба в нас є' },
+        { role: 'assistant', text: 'Сім позицій U-Blech.' },
+      ]);
+
+      const sent = adapter.generateContent.mock.calls[0][0];
+      // system prompt, then both prior turns in order, then the new question
+      expect(sent).toHaveLength(4);
+      expect(sent[1]).toEqual({ role: 'user', parts: [{ text: 'які короба в нас є' }] });
+      expect(sent[2]).toEqual({ role: 'model', parts: [{ text: 'Сім позицій U-Blech.' }] });
+      expect(sent[3].parts[0].text).toBe('а скільки з них 4191?');
+    });
+
+    /** Gemini rejects a message with no content — one stray empty bubble would fail the whole answer. */
+    it('drops blank turns rather than sending empty messages', async () => {
+      await service.ask(identity, 'питання', [
+        { role: 'user', text: '   ' },
+        { role: 'assistant', text: 'реальна відповідь' },
+      ]);
+
+      const sent = adapter.generateContent.mock.calls[0][0];
+      expect(sent).toHaveLength(3);
+      expect(sent[1]).toEqual({ role: 'model', parts: [{ text: 'реальна відповідь' }] });
+    });
+
+    it('still works with no history at all — the first message of a chat', async () => {
+      await service.ask(identity, 'перше питання');
+
+      expect(adapter.generateContent.mock.calls[0][0]).toHaveLength(2);
+    });
+  });
+});

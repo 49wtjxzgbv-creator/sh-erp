@@ -52,7 +52,7 @@ export class SourcingAssistantService {
         declaration: {
           name: 'searchProducts',
           description:
-            'Знайти товари за артикулом або частиною назви. Повертає артикул, назву, наші ціни та кількість постачальників. Назви в каталозі переважно німецькі.',
+            'Знайти товари за артикулом, частиною назви АБО цеховою назвою ("короб", "планка"). Повертає артикул, назву, наші ціни, кількість постачальників і ЗАЛИШОК НА СКЛАДІ. Назви в каталозі переважно німецькі, тому шукай і за німецьким словом теж.',
           parameters: {
             type: 'object',
             properties: { query: { type: 'string', description: 'Артикул або частина назви' } },
@@ -61,12 +61,25 @@ export class SourcingAssistantService {
         },
         run: async (identity, args) => {
           const result = await this.sourcingAppService.search(identity, String(args.query ?? ''), undefined);
+          /*
+           * `stockQty` was already on every row and this tool threw it
+           * away (2026-12-14) — which is why "яка наявність кожного з них
+           * на складі" got "не знаю" about products that had 600 in
+           * stock. `aliases`/`purpose` are here so the model can confirm
+           * it found the right thing when the user asked by a name that
+           * appears nowhere in the catalogue.
+           */
           return result.items.slice(0, 15).map((p) => ({
             id: p.id,
             article: p.article,
             name: p.name,
+            nameUk: p.nameUk,
+            aliases: p.aliases,
+            purpose: p.purpose,
             prices: p.prices.map((x) => `${x.label}: ${x.value}`),
             supplierCount: p.supplierCount,
+            stockQty: p.stockQty,
+            unit: p.unit,
             weightKg: p.weightKg,
           }));
         },
@@ -75,7 +88,7 @@ export class SourcingAssistantService {
         declaration: {
           name: 'getProductDetails',
           description:
-            'Повні дані одного товару за його id (id беруть із searchProducts): усі наші ціни, реальні постачальники з їхніми цінами, можливі постачальники, і до яких виробів цей товар входить.',
+            'Повні дані одного товару за його id (id беруть із searchProducts): усі наші ціни, залишок на складі та скільки з нього зарезервовано, реальні постачальники з їхніми цінами, можливі постачальники, і до яких виробів цей товар входить.',
           parameters: {
             type: 'object',
             properties: { productId: { type: 'string', description: 'id товару з searchProducts' } },
@@ -87,6 +100,12 @@ export class SourcingAssistantService {
           return {
             article: d.article,
             name: d.name,
+            nameUk: d.nameUk,
+            aliases: d.aliases,
+            purpose: d.purpose,
+            stockQty: d.stockQty,
+            reservedQty: d.reservedQty,
+            unit: d.unit,
             prices: d.prices.map((x) => `${x.label}: ${x.value}`),
             realSuppliers: d.realSuppliers.map((s) => ({ name: s.name, ourPrice: s.ourPrice, supplierOfferedPrice: s.supplierOfferedPrice })),
             candidateSuppliers: d.candidateSuppliers.map((c) => ({ name: c.name, region: c.region, status: c.statusLabel })),
@@ -98,12 +117,19 @@ export class SourcingAssistantService {
       {
         declaration: {
           name: 'listAssemblies',
-          description: 'Перелік усіх виробів (специфікацій), які компанія виготовляє, з кількістю компонентів у кожному.',
+          description: 'Перелік усіх виробів (специфікацій), які компанія виготовляє, з кількістю компонентів, цеховими назвами та призначенням кожного.',
           parameters: { type: 'object', properties: {} },
         },
         run: async (identity) => {
           const list = await this.sourcingAppService.getAssemblies(identity);
-          return list.slice(0, 80).map((a) => ({ id: a.id, article: a.article, name: a.name, componentCount: a.componentCount }));
+          return list.slice(0, 80).map((a) => ({
+            id: a.id,
+            article: a.article,
+            name: a.name,
+            aliases: a.aliases,
+            purpose: a.purpose,
+            componentCount: a.componentCount,
+          }));
         },
       },
       {
@@ -167,6 +193,13 @@ export class SourcingAssistantService {
       '- Розміри записані прямо в назві: "M12 x 120", "6 x 50 x 400", "di= 8.5 da=20 l= 17", підшипники — "Rillenkugellager-6002-2RS".',
       '- Багато позицій відрізняються ЛИШЕ розміром при однаковій назві. Якщо користувач не вказав розмір, а варіантів кілька — перелічи їх і попроси уточнити, не вгадуй.',
       '- Артикули: переважно 6 цифр; метизи часто мають вигляд K00048.',
+      '- У товарів і виробів є поле «як називаємо» (aliases) — цехові назви, яких немає в самій назві: напр. "короб" — це U-Blech. Пошук їх враховує. Якщо щось не знайшлося за українським словом, спробуй ще раз німецьким відповідником.',
+      '- Є поле «для чого» (purpose) — призначення деталі словами команди. Використовуй його, коли питають "навіщо це" або коли треба вибрати потрібний розмір із кількох схожих.',
+      '',
+      'Про склад:',
+      '- `stockQty` — скільки фізично є на складі (сума по всіх складах), `reservedQty` — скільки з того вже обіцяно замовленням. Доступно = stockQty − reservedQty.',
+      '- 0 — це факт («немає»), а не відсутність даних. Так і кажи.',
+      '- Залишків по окремих складах тут немає — лише загальний. Якщо питають про конкретний склад, скажи, що це видно в основній ERP на сторінці «Залишки».',
       '',
       'Правила відповіді:',
       '- Відповідай українською, коротко й по суті. Жодної води.',
@@ -178,7 +211,20 @@ export class SourcingAssistantService {
       .join('\n');
   }
 
-  async ask(identity: ResolvedSourcingIdentity, question: string): Promise<AssistantReply> {
+  /**
+   * `history` carries the earlier turns of this same conversation
+   * (2026-12-14 — "хотілося б з ним говорити як з джпт"). Before it, the
+   * Mini App drew a chat the model could not see: every message arrived
+   * alone, so no follow-up ever resolved — "а скільки з них 4191?" had
+   * nothing to resolve against. The client sends its own tail; this
+   * process keeps no session, because a stored thread would be one more
+   * thing to tenant-scope and expire for no gain.
+   */
+  async ask(
+    identity: ResolvedSourcingIdentity,
+    question: string,
+    history: Array<{ role: 'user' | 'assistant'; text: string }> = [],
+  ): Promise<AssistantReply> {
     const trimmed = question.trim();
     if (trimmed.length === 0) throw new CodedBadRequestException('ASSISTANT_EMPTY_QUESTION', 'Питання порожнє.');
 
@@ -193,8 +239,19 @@ export class SourcingAssistantService {
     const byName = new Map(tools.map((t) => [t.declaration.name, t]));
     const declarations = tools.map((t) => t.declaration);
 
+    /*
+     * The system prompt stays first, then the prior turns verbatim, then
+     * the new question. Empty turns are dropped rather than sent as blank
+     * parts — Gemini rejects a message with no content, which would turn
+     * one stray empty bubble into a failed answer.
+     */
+    const priorTurns: AiMessage[] = history
+      .filter((turn) => turn.text.trim().length > 0)
+      .map((turn) => ({ role: turn.role === 'assistant' ? ('model' as const) : ('user' as const), parts: [{ text: turn.text }] }));
+
     const messages: AiMessage[] = [
       { role: 'user', parts: [{ text: this.systemPrompt(companyContext) }] },
+      ...priorTurns,
       { role: 'user', parts: [{ text: trimmed }] },
     ];
 

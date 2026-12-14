@@ -54,6 +54,8 @@ const productSchema = z.object({
   code: z.string().optional(),
   name: z.string().min(1),
   description: z.string().optional(),
+  aliases: z.string().optional(),
+  purpose: z.string().optional(),
   category: z.string().optional(),
   productGroup: z.string().optional(),
   family: z.string().optional(),
@@ -100,6 +102,8 @@ export function productToFormValues(product?: Product): Partial<ProductFormValue
     code: product.code ?? undefined,
     name: product.name,
     description: product.description ?? undefined,
+    aliases: product.aliases ?? undefined,
+    purpose: product.purpose ?? undefined,
     category: product.category ?? undefined,
     productGroup: product.productGroup ?? undefined,
     family: product.family ?? undefined,
@@ -506,6 +510,25 @@ export function ProductForm({
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="description">{t('description')}</Label>
             <Textarea id="description" {...register('description')} />
+          </div>
+          {/*
+            * "може в картці товару зробити можливість вносити слова як
+            * називаємо і для чого та чи інша деталь чи виріб щоб він
+            * розумів" (2026-12-14). Right under the name, because that is
+            * where the mismatch is noticed: the catalogue says "U-Blech",
+            * the shop floor says "короб", and until somebody writes that
+            * down neither the search nor the Telegram assistant can
+            * connect the two.
+            */}
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="aliases">{t('aliases')}</Label>
+            <Input id="aliases" placeholder={t('aliasesPlaceholder')} {...register('aliases')} />
+            <p className="text-xs text-muted-foreground">{t('aliasesHint')}</p>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="purpose">{t('purpose')}</Label>
+            <Textarea id="purpose" placeholder={t('purposePlaceholder')} {...register('purpose')} />
+            <p className="text-xs text-muted-foreground">{t('purposeHint')}</p>
           </div>
           {product && (
             <div className="space-y-1.5">

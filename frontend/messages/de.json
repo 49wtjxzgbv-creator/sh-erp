@@ -304,7 +304,13 @@
     "germanPriceImportApplyColumn": "Aktualisieren",
     "germanPriceImportOnlyChanged": "Nur geänderte Preise drucken",
     "germanPriceImportOnlyChangedCount": "{count} von {total} geändert",
-    "germanPriceImportOnlyChangedNote": "Gedruckt werden nur Positionen mit geändertem Preis: {shown} von {total}."
+    "germanPriceImportOnlyChangedNote": "Gedruckt werden nur Positionen mit geändertem Preis: {shown} von {total}.",
+    "aliases": "Wie wir es nennen",
+    "aliasesPlaceholder": "z. B. Kasten, Leiste — durch Komma getrennt",
+    "aliasesHint": "Die Bezeichnungen aus der Werkstatt, die im Artikelnamen selbst nicht vorkommen. Suche und Telegram-Assistent berücksichtigen sie.",
+    "purpose": "Wofür es ist",
+    "purposePlaceholder": "z. B. hält die Rollenleiste an der Seite des Förderbands",
+    "purposeHint": "Wofür das Teil da ist, in Ihren eigenen Worten. Wird in Listen nicht angezeigt — es dient dem Assistenten, damit er „wofür ist das“ beantworten und unter fast gleichen Größen die richtige wählen kann."
   },
   "settings": {
     "title": "Unternehmenseinstellungen",

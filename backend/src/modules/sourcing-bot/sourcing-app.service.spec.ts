@@ -64,6 +64,50 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
     service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, claudeAdapter, emailService, new OutreachLetterRendererService());
   });
 
+  /**
+   * "в боті телеграм я задаю питання які короба в нас є ... а він не знає"
+   * (2026-12-14). The catalogue calls them "U-Blech"; nobody had written
+   * down that the shop floor says "короб", so the search matched nothing
+   * and the assistant truthfully reported it found nothing.
+   */
+  describe('search by shop-floor names', () => {
+    it('matches the aliases field, not only article/name/nameUk', async () => {
+      await service.search(identity as never, 'короб', undefined);
+
+      const where = tx.product.count.mock.calls[0][0].where;
+      const fields = where.OR.map((clause: Record<string, unknown>) => Object.keys(clause)[0]);
+      expect(fields).toEqual(['article', 'name', 'nameUk', 'aliases']);
+      expect(where.OR.at(-1)).toEqual({ aliases: { contains: 'короб', mode: 'insensitive' } });
+    });
+
+    it('returns aliases and purpose on each row, so the assistant can say what it matched on', async () => {
+      tx.product.count.mockResolvedValue(1);
+      tx.product.findMany.mockResolvedValue([
+        {
+          id: 'p1',
+          article: '281655',
+          name: 'U-Blech; 3x98x173x3661',
+          nameUk: 'U-подібний лист',
+          aliases: 'короб',
+          purpose: 'бокова стінка конвеєра',
+          qty: 600,
+          unit: { name: 'шт' },
+          _count: { suppliers: 1 },
+          weightPerUnitKg: null,
+          germanPriceExclVat: null,
+          germanPriceInclVat: null,
+          localPriceExclVat: null,
+          localPriceInclVat: null,
+          sellPriceEur: null,
+        },
+      ]);
+
+      const result = await service.search(identity as never, 'короб', undefined);
+
+      expect(result.items[0]).toMatchObject({ aliases: 'короб', purpose: 'бокова стінка конвеєра', stockQty: 600 });
+    });
+  });
+
   describe('getCategories', () => {
     it('maps _count.products to a plain productCount', async () => {
       tx.sourcingCategory.findMany.mockResolvedValue([{ id: 'cat1', code: 'A', name: 'А. Метизи', _count: { products: 112 } }]);
@@ -107,14 +151,18 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
      * invisible everywhere else, because every other fixture is matched by
      * article.
      */
-    it('searches the stored Ukrainian name as well as the article and the German name', async () => {
+    it('searches the stored Ukrainian name and the shop-floor aliases as well as the article and the German name', async () => {
       await service.getCategoryProducts(identity as any, 'cat1', 'болт', 0);
 
       const { OR } = tx.product.count.mock.calls[0][0].where;
+      // `aliases` joined the list on 2026-12-14 for the same class of miss
+      // as nameUk: the catalogue says "U-Blech", the shop floor says
+      // "короб", and a query for the spoken word found nothing.
       expect(OR).toEqual([
         { article: { contains: 'болт', mode: 'insensitive' } },
         { name: { contains: 'болт', mode: 'insensitive' } },
         { nameUk: { contains: 'болт', mode: 'insensitive' } },
+        { aliases: { contains: 'болт', mode: 'insensitive' } },
       ]);
     });
 

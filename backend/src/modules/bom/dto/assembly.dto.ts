@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
 import { Currency } from '@prisma/client';
 
 // Mirrors the old Assemblies sheet's header columns (Phase 1 §3.3) 1:1 —
@@ -20,6 +20,19 @@ export class CreateAssemblyDto {
   @IsOptional()
   @IsString()
   note?: string;
+
+  /** Same shop-floor-vocabulary gap as Product.aliases — see that field's comment (2026-12-14). */
+  @ApiPropertyOptional({ description: 'Цехові назви цього виробу, через кому. Враховуються пошуком і помічником.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  aliases?: string;
+
+  @ApiPropertyOptional({ description: 'Для чого цей виріб — словами команди. Використовує помічник.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  purpose?: string;
 
   @ApiPropertyOptional({ default: 0, description: 'Per-unit labor cost, added once per unit at this BOM level (not per component).' })
   @IsOptional()

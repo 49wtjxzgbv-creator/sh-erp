@@ -304,7 +304,13 @@
     "germanPriceImportApplyColumn": "Update",
     "germanPriceImportOnlyChanged": "Print only changed prices",
     "germanPriceImportOnlyChangedCount": "{count} of {total} changed",
-    "germanPriceImportOnlyChangedNote": "Only lines whose price changed are printed: {shown} of {total}."
+    "germanPriceImportOnlyChangedNote": "Only lines whose price changed are printed: {shown} of {total}.",
+    "aliases": "What we call it",
+    "aliasesPlaceholder": "e.g. box, rail — comma-separated",
+    "aliasesHint": "The names used on the shop floor that don't appear in the product's own name. Search and the Telegram assistant both match on them.",
+    "purpose": "What it's for",
+    "purposePlaceholder": "e.g. holds the roller rail on the side of the conveyor",
+    "purposeHint": "What the part is for, in your own words. Not shown in lists — it is for the assistant, so it can answer \"what is this for\" and pick the right size among near-identical ones."
   },
   "settings": {
     "title": "Company settings",

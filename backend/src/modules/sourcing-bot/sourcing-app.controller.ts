@@ -185,7 +185,7 @@ export class SourcingAppController {
   @Post('assistant/ask')
   @ApiOperation({ summary: 'Ask the in-app assistant a free-text question about the catalogue, suppliers or outreach status — read-only, answers only from this process\'s own data.' })
   async askAssistant(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: AskAssistantDto) {
-    return this.sourcingAssistantService.ask(identity, dto.question);
+    return this.sourcingAssistantService.ask(identity, dto.question, dto.history ?? []);
   }
 
   @Post('model-parts/match')

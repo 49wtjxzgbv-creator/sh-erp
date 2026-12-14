@@ -8,6 +8,8 @@ const baseProduct: Product = {
   code: null,
   name: 'Widget',
   description: null,
+  aliases: null,
+  purpose: null,
   category: null,
   productGroup: null,
   family: null,

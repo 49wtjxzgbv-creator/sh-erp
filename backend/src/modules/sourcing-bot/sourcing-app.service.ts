@@ -48,6 +48,10 @@ export interface ProductRow {
   name: string;
   /** Persisted Ukrainian rendering of `name` (2026-12-08). Sent with the row so the list shows it immediately — before this the Mini App had to ASK for a translation per name, per session, and the result was never searchable. Null until the backfill has seen this product. */
   nameUk: string | null;
+  /** The names the shop floor uses for this part ("короб" for a U-Blech), free text. Searched alongside `name`/`nameUk`; see productSearchClause. */
+  aliases: string | null;
+  /** What the part is FOR, in the team's own words. Not rendered in lists — it exists so the assistant can answer "навіщо ця деталь" and tell near-identical sizes apart. */
+  purpose: string | null;
   photoUrl: string | null;
   prices: Array<{ field: string; icon: string; label: string; value: number }>;
   supplierCount: number;
@@ -268,6 +272,8 @@ export class SourcingAppService {
     article: true,
     name: true,
     nameUk: true,
+    aliases: true,
+    purpose: true,
     germanPriceExclVat: true,
     germanPriceInclVat: true,
     localPriceExclVat: true,
@@ -313,7 +319,15 @@ export class SourcingAppService {
    */
   private productSearchClause(search: string) {
     const contains = { contains: search, mode: 'insensitive' as const };
-    return [{ article: contains }, { name: contains }, { nameUk: contains }];
+    /*
+     * `aliases` joined the list for a question this bot got wrong in front
+     * of the user (2026-12-14): "які короба в нас є". The catalogue calls
+     * them "U-Blech" — seven products, with stock — and nobody had ever
+     * written down that the shop floor says "короб", so the search
+     * honestly returned nothing and the assistant said it did not know.
+     * The field is free text people fill in on the product card.
+     */
+    return [{ article: contains }, { name: contains }, { nameUk: contains }, { aliases: contains }];
   }
 
   private applyProductFilter(where: Record<string, unknown>, filter: string | undefined): Record<string, unknown> {
@@ -339,6 +353,8 @@ export class SourcingAppService {
       article: p.article,
       name: p.name,
       nameUk: p.nameUk,
+      aliases: p.aliases,
+      purpose: p.purpose,
       photoUrl: photoUrlByProductId.get(p.id) ?? null,
       prices: this.toPriceList(p),
       stockQty: priceNumber(p.qty) ?? 0,
@@ -384,7 +400,7 @@ export class SourcingAppService {
       const assemblies = await tx.assembly.findMany({
         where: { deletedAt: null },
         orderBy: { components: { _count: 'desc' } },
-        select: { id: true, name: true, article: true, _count: { select: { components: true } } },
+        select: { id: true, name: true, article: true, aliases: true, purpose: true, _count: { select: { components: true } } },
       });
       // "у списку виробів також має бути фото виробу" (2026-11-10)
       const photoUrlByAssemblyId = await this.photoUrlsByEntityId(tx, identity, 'Assembly', 'ASSEMBLY_PHOTO', assemblies.map((a) => a.id));
@@ -392,6 +408,11 @@ export class SourcingAppService {
         id: a.id,
         name: a.name,
         article: a.article,
+        // Same shop-floor-vocabulary problem as products: a виріб gets
+        // called by its own names too, and the assistant needs them to
+        // recognise what it found (2026-12-14).
+        aliases: a.aliases,
+        purpose: a.purpose,
         componentCount: a._count.components,
         photoUrl: photoUrlByAssemblyId.get(a.id) ?? null,
       }));
@@ -547,6 +568,8 @@ export class SourcingAppService {
             article: p.article,
             name: p.name,
             nameUk: p.nameUk,
+            aliases: p.aliases,
+            purpose: p.purpose,
             photoUrl: photoUrlByProductId.get(p.id) ?? null,
             prices: this.toPriceList(p),
             stockQty: priceNumber(p.qty) ?? 0,
@@ -594,6 +617,8 @@ export class SourcingAppService {
         article: p.article,
         name: p.name,
         nameUk: p.nameUk,
+        aliases: p.aliases,
+        purpose: p.purpose,
         photoUrl: photoUrlByProductId.get(p.id) ?? null,
         prices: this.toPriceList(p),
         stockQty: priceNumber(p.qty) ?? 0,
@@ -616,6 +641,8 @@ export class SourcingAppService {
           article: true,
           name: true,
           nameUk: true,
+          aliases: true,
+          purpose: true,
           sourcingCategoryId: true,
           germanPriceExclVat: true,
           germanPriceInclVat: true,
@@ -695,6 +722,8 @@ export class SourcingAppService {
       article: product.article,
       name: product.name,
       nameUk: product.nameUk,
+      aliases: product.aliases,
+      purpose: product.purpose,
       photoUrls,
       modelUrl,
       arModelUrl,

@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -34,6 +35,26 @@ export class CreateProductDto {
   @IsOptional()
   @IsString()
   description?: string;
+
+  /**
+   * "може в картці товару зробити можливість вносити слова як називаємо і
+   * для чого та чи інша деталь" (2026-12-14). The shop floor says "короб"
+   * for what the catalogue calls "U-Blech" — seven real products, with
+   * stock, that neither search nor the Telegram assistant could find by
+   * the word everybody actually uses. Free text, comma-separated by
+   * convention only.
+   */
+  @ApiPropertyOptional({ description: 'Цехові назви цього товару, через кому. Враховуються пошуком і помічником.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  aliases?: string;
+
+  @ApiPropertyOptional({ description: 'Для чого ця деталь — словами команди. Використовує помічник, у списках не показується.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  purpose?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -3,7 +3,7 @@ import type { Product } from '@/lib/api-client/catalog';
 
 function makeProduct(overrides: Partial<Product> = {}): Product {
   return {
-    id: 'p1', companyId: 'c1', article: 'ABC-1', code: null, name: 'Гвинт', description: null,
+    id: 'p1', companyId: 'c1', article: 'ABC-1', code: null, name: 'Гвинт', description: null, aliases: null, purpose: null,
     category: 'Кріплення', productGroup: null, family: null, type: null, kind: null, productLine: null,
     barcode: null, unitId: 'u1', unitsPerPackage: null, cell: null, qty: '10', minQty: '0',
     localPriceExclVat: null, localPriceInclVat: null, germanPriceExclVat: null, germanPriceInclVat: null,

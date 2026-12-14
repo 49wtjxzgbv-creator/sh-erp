@@ -49,6 +49,8 @@ const assemblySchema = z.object({
   name: z.string().min(1),
   article: z.string().optional(),
   note: z.string().optional(),
+  aliases: z.string().optional(),
+  purpose: z.string().optional(),
   laborCostPerUnit: z.coerce.number().min(0).optional().or(z.literal('')),
   packagingCostPerUnit: z.coerce.number().min(0).optional().or(z.literal('')),
   deliveryCostPerUnit: z.coerce.number().min(0).optional().or(z.literal('')),
@@ -76,6 +78,8 @@ export function assemblyToFormValues(assembly?: Assembly): Partial<AssemblyFormV
     name: assembly.name,
     article: assembly.article ?? undefined,
     note: assembly.note ?? undefined,
+    aliases: assembly.aliases ?? undefined,
+    purpose: assembly.purpose ?? undefined,
     laborCostPerUnit: toNumber(assembly.laborCostPerUnit) ?? undefined,
     packagingCostPerUnit: toNumber(assembly.packagingCostPerUnit) ?? undefined,
     deliveryCostPerUnit: toNumber(assembly.deliveryCostPerUnit) ?? undefined,
@@ -120,6 +124,8 @@ export function AssemblyForm({
   const t = useTranslations('bom');
   const tc = useTranslations('common');
   const tf = useTranslations('files');
+  // The aliases/purpose copy lives in `catalog` — one wording for the same two fields on both cards.
+  const tCatalog = useTranslations('catalog');
   const tp = useTranslations('procurement');
   const qc = useQueryClient();
 
@@ -358,6 +364,17 @@ export function AssemblyForm({
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="note">{t('note')}</Label>
             <Textarea id="note" {...register('note')} />
+          </div>
+          {/* Same shop-floor vocabulary the product card now carries — a виріб gets called by its own names too (2026-12-14). */}
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="aliases">{tCatalog('aliases')}</Label>
+            <Input id="aliases" placeholder={tCatalog('aliasesPlaceholder')} {...register('aliases')} />
+            <p className="text-xs text-muted-foreground">{tCatalog('aliasesHint')}</p>
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="purpose">{tCatalog('purpose')}</Label>
+            <Textarea id="purpose" placeholder={tCatalog('purposePlaceholder')} {...register('purpose')} />
+            <p className="text-xs text-muted-foreground">{tCatalog('purposeHint')}</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="currency">{tc('currency')}</Label>
