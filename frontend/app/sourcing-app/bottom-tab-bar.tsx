@@ -62,11 +62,13 @@ export function BottomTabBar() {
        * radius. So the first and last tabs sat flush against a curve that
        * eats their outer edge. `max()` keeps the real inset when there IS
        * one (landscape, where it is large) and otherwise guarantees a
-       * fixed gutter the curve cannot reach into.
+       * fixed gutter the curve cannot reach into. Widened 10 → 16px
+       * on a second look ("ще трішечки відсунь від країв") — 10 cleared
+       * the arc by measurement but still read as tight.
        */
       style={{
-        paddingLeft: 'max(env(safe-area-inset-left), 10px)',
-        paddingRight: 'max(env(safe-area-inset-right), 10px)',
+        paddingLeft: 'max(env(safe-area-inset-left), 16px)',
+        paddingRight: 'max(env(safe-area-inset-right), 16px)',
       }}
     >
       {TABS.map((tab) => {
