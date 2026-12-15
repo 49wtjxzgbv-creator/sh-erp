@@ -9,6 +9,7 @@ import { SourcingIdentityService } from './sourcing-identity.service';
 import { StaleOutreachReminderService } from './stale-outreach-reminder.service';
 import { MorningAuditService } from './morning-audit.service';
 import { AssistantBusinessToolsService } from './assistant-business-tools.service';
+import { AssistantFileToolsService } from './assistant-file-tools.service';
 
 /**
  * Procurement sourcing bot (2026-11-09) — deliberately NOT part of
@@ -50,10 +51,11 @@ import { AssistantBusinessToolsService } from './assistant-business-tools.servic
     StaleOutreachReminderService,
     MorningAuditService,
     AssistantBusinessToolsService,
+    AssistantFileToolsService,
   ],
   // `AssistantBusinessToolsService` is exported alongside the identity
   // service because `SourcingAppModule` — which owns the assistant the
   // Mini App talks to — is where these tools are actually called from.
-  exports: [SourcingIdentityService, AssistantBusinessToolsService],
+  exports: [SourcingIdentityService, AssistantBusinessToolsService, AssistantFileToolsService],
 })
 export class SourcingBotModule {}

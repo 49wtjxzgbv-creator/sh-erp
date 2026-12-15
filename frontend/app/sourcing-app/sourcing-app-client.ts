@@ -268,4 +268,25 @@ export const ALL_CATEGORIES_ID = 'all';
 export interface AssistantReply {
   answer: string;
   usedTools: string[];
+  /**
+   * Drawings, photos and models the answer refers to (2026-12-15).
+   *
+   * Carried beside the text rather than linked inside it: these are
+   * presigned URLs, which are long enough to crowd the model's context
+   * and fragile enough that a model "tidying one up" yields a link that
+   * looks right and 404s. The backend lifts them out of the tool result
+   * so the model never handles one.
+   *
+   * Optional on the wire — a bot deployed before this field existed
+   * simply omits it, and the chat renders the answer with no attachments
+   * rather than crashing on `undefined.length`.
+   */
+  files?: AssistantFile[];
+}
+
+export interface AssistantFile {
+  name: string;
+  /** "фото", "креслення PDF", "3D-модель" — already in the words a person would use. */
+  kind: string;
+  url: string;
 }

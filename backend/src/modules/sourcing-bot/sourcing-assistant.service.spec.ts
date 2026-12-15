@@ -3,6 +3,7 @@ import { SourcingAssistantService , MAX_TOOL_ROUNDS } from './sourcing-assistant
 describe('SourcingAssistantService (2026-12-07 — "вший себе у вебзастосунок")', () => {
   let sourcingAppService: any;
   let businessTools: any;
+  let fileTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
@@ -30,7 +31,8 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
       getProductionStatus: jest.fn(),
       getOrderMoney: jest.fn(),
     } as any;
-    service = new SourcingAssistantService(sourcingAppService, businessTools);
+    fileTools = { getFiles: jest.fn() } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools, fileTools);
   });
 
   it('rejects an empty question without spending an API call', async () => {
@@ -54,7 +56,7 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
 
     const result = await service.ask(identity, 'Привіт');
 
-    expect(result).toEqual({ answer: 'Коротка відповідь.', usedTools: [] });
+    expect(result).toEqual({ answer: 'Коротка відповідь.', usedTools: [], files: [] });
     expect(adapter.generateContent).toHaveBeenCalledTimes(1);
   });
 
@@ -89,7 +91,7 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
     const result = await service.ask(identity, 'Ціна 0013?');
 
     expect(sourcingAppService.search).toHaveBeenCalledWith(identity, '0013', undefined);
-    expect(result).toEqual({ answer: 'Laserteil 0013 — 10 € без ПДВ.', usedTools: ['searchProducts'] });
+    expect(result).toEqual({ answer: 'Laserteil 0013 — 10 € без ПДВ.', usedTools: ['searchProducts'], files: [] });
 
     // The second call must carry the model's own turn plus the tool result,
     // in that order — Gemini's thinking models reject a functionResponse
@@ -204,6 +206,7 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
 describe('SourcingAssistantService — stock, shop-floor names and conversation memory', () => {
   let sourcingAppService: any;
   let businessTools: any;
+  let fileTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
@@ -268,7 +271,8 @@ describe('SourcingAssistantService — stock, shop-floor names and conversation 
       getProductionStatus: jest.fn(),
       getOrderMoney: jest.fn(),
     } as any;
-    service = new SourcingAssistantService(sourcingAppService, businessTools);
+    fileTools = { getFiles: jest.fn() } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools, fileTools);
   });
 
   /** The row already carried the number; the tool dropped it on the floor. */
@@ -363,6 +367,7 @@ describe('SourcingAssistantService — stock, shop-floor names and conversation 
 describe('SourcingAssistantService — an article is a valid way to name a thing', () => {
   let sourcingAppService: any;
   let businessTools: any;
+  let fileTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
@@ -397,7 +402,8 @@ describe('SourcingAssistantService — an article is a valid way to name a thing
       getProductionStatus: jest.fn(),
       getOrderMoney: jest.fn(),
     } as any;
-    service = new SourcingAssistantService(sourcingAppService, businessTools);
+    fileTools = { getFiles: jest.fn() } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools, fileTools);
   });
 
   it('resolves an article to the real id before querying, instead of handing Prisma a 6-character "uuid"', async () => {
@@ -451,6 +457,7 @@ describe('SourcingAssistantService — which tools each person is shown', () => 
   let adapter: any;
   let sourcingAppService: any;
   let businessTools: any;
+  let fileTools: any;
   let service: SourcingAssistantService;
 
   const identityWith = (...permissions: string[]) =>
@@ -478,7 +485,8 @@ describe('SourcingAssistantService — which tools each person is shown', () => 
       getProductionStatus: jest.fn(),
       getOrderMoney: jest.fn(),
     };
-    service = new SourcingAssistantService(sourcingAppService, businessTools);
+    fileTools = { getFiles: jest.fn() };
+    service = new SourcingAssistantService(sourcingAppService, businessTools, fileTools);
   });
 
   it('shows the catalogue tools to everyone, business tools to nobody by default', async () => {
@@ -521,5 +529,91 @@ describe('SourcingAssistantService — which tools each person is shown', () => 
 
     expect(prompt).toContain('фінанси');
     expect(prompt).not.toContain('Про гроші:');
+  });
+});
+
+/**
+ * Files reach the user as attachments, never as a URL inside the answer
+ * (2026-12-15 — "фото пдф креслення і тд він не вміє").
+ *
+ * A presigned link is several hundred characters of signature. Pasting
+ * one into the model's context costs more than the answer it decorates,
+ * and a model that decides to shorten or "fix" a signed URL emits
+ * something that looks like a link and 404s. So the URL is lifted out on
+ * the way back from the tool and carried alongside.
+ */
+describe('SourcingAssistantService — files come back as attachments', () => {
+  let adapter: any;
+  let sourcingAppService: any;
+  let fileTools: any;
+  let service: SourcingAssistantService;
+
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set(['products:read']) } as any;
+  const SIGNED = 'https://storage.sh-erp.pro/tenants/x/263853.pdf?X-Amz-Signature=deadbeef&X-Amz-Expires=3600';
+
+  /** What the model was handed back after the tool ran. */
+  const toolResultSeenByModel = () => adapter.generateContent.mock.calls[1][0][3].parts[0].functionResponse.response;
+
+  beforeEach(() => {
+    adapter = {
+      generateContent: jest
+        .fn()
+        .mockResolvedValueOnce({ message: { role: 'model', parts: [{ functionCall: { name: 'getFiles', args: { article: '263853' } } }] } })
+        .mockResolvedValueOnce({ message: { role: 'model', parts: [{ text: 'Є креслення і фото.' }] } }),
+    };
+    sourcingAppService = {
+      resolveAiAdapter: jest.fn().mockResolvedValue({ adapter, apiKey: 'k', contextText: '' }),
+      search: jest.fn(),
+      getProductDetail: jest.fn(),
+      getAssemblies: jest.fn(),
+      getAssemblyProducts: jest.fn(),
+      getSuppliers: jest.fn(),
+      getStatusOverview: jest.fn(),
+    };
+    fileTools = {
+      getFiles: jest.fn().mockResolvedValue({
+        article: '263853',
+        name: 'Опорний ролик',
+        files: [
+          { name: '263853.pdf', kind: 'креслення PDF', sizeKb: 240, url: SIGNED },
+          { name: '263853.jpg', kind: 'фото', sizeKb: 31, url: SIGNED + '&v=2' },
+        ],
+      }),
+    };
+    service = new SourcingAssistantService(sourcingAppService, { listOrders: jest.fn() } as any, fileTools);
+  });
+
+  it('hands the files back to the caller with their URLs intact', async () => {
+    const result = await service.ask(identity, 'Покажи креслення 263853');
+
+    expect(result.files).toEqual([
+      { name: '263853.pdf', kind: 'креслення PDF', url: SIGNED },
+      { name: '263853.jpg', kind: 'фото', url: SIGNED + '&v=2' },
+    ]);
+  });
+
+  it('never lets a signed URL into the model\'s context', async () => {
+    await service.ask(identity, 'Покажи креслення 263853');
+
+    expect(JSON.stringify(toolResultSeenByModel())).not.toContain('X-Amz-Signature');
+    expect(JSON.stringify(adapter.generateContent.mock.calls)).not.toContain('X-Amz-Signature');
+  });
+
+  it('still tells the model what the files ARE, so the answer can name them', async () => {
+    await service.ask(identity, 'Покажи креслення 263853');
+    const seen = JSON.stringify(toolResultSeenByModel());
+
+    expect(seen).toContain('263853.pdf');
+    expect(seen).toContain('креслення PDF');
+  });
+
+  /* Every other tool returns no `files` key at all and must pass through untouched. */
+  it('leaves a result without files exactly as the tool returned it', async () => {
+    fileTools.getFiles.mockResolvedValue({ article: '263853', name: 'Опорний ролик', files: [], note: 'немає файлів' });
+
+    const result = await service.ask(identity, 'Покажи креслення 263853');
+
+    expect(result.files).toEqual([]);
+    expect(toolResultSeenByModel()).toMatchObject({ note: 'немає файлів' });
   });
 });

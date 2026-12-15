@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, AlertCircle } from 'lucide-react';
 import { ApiError } from '@/lib/api-client/types';
 import { useAskAssistant } from '../use-sourcing-app';
+import type { AssistantFile } from '../sourcing-app-client';
 import { getTelegramWebApp } from '../telegram-webapp';
 import { ICON_STROKE, AssistantIcon } from '../icons';
 
@@ -36,6 +37,8 @@ interface ChatTurn {
   question: string;
   answer: string | null;
   usedTools: string[];
+  /** Attachments the answer refers to — see `AssistantReply.files` on the backend for why the URLs travel here and not inside the text. */
+  files: AssistantFile[];
   error: string | null;
 }
 
@@ -47,6 +50,23 @@ const TOOL_LABELS: Record<string, string> = {
   getAssemblyParts: 'склад виробу',
   listSuppliers: 'постачальники',
   getOutreachStatus: 'статуси роботи',
+  getFiles: 'файли позиції',
+  listOrders: 'замовлення клієнтів',
+  getOrder: 'картка замовлення',
+  getOrderShortages: 'дефіцит по замовленню',
+  listPurchaseOrders: 'замовлення постачальникам',
+  getProductionStatus: 'виробництво',
+  getOrderMoney: 'оплати по замовленню',
+};
+
+/** One emoji per kind, matching the words `classify()` produces on the backend — a row of identical paperclips tells the eye nothing. */
+const FILE_ICONS: Record<string, string> = {
+  'фото': '🖼',
+  'креслення PDF': '📐',
+  'DXF для розкрою': '✂️',
+  '3D-модель': '🧊',
+  '3D STEP': '🧊',
+  'таблиця': '📊',
 };
 
 export default function SourcingAppAssistantPage() {
@@ -65,7 +85,7 @@ export default function SourcingAppAssistantPage() {
 
     setQuestion('');
     const index = turns.length;
-    setTurns((prev) => [...prev, { question: trimmed, answer: null, usedTools: [], error: null }]);
+    setTurns((prev) => [...prev, { question: trimmed, answer: null, usedTools: [], files: [], error: null }]);
 
     /*
      * Only turns that actually completed go back as context — a bubble
@@ -84,7 +104,7 @@ export default function SourcingAppAssistantPage() {
 
     try {
       const reply = await ask.mutateAsync({ question: trimmed, history });
-      setTurns((prev) => prev.map((t, i) => (i === index ? { ...t, answer: reply.answer, usedTools: reply.usedTools } : t)));
+      setTurns((prev) => prev.map((t, i) => (i === index ? { ...t, answer: reply.answer, usedTools: reply.usedTools, files: reply.files ?? [] } : t)));
       getTelegramWebApp()?.HapticFeedback.notificationOccurred('success');
     } catch (err) {
       // A company with no AI key configured is the one failure a user can
@@ -165,6 +185,30 @@ export default function SourcingAppAssistantPage() {
                     {turn.answer}
                   </p>
                   {/* What the answer was actually built from — an answer you can check beats one you have to trust. */}
+                  {turn.files.length > 0 && (
+                    <div className="flex flex-col gap-1.5 px-3.5 pt-0.5">
+                      {turn.files.map((file) => (
+                        <a
+                          key={file.url}
+                          href={file.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex items-center gap-2 rounded-xl px-3 py-2"
+                          style={{ background: 'var(--sa-fill-strong)' }}
+                        >
+                          <span aria-hidden>{FILE_ICONS[file.kind] ?? '📎'}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="sa-subhead block truncate" style={{ color: 'var(--sa-ink)' }}>
+                              {file.name}
+                            </span>
+                            <span className="sa-footnote block" style={{ color: 'var(--tg-hint)' }}>
+                              {file.kind}
+                            </span>
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {turn.usedTools.length > 0 && (
                     <p className="sa-caption px-3.5" style={{ color: 'var(--tg-hint)' }}>
                       Дані: {[...new Set(turn.usedTools)].map((t) => TOOL_LABELS[t] ?? t).join(', ')}

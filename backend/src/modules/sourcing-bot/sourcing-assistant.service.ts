@@ -4,6 +4,7 @@ import { AiContentPart, AiMessage, AiToolDeclaration } from '../ai/providers/ai-
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { SourcingAppService } from './sourcing-app.service';
 import { AssistantBusinessToolsService } from './assistant-business-tools.service';
+import { AssistantFileToolsService } from './assistant-file-tools.service';
 
 /**
  * A question-answering assistant inside the Mini App (2026-12-07 — "вшив
@@ -50,6 +51,70 @@ export interface AssistantReply {
   answer: string;
   /** Which tools actually ran, so the UI can show what the answer was based on rather than asking for blind trust. */
   usedTools: string[];
+  /**
+   * Files the answer refers to, as real tappable attachments.
+   *
+   * These ride ALONGSIDE the text rather than inside it (2026-12-15).
+   * The alternative — letting the model paste presigned URLs into its
+   * answer — costs hundreds of tokens per link and invites the one
+   * failure mode that cannot be recovered from: a model that "tidies up"
+   * a signed URL produces a link that looks right and 404s.
+   */
+  files: AssistantFile[];
+}
+
+export interface AssistantFile {
+  name: string;
+  /** "фото", "креслення PDF", "3D-модель" — the same words a person would use asking for it. */
+  kind: string;
+  url: string;
+}
+
+
+
+/**
+ * Moves a tool result's file URLs into `collected` and hands back the
+ * result without them.
+ *
+ * Why the model must not see them (2026-12-15): a presigned R2 link runs
+ * several hundred characters, so a part with four files would spend more
+ * of the context on signatures than on the answer — and worse, a model
+ * that decides to shorten or "clean up" a signed URL produces something
+ * that looks like a link and 404s. Names and kinds are what an answer
+ * needs to read well; the UI gets the real URLs through
+ * `AssistantReply.files`.
+ *
+ * Shaped around `getFiles`'s own result rather than walking the whole
+ * object: a blind deep scan for anything URL-ish would also strip, say, a
+ * supplier's website out of a different tool's answer.
+ */
+function stripUrls(response: unknown, collected: AssistantFile[]): unknown {
+  if (typeof response !== 'object' || response === null) return response;
+  const body = response as { files?: Array<{ name?: unknown; kind?: unknown; url?: unknown }> };
+  if (!Array.isArray(body.files)) return response;
+
+  const withoutUrls = body.files.map((file) => {
+    const { url, ...rest } = file;
+    if (typeof url === 'string' && typeof file.name === 'string') {
+      collected.push({ name: file.name, kind: typeof file.kind === 'string' ? file.kind : 'файл', url });
+    }
+    return rest;
+  });
+  return { ...body, files: withoutUrls };
+}
+
+/**
+ * The permission a tool needs, from whichever service owns it.
+ *
+ * One lookup rather than a chain of `if`s at the call site, so adding a
+ * tool to either service cannot quietly produce a tool that is offered to
+ * everybody: a name missing from both tables returns undefined, and the
+ * only tools deliberately in that position are the catalogue ones, which
+ * every paired user may already use.
+ */
+function permissionForTool(name: string): string | undefined {
+  if (name === 'getFiles') return AssistantFileToolsService.PERMISSION;
+  return AssistantBusinessToolsService.permissionFor(name);
 }
 
 @Injectable()
@@ -59,6 +124,7 @@ export class SourcingAssistantService {
   constructor(
     private readonly sourcingAppService: SourcingAppService,
     private readonly businessToolsService: AssistantBusinessToolsService,
+    private readonly fileToolsService: AssistantFileToolsService,
   ) {}
 
   /**
@@ -112,7 +178,7 @@ export class SourcingAssistantService {
   private tools(identity: ResolvedSourcingIdentity): AssistantTool[] {
     return [
       ...this.businessTools().filter((tool) => {
-        const needed = AssistantBusinessToolsService.permissionFor(tool.declaration.name);
+        const needed = permissionForTool(tool.declaration.name);
         return !needed || identity.permissions.has(needed);
       }),
       {
@@ -263,6 +329,19 @@ export class SourcingAssistantService {
    */
   private businessTools(): AssistantTool[] {
     return [
+      {
+        declaration: {
+          name: 'getFiles',
+          description:
+            'Файли, прикріплені до товару або виробу: фото, креслення PDF, DXF для розкрою, 3D-моделі. Бери це на «покажи креслення», «є фото», «скинь модель». Користувач отримає файли вкладеннями — просто назви, що знайшлось, і НЕ вигадуй посилань.',
+          parameters: {
+            type: 'object',
+            properties: { article: { type: 'string', description: 'Артикул товару або виробу, напр. "263853"' } },
+            required: ['article'],
+          },
+        },
+        run: async (identity, args) => this.fileToolsService.getFiles(identity, { article: String(args.article ?? '') }),
+      },
       {
         declaration: {
           name: 'listOrders',
@@ -447,6 +526,7 @@ export class SourcingAssistantService {
     ];
 
     const usedTools: string[] = [];
+    const collectedFiles: AssistantFile[] = [];
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const result = await adapter.generateContent(messages, apiKey, declarations);
       const calls = (result.message.parts ?? []).filter((p) => p.functionCall);
@@ -456,7 +536,7 @@ export class SourcingAssistantService {
           .map((p) => p.text ?? '')
           .join('')
           .trim();
-        return { answer: answer || 'Не вдалося сформувати відповідь.', usedTools };
+        return { answer: answer || 'Не вдалося сформувати відповідь.', usedTools, files: collectedFiles };
       }
 
       // Echo the model's own turn back verbatim — Gemini's thinking models
@@ -488,6 +568,9 @@ export class SourcingAssistantService {
         try {
           response = tool ? await tool.run(identity, call.args ?? {}) : { error: `Невідомий інструмент ${call.name}` };
           if (tool) usedTools.push(call.name);
+          // Lift any presigned URLs out of the result before the model
+          // ever reads it — they go to the UI as attachments instead.
+          response = stripUrls(response, collectedFiles);
         } catch (err) {
           // A failing tool must not kill the whole answer — the model can
           // say what it could not look up, which beats a 500.
@@ -500,6 +583,6 @@ export class SourcingAssistantService {
       messages.push({ role: 'user', parts: responses });
     }
 
-    return { answer: 'Забагато кроків пошуку — спробуйте сформулювати питання конкретніше.', usedTools };
+    return { answer: 'Забагато кроків пошуку — спробуйте сформулювати питання конкретніше.', usedTools, files: collectedFiles };
   }
 }
