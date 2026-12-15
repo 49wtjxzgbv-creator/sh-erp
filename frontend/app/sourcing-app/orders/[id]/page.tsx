@@ -10,6 +10,7 @@ import { EmptyState } from '../../empty-state';
 import { Thumb } from '../../thumb';
 import { OrdersIcon, AssemblyIcon } from '../../icons';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { navigateBack } from '../../scroll-restoration';
 import { useScreenTitle } from '../../screen-title';
 import type { SourcingOrderItem } from '../../sourcing-app-client';
 
@@ -37,7 +38,7 @@ export default function OrderItemsPage({ params }: { params: Promise<{ id: strin
    * its absence was felt one level deeper too: open a spec from an order,
    * come back, and the arrow was gone.
    */
-  useTelegramBackButton(() => router.back());
+  useTelegramBackButton(() => navigateBack(router));
   useScreenTitle(data?.number);
 
   if (isLoading) {

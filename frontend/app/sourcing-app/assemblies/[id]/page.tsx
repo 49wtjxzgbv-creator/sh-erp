@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Box } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PhotoLightbox } from '../../photo-lightbox';
 import { useAssembly, useAssemblyProducts, useBulkTranslate, type ProductFilter } from '../../use-sourcing-app';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { navigateBack } from '../../scroll-restoration';
 import { useScreenTitle } from '../../screen-title';
 import { ProductRow } from '../../product-row';
 import { ProductSheet } from '../../product-sheet';
@@ -38,7 +39,7 @@ export default function AssemblyProductsPage() {
 
   // "натискаємо повернутись назад то має повертатися у попереднє меню а не
   // на головне" (2026-11-10) — see categories/[id]/page.tsx's own comment.
-  useTelegramBackButton(() => router.back());
+  useTelegramBackButton(() => navigateBack(router));
 
   /*
    * Each overlay takes the arrow while it is open (2026-12-15 —
@@ -63,7 +64,18 @@ export default function AssemblyProductsPage() {
   useScreenTitle(assembly?.name);
 
   // Scroll-to-top on page change — see categories/[id]/page.tsx's own comment.
+  /*
+   * `page` only — and never on mount, which is why the ref is here. On the
+   * way back INTO this screen the shell is restoring the position it
+   * remembered (`scroll-restoration.ts`), and a mount-time scroll-to-top
+   * from a child would land first and undo it.
+   */
+  const pagedOnce = useRef(false);
   useEffect(() => {
+    if (!pagedOnce.current) {
+      pagedOnce.current = true;
+      return;
+    }
     document.getElementById('sourcing-app-scroll')?.scrollTo({ top: 0 });
   }, [page]);
 

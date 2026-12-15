@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCategories, useCategoryProducts, useBulkTranslate, type ProductFilter } from '../../use-sourcing-app';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { navigateBack } from '../../scroll-restoration';
 import { useScreenTitle } from '../../screen-title';
 import { ProductRow } from '../../product-row';
 import { ProductSheet } from '../../product-sheet';
@@ -32,7 +33,7 @@ export default function CategoryProductsPage() {
   // /sourcing-app: the home page's Категорії/Виробами tab is reflected in
   // its own URL (?mode=...), so a real back-navigation lands on whichever
   // tab was actually active, not always the default one.
-  useTelegramBackButton(() => router.back());
+  useTelegramBackButton(() => navigateBack(router));
   /*
    * Each sheet takes the back arrow while it is open (2026-12-15). The
    * screen below stays mounted, so without this the arrow ran the
@@ -58,7 +59,18 @@ export default function CategoryProductsPage() {
   // button was, landing the user at the bottom of the new page instead of
   // its start (2026-11-11). The scrollable element is the shell's own
   // `<main>` (`sourcing-app-shell.tsx`), not anything local to this page.
+  /*
+   * `page` only — and never on mount, which is why the ref is here. On the
+   * way back INTO this screen the shell is restoring the position it
+   * remembered (`scroll-restoration.ts`), and a mount-time scroll-to-top
+   * from a child would land first and undo it.
+   */
+  const pagedOnce = useRef(false);
   useEffect(() => {
+    if (!pagedOnce.current) {
+      pagedOnce.current = true;
+      return;
+    }
     document.getElementById('sourcing-app-scroll')?.scrollTo({ top: 0 });
   }, [page]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Script from 'next/script';
 import { usePathname, useRouter } from 'next/navigation';
 import { getTelegramWebApp, isLargeScreenDevice } from './telegram-webapp';
@@ -15,6 +15,7 @@ import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
 import { PhotoViewerProvider } from './photo-viewer';
 import { useSwipeBack } from './use-swipe-back';
 import { pressBack } from './use-telegram-back-button';
+import { consumeBackNavigation, navigateBack, recallScroll, rememberScroll, restoreScroll } from './scroll-restoration';
 
 /**
  * Root shell for the whole Mini App (2026-11-10 — "веб версію як
@@ -177,7 +178,7 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
       // overlay closes it rather than leaving the route — the bug this
       // whole arrangement exists to prevent. `router.back()` only when
       // nothing has claimed the arrow at all.
-      if (!pressBack()) router.back();
+      if (!pressBack()) navigateBack(router);
     }, [router]),
     isDrillDown,
   );
@@ -228,12 +229,56 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
 
   const showLargeTitle = LARGE_TITLE_ROUTES.has(pathname);
 
-  // A screen without a large title starts collapsed, so its compact title is
-  // there immediately rather than fading in after the first scroll.
+  /*
+   * Which screen the scroll listener below is recording for.
+   *
+   * Assigned during RENDER rather than in an effect, deliberately. A
+   * child page's effects run before this shell's, and two of them scroll
+   * this very container on mount; a scroll event still attributed to the
+   * departing route would overwrite the position we are a frame away from
+   * restoring. By the time the new route renders, the old route's content
+   * is gone and no further scrolling can belong to it, so flipping the key
+   * here is both correct and the earliest possible moment.
+   */
+  const scrollKey = useRef(pathname);
+  scrollKey.current = pathname;
+
+  /*
+   * Recorded continuously, not on the way out.
+   *
+   * Saving in the navigation effect was the obvious shape and does not
+   * work: by then the incoming screen has already rendered its skeleton,
+   * the container is short, and the browser has clamped `scrollTop` to 0 —
+   * so what gets saved is 0 every time. A passive listener writing a
+   * number into a Map costs nothing and always has the real figure.
+   */
   useEffect(() => {
-    setCollapsed(!showLargeTitle);
-    scrollEl?.scrollTo({ top: 0 });
-  }, [pathname, showLargeTitle, scrollEl]);
+    const el = scrollEl;
+    if (!el) return;
+    const onScroll = () => rememberScroll(scrollKey.current, el.scrollTop);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [scrollEl]);
+
+  /*
+   * Where this screen should start. Decided once per route, before the
+   * restore effect below runs, because `consumeBackNavigation` spends the
+   * intent and the restore effect may re-run when `<main>` remounts.
+   *
+   * The title state is decided from the same number: restoring a list to
+   * 400px while telling the nav bar the large title is still on screen
+   * would leave the heading contradicting the list underneath it.
+   */
+  const restoreTo = useRef(0);
+  useEffect(() => {
+    restoreTo.current = consumeBackNavigation() ? recallScroll(pathname) : 0;
+    setCollapsed(!showLargeTitle || restoreTo.current > COLLAPSE_AT);
+  }, [pathname, showLargeTitle]);
+
+  useEffect(() => {
+    if (!scrollEl) return;
+    return restoreScroll(scrollEl, restoreTo.current);
+  }, [pathname, scrollEl]);
 
   useEffect(() => {
     const el = scrollEl;
