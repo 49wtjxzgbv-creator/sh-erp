@@ -51,9 +51,23 @@ export default function OrderItemsPage({ params }: { params: Promise<{ id: strin
             title={item.name}
             subtitle={item.componentCount > 0 ? `${item.componentCount} поз. у специфікації` : 'специфікація порожня'}
             trailing={
-              <span className="sa-num text-[17px] font-semibold tabular-nums" style={{ color: 'var(--sa-ink)' }}>
-                {/* The quantity THIS order needs — the number people came to this screen for, so it gets the weight. */}
-                {formatQty(item.qty)}
+              /*
+               * Labelled, not bare (2026-12-15 — "там просто цифра біля
+               * виробу має бути зрозуміло що то кількість до замовлення").
+               *
+               * A naked number on this row had two other numbers to be
+               * confused with: the article above it and the «12 поз. у
+               * специфікації» beside it. Assemblies carry no unit of
+               * their own in the schema — every cost on them is
+               * `…PerUnit` — so «шт» is the right word and not a guess.
+               */
+              <span className="flex flex-col items-end gap-px">
+                <span className="sa-num text-[17px] font-semibold leading-[20px] tabular-nums" style={{ color: 'var(--sa-ink)' }}>
+                  {formatQty(item.qty)} шт
+                </span>
+                <span className="text-[10px] font-medium uppercase leading-[12px] tracking-[0.04em]" style={{ color: 'var(--tg-hint)' }}>
+                  на замовлення
+                </span>
               </span>
             }
           />
