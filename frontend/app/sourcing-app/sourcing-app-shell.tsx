@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Logo } from '@/components/domain/shell/logo';
 import { BottomTabBar } from './bottom-tab-bar';
 import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
+import { PhotoViewerProvider } from './photo-viewer';
 import { useSwipeBack } from './use-swipe-back';
 import { pressBack } from './use-telegram-back-button';
 
@@ -272,12 +273,15 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
           </div>
         ) : (
           <ScreenTitleProvider fallback={routeTitle(pathname)}>
-            <NavBar collapsed={collapsed} />
-            <main id="sourcing-app-scroll" ref={setScrollEl} className="sa-scroll flex-1 overflow-y-auto">
-              {showLargeTitle && <LargeTitle greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} />}
-              {children}
-            </main>
-            <BottomTabBar />
+            {/* One photo viewer for every list in the app — see photo-viewer.tsx for why it is a provider and not a `useState` per screen. */}
+            <PhotoViewerProvider>
+              <NavBar collapsed={collapsed} />
+              <main id="sourcing-app-scroll" ref={setScrollEl} className="sa-scroll flex-1 overflow-y-auto">
+                {showLargeTitle && <LargeTitle greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} />}
+                {children}
+              </main>
+              <BottomTabBar />
+            </PhotoViewerProvider>
           </ScreenTitleProvider>
         )}
       </div>

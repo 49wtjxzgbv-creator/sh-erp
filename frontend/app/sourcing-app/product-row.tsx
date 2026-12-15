@@ -6,6 +6,7 @@ import { formatWeightKg, formatQty } from './format-weight';
 import { ICON_STROKE, ProductIcon } from './icons';
 import { Row } from './inset-list';
 import { Thumb } from './thumb';
+import { usePhotoTapHandler } from './photo-viewer';
 import type { ProductRow as ProductRowData } from './sourcing-app-client';
 
 /**
@@ -34,6 +35,7 @@ export function ProductRow({ product, onClick }: { product: ProductRowData; onCl
   // search actually matched on — showing a different, freshly-translated
   // string than the one that produced the hit would be quietly confusing.
   // The on-demand path stays for products the backfill has not reached.
+  const openPhoto = usePhotoTapHandler(product.photoUrl, product.name);
   const { data: translation } = useTranslateName(product.name);
   const ukrainian = product.nameUk ?? translation?.translated ?? null;
 
@@ -62,6 +64,7 @@ export function ProductRow({ product, onClick }: { product: ProductRowData; onCl
         <Thumb
           src={product.photoUrl}
           alt={product.name}
+          onTap={openPhoto}
           fallback={<ProductIcon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden />}
         />
       }

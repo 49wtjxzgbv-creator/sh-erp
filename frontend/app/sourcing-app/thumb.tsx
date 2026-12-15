@@ -14,9 +14,33 @@
  * supplier catalogue, and cropping a bolt to fill a square hides the shape
  * that identifies it.
  */
-export function Thumb({ src, alt, fallback }: { src: string | null; alt: string; fallback: React.ReactNode }) {
+export function Thumb({
+  src,
+  alt,
+  fallback,
+  onTap,
+}: {
+  src: string | null;
+  alt: string;
+  fallback: React.ReactNode;
+  /**
+   * Makes the picture its own tap target (2026-12-15 — open the photo
+   * "не відкриваючи його склад специфікацію"). Supplied by
+   * `usePhotoTapHandler`, which is also where the event is stopped from
+   * reaching the row around it.
+   *
+   * A `<button>` rather than a span with a handler: these sit inside
+   * rows that are links, and a nested clickable needs to be a real
+   * control for the keyboard and for VoiceOver.
+   */
+  onTap?: (event: React.MouseEvent) => void;
+}) {
+  const Tag = onTap ? 'button' : 'span';
   return (
-    <span
+    <Tag
+      type={onTap ? 'button' : undefined}
+      onClick={onTap}
+      aria-label={onTap ? `Відкрити фото: ${alt}` : undefined}
       className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-[13px]"
       style={{
         background: 'var(--sa-fill)',
@@ -33,6 +57,6 @@ export function Thumb({ src, alt, fallback }: { src: string | null; alt: string;
       ) : (
         fallback
       )}
-    </span>
+    </Tag>
   );
 }
