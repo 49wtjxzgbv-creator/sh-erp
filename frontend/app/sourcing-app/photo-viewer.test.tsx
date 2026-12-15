@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { render, screen, fireEvent } from '@testing-library/react';
-import { PhotoViewerProvider, usePhotoTapHandler } from './photo-viewer';
+import { PhotoViewerProvider } from './photo-viewer';
 import { Thumb } from './thumb';
 
 jest.mock('./telegram-webapp', () => ({ getTelegramWebApp: () => null }));
@@ -10,13 +10,17 @@ jest.mock('./telegram-webapp', () => ({ getTelegramWebApp: () => null }));
  * його склад специфікацію" (2026-12-15). The thumbnail lives inside a
  * row that is itself a link, so the whole feature rests on the tap NOT
  * reaching the thing around it.
+ *
+ * The behaviour is tested through `Thumb` with no extra props, because
+ * that is how every call site uses it — the first version took an
+ * `onTap` prop and the виробі catalogue was simply never given one.
  */
 describe('tapping a thumbnail in a list', () => {
+  /** A list row the way the app builds one: the thumbnail nested inside the thing that navigates. */
   function Row({ onRowClick, src = 'https://example.test/a.jpg' }: { onRowClick: () => void; src?: string | null }) {
-    const onTap = usePhotoTapHandler(src, 'Опорний ролик');
     return (
       <a href="/spec" onClick={onRowClick}>
-        <Thumb src={src} alt="Опорний ролик" onTap={onTap} fallback={<span>нема фото</span>} />
+        <Thumb src={src} alt="Опорний ролик" fallback={<span>нема фото</span>} />
         <span>рядок</span>
       </a>
     );
@@ -80,5 +84,40 @@ describe('tapping a thumbnail in a list', () => {
     render(<Row onRowClick={onRowClick} />);
 
     expect(screen.queryByRole('button', { name: /Відкрити фото/ })).toBeNull();
+  });
+
+  /*
+   * `Row` renders itself as a <button> whenever it is clickable, and the
+   * thumbnail sits inside it. A <button> within a <button> is invalid
+   * HTML — browsers disagree about which receives the tap, and WebKit
+   * can skip the inner one entirely. Shipped that way first; this pins
+   * the fix.
+   */
+  it('is not a nested <button> when the row itself is one', () => {
+    render(
+      <PhotoViewerProvider>
+        <button type="button" onClick={jest.fn()}>
+          <Thumb src="https://example.test/a.jpg" alt="Опорний ролик" fallback={<span>нема фото</span>} />
+        </button>
+      </PhotoViewerProvider>,
+    );
+
+    expect(document.querySelectorAll('button button')).toHaveLength(0);
+    // Still reachable and announced, via role + tabIndex.
+    const thumb = screen.getByRole('button', { name: /Відкрити фото/ });
+    expect(thumb.tagName).toBe('SPAN');
+    expect(thumb).toHaveAttribute('tabindex', '0');
+  });
+
+  it('opens the photo from the keyboard too', () => {
+    render(
+      <PhotoViewerProvider>
+        <Row onRowClick={jest.fn()} />
+      </PhotoViewerProvider>,
+    );
+
+    fireEvent.keyDown(screen.getByRole('button', { name: /Відкрити фото/ }), { key: 'Enter' });
+
+    expect(screen.getAllByAltText('Опорний ролик').length).toBeGreaterThan(1);
   });
 });

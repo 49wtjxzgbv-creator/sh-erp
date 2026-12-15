@@ -1,46 +1,65 @@
 'use client';
 
+import { usePhotoTapHandler } from './photo-viewer';
+
 /**
- * The 56px product/assembly thumbnail (2026-12-08; 48 → 56 in the second
- * design pass — a catalogue of physical parts should lead with the part).
+ * The 56px square a list row leads with.
  *
- * One component because the empty state is the common one here: plenty of
- * catalogue items have no photo, and three screens each had their own idea
- * of what to show instead (📦, 🏭, nothing). An inset list with mismatched
- * leading slots loses the vertical line the whole layout hangs on, so the
- * placeholder has to be exactly the same size and shape as a real photo.
- *
- * `object-contain`, not `cover`: these are parts on white backgrounds from a
+ * `object-contain`, never `cover`: these are catalogue shots from a
  * supplier catalogue, and cropping a bolt to fill a square hides the shape
  * that identifies it.
+ *
+ * TAPPING IT OPENS THE PHOTO (2026-12-15 — "відкривати фото виробу у
+ * списку не відкриваючи його склад специфікацію"), and that behaviour
+ * lives HERE rather than at each call site. The first version took an
+ * `onTap` prop, and the result was predictable: `ProductRow` and the
+ * order list got it, the виробі catalogue did not, and the user found
+ * the gap within the hour. Every thumbnail in the app passes through this
+ * component, so this is the one place the rule cannot be forgotten.
  */
 export function Thumb({
   src,
   alt,
   fallback,
-  onTap,
+  interactive = true,
 }: {
   src: string | null;
   alt: string;
   fallback: React.ReactNode;
-  /**
-   * Makes the picture its own tap target (2026-12-15 — open the photo
-   * "не відкриваючи його склад специфікацію"). Supplied by
-   * `usePhotoTapHandler`, which is also where the event is stopped from
-   * reaching the row around it.
-   *
-   * A `<button>` rather than a span with a handler: these sit inside
-   * rows that are links, and a nested clickable needs to be a real
-   * control for the keyboard and for VoiceOver.
-   */
-  onTap?: (event: React.MouseEvent) => void;
+  /** Opt OUT, for a thumbnail that is purely decorative or already sits inside its own photo viewer. */
+  interactive?: boolean;
 }) {
-  const Tag = onTap ? 'button' : 'span';
+  const openPhoto = usePhotoTapHandler(interactive ? src : null, alt);
+
+  /*
+   * A span with `role="button"`, NOT a real `<button>`.
+   *
+   * `Row` renders itself as a `<button>` whenever it is clickable, and a
+   * button inside a button is invalid HTML — browsers disagree about
+   * which one receives the tap, and on WebKit the inner one can be
+   * skipped entirely. (Shipped that way first; caught before anyone
+   * reported it.) `role` + `tabIndex` + a key handler is the standard
+   * way out, and it keeps the control reachable from a keyboard and
+   * announced by VoiceOver.
+   */
+  const interactiveProps = openPhoto
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        'aria-label': `Відкрити фото: ${alt}`,
+        onClick: openPhoto,
+        onKeyDown: (event: React.KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          event.stopPropagation();
+          openPhoto(event as unknown as React.MouseEvent);
+        },
+      }
+    : {};
+
   return (
-    <Tag
-      type={onTap ? 'button' : undefined}
-      onClick={onTap}
-      aria-label={onTap ? `Відкрити фото: ${alt}` : undefined}
+    <span
+      {...interactiveProps}
       className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-[13px]"
       style={{
         background: 'var(--sa-fill)',
@@ -57,6 +76,6 @@ export function Thumb({
       ) : (
         fallback
       )}
-    </Tag>
+    </span>
   );
 }

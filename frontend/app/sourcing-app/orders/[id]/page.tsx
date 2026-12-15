@@ -11,7 +11,6 @@ import { Thumb } from '../../thumb';
 import { OrdersIcon, AssemblyIcon } from '../../icons';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
 import { useScreenTitle } from '../../screen-title';
-import { usePhotoTapHandler } from '../../photo-viewer';
 import type { SourcingOrderItem } from '../../sourcing-app-client';
 
 /**
@@ -72,18 +71,14 @@ export default function OrderItemsPage({ params }: { params: Promise<{ id: strin
 }
 
 /**
- * A component of its own purely so the photo can have a hook — the tap
- * handler is per-item, and hooks cannot live inside a `.map()`.
+ * Kept as its own component for readability; the photo tap now lives
+ * inside `Thumb` itself, so no hook is needed here.
  */
 function OrderItemRow({ item }: { item: SourcingOrderItem }) {
-  // Tapping the picture opens the picture (2026-12-15); tapping anywhere
-  // else in the row still opens the specification.
-  const openPhoto = usePhotoTapHandler(item.photoUrl, item.name);
-
   return (
     <Link href={`/sourcing-app/assemblies/${item.assemblyId}`} className="block">
       <Row
-        media={<Thumb src={item.photoUrl} alt={item.name} onTap={openPhoto} fallback={<AssemblyIcon className="h-6 w-6" aria-hidden />} />}
+        media={<Thumb src={item.photoUrl} alt={item.name} fallback={<AssemblyIcon className="h-6 w-6" aria-hidden />} />}
         eyebrow={item.article ?? 'без артикула'}
         title={item.name}
         subtitle={item.componentCount > 0 ? `${item.componentCount} поз. у специфікації` : 'специфікація порожня'}
