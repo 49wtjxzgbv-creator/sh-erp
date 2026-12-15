@@ -5,8 +5,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { UpdateCompanyAiSettingsDto } from './dto/company-ai-settings.dto';
 import { decryptApiKey, encryptApiKey } from './ai-crypto.util';
+import { AiProviderName } from './ai-provider-names';
 
-export type AiProviderName = 'gemini' | 'deepseek' | 'claude';
+export { AiProviderName };
 
 /**
  * `CompanyAiSettings` (Phase 2 §8) — per-company AI configuration: an

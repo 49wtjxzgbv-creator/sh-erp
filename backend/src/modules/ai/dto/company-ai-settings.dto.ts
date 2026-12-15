@@ -1,14 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { AI_PROVIDER_NAMES, AiProviderName } from '../ai-provider-names';
 
 export class UpdateCompanyAiSettingsDto {
   @ApiPropertyOptional({
-    enum: ['gemini', 'deepseek'],
+    enum: AI_PROVIDER_NAMES,
     description: 'Which AI vendor to use (2026-09-06) — switching does NOT carry the API key over, since each vendor needs its own key.',
   })
   @IsOptional()
-  @IsIn(['gemini', 'deepseek'])
-  provider?: 'gemini' | 'deepseek';
+  @IsIn(AI_PROVIDER_NAMES)
+  provider?: AiProviderName;
 
   @ApiPropertyOptional({
     description:
