@@ -1,11 +1,15 @@
-import { SourcingAssistantService } from './sourcing-assistant.service';
+import { SourcingAssistantService , MAX_TOOL_ROUNDS } from './sourcing-assistant.service';
 
 describe('SourcingAssistantService (2026-12-07 — "вший себе у вебзастосунок")', () => {
   let sourcingAppService: any;
+  let businessTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
-  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false } as any;
+  // `permissions` empty on purpose: these suites assert the CATALOGUE
+  // tools, and an identity holding none of the business keys sees none of
+  // the business tools — which is exactly the pre-2026-12-15 toolbox.
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
 
   beforeEach(() => {
     adapter = { generateContent: jest.fn() };
@@ -18,7 +22,15 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
       getSuppliers: jest.fn().mockResolvedValue({ items: [] }),
       getStatusOverview: jest.fn().mockResolvedValue({}),
     };
-    service = new SourcingAssistantService(sourcingAppService);
+    businessTools = {
+      listOrders: jest.fn(),
+      getOrder: jest.fn(),
+      getOrderShortages: jest.fn(),
+      listPurchaseOrders: jest.fn(),
+      getProductionStatus: jest.fn(),
+      getOrderMoney: jest.fn(),
+    } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools);
   });
 
   it('rejects an empty question without spending an API call', async () => {
@@ -156,7 +168,10 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
 
     const result = await service.ask(identity, 'Перелічи все');
 
-    expect(adapter.generateContent).toHaveBeenCalledTimes(5);
+    // Asserted against the constant, not a copy of its value: when the
+    // cap moved 5 → 12 (2026-12-15) this test failed for no reason other
+    // than the number being written down twice.
+    expect(adapter.generateContent).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS);
     expect(result.answer).toMatch(/Забагато кроків/);
   });
 
@@ -188,10 +203,14 @@ describe('SourcingAssistantService (2026-12-07 — "вший себе у веб�
  */
 describe('SourcingAssistantService — stock, shop-floor names and conversation memory', () => {
   let sourcingAppService: any;
+  let businessTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
-  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false } as any;
+  // `permissions` empty on purpose: these suites assert the CATALOGUE
+  // tools, and an identity holding none of the business keys sees none of
+  // the business tools — which is exactly the pre-2026-12-15 toolbox.
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
 
   /** One tool call, then a plain-text answer — the shape every real exchange has. A call arrives as a `functionCall` part, not a separate array. */
   function respondWithToolThenText(toolName: string, args: Record<string, unknown> = {}) {
@@ -241,7 +260,15 @@ describe('SourcingAssistantService — stock, shop-floor names and conversation 
       getSuppliers: jest.fn().mockResolvedValue({ items: [] }),
       getStatusOverview: jest.fn().mockResolvedValue({}),
     };
-    service = new SourcingAssistantService(sourcingAppService);
+    businessTools = {
+      listOrders: jest.fn(),
+      getOrder: jest.fn(),
+      getOrderShortages: jest.fn(),
+      listPurchaseOrders: jest.fn(),
+      getProductionStatus: jest.fn(),
+      getOrderMoney: jest.fn(),
+    } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools);
   });
 
   /** The row already carried the number; the tool dropped it on the floor. */
@@ -335,10 +362,14 @@ describe('SourcingAssistantService — stock, shop-floor names and conversation 
  */
 describe('SourcingAssistantService — an article is a valid way to name a thing', () => {
   let sourcingAppService: any;
+  let businessTools: any;
   let adapter: any;
   let service: SourcingAssistantService;
 
-  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false } as any;
+  // `permissions` empty on purpose: these suites assert the CATALOGUE
+  // tools, and an identity holding none of the business keys sees none of
+  // the business tools — which is exactly the pre-2026-12-15 toolbox.
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
   const UUID = '2c1a15d7-ec6b-477f-91d6-b7f15e8cfd8d';
 
   function callTool(toolName: string, args: Record<string, unknown>) {
@@ -358,7 +389,15 @@ describe('SourcingAssistantService — an article is a valid way to name a thing
       getSuppliers: jest.fn().mockResolvedValue({ items: [] }),
       getStatusOverview: jest.fn().mockResolvedValue({}),
     };
-    service = new SourcingAssistantService(sourcingAppService);
+    businessTools = {
+      listOrders: jest.fn(),
+      getOrder: jest.fn(),
+      getOrderShortages: jest.fn(),
+      listPurchaseOrders: jest.fn(),
+      getProductionStatus: jest.fn(),
+      getOrderMoney: jest.fn(),
+    } as any;
+    service = new SourcingAssistantService(sourcingAppService, businessTools);
   });
 
   it('resolves an article to the real id before querying, instead of handing Prisma a 6-character "uuid"', async () => {
@@ -396,5 +435,91 @@ describe('SourcingAssistantService — an article is a valid way to name a thing
     await service.ask(identity, 'з чого складається 437146');
 
     expect(sourcingAppService.getAssemblyProducts).toHaveBeenCalledWith(identity, 'asm-uuid', undefined, 0, undefined);
+  });
+});
+
+/**
+ * Permission filtering at the DECLARATION level (2026-12-15).
+ *
+ * The tools enforce their own keys too, so this is not the security
+ * boundary — it is what keeps the conversation honest. A model told that
+ * `getOrderMoney` exists will offer to check the money and only then
+ * discover it may not, which reads to the user as a broken promise. A
+ * model never told about it simply answers what it can.
+ */
+describe('SourcingAssistantService — which tools each person is shown', () => {
+  let adapter: any;
+  let sourcingAppService: any;
+  let businessTools: any;
+  let service: SourcingAssistantService;
+
+  const identityWith = (...permissions: string[]) =>
+    ({ userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set(permissions) }) as any;
+
+  /** The names offered to the model on the first (and here, only) round. */
+  const declaredNames = () => (adapter.generateContent.mock.calls[0][2] ?? []).map((d: any) => d.name);
+
+  beforeEach(() => {
+    adapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'ок' }] } }) };
+    sourcingAppService = {
+      resolveAiAdapter: jest.fn().mockResolvedValue({ adapter, apiKey: 'k', contextText: '' }),
+      search: jest.fn(),
+      getProductDetail: jest.fn(),
+      getAssemblies: jest.fn(),
+      getAssemblyProducts: jest.fn(),
+      getSuppliers: jest.fn(),
+      getStatusOverview: jest.fn(),
+    };
+    businessTools = {
+      listOrders: jest.fn(),
+      getOrder: jest.fn(),
+      getOrderShortages: jest.fn(),
+      listPurchaseOrders: jest.fn(),
+      getProductionStatus: jest.fn(),
+      getOrderMoney: jest.fn(),
+    };
+    service = new SourcingAssistantService(sourcingAppService, businessTools);
+  });
+
+  it('shows the catalogue tools to everyone, business tools to nobody by default', async () => {
+    await service.ask(identityWith(), 'Привіт');
+
+    expect(declaredNames()).toContain('searchProducts');
+    expect(declaredNames()).not.toContain('listOrders');
+    expect(declaredNames()).not.toContain('getOrderMoney');
+  });
+
+  it('opens orders to someone holding customer-orders:read, and nothing more', async () => {
+    await service.ask(identityWith('customer-orders:read'), 'Що горить');
+
+    expect(declaredNames()).toEqual(expect.arrayContaining(['listOrders', 'getOrder', 'getOrderShortages']));
+    expect(declaredNames()).not.toContain('getOrderMoney');
+    expect(declaredNames()).not.toContain('listPurchaseOrders');
+  });
+
+  it('opens money only to finance:read', async () => {
+    await service.ask(identityWith('finance:read'), 'Скільки заплатили');
+    expect(declaredNames()).toContain('getOrderMoney');
+  });
+
+  /*
+   * The prompt used to state flatly that production and finance "live in
+   * the main ERP". Left alone, it would now be telling someone to go
+   * elsewhere for an answer the assistant is holding in its hand.
+   */
+  it('stops telling an order-reader that orders live somewhere else', async () => {
+    await service.ask(identityWith('customer-orders:read'), 'Що горить');
+    const prompt = adapter.generateContent.mock.calls[0][0][0].parts[0].text;
+
+    expect(prompt).toContain('Про замовлення і строки');
+    expect(prompt).not.toMatch(/яких тут немає \(зарплати, замовлення/);
+  });
+
+  it('still points someone without the permission at the main ERP', async () => {
+    await service.ask(identityWith(), 'Скільки заплатили');
+    const prompt = adapter.generateContent.mock.calls[0][0][0].parts[0].text;
+
+    expect(prompt).toContain('фінанси');
+    expect(prompt).not.toContain('Про гроші:');
   });
 });

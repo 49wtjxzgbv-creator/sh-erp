@@ -14,6 +14,7 @@ import { CodedBadRequestException, CodedForbiddenException, CodedNotFoundExcepti
 import { matchProductByName } from '../ai/match-products.util';
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { PRICE_FIELDS, STATUS_LABELS, priceNumber } from './sourcing-shared';
+import { flattenAssemblyProductQty } from './flatten-assembly';
 import { UpdateOutreachDto } from './dto/update-outreach.dto';
 import { CreateCandidateDto } from './dto/create-candidate.dto';
 import { OutreachLetterRendererService } from './outreach-letter-renderer.service';
@@ -65,7 +66,7 @@ export interface ProductRow {
    * "бажано щоб ще писало кількість деталей яка входить до цього виробу"
    * (2026-11-25) — how many of this product go into ONE unit of the
    * виріб/Assembly being browsed, aggregated across its full recursive BOM
-   * (see `flattenAssemblyProductIds`'s own doc comment). Only populated by
+   * (see `flattenAssemblyProductQty`’s own doc comment). Only populated by
    * `getAssemblyProducts` — `null` for category-browse/search rows, where
    * "qty per assembly" has no meaning.
    */
@@ -476,33 +477,9 @@ export class SourcingAppService {
    * being a harmless no-op; accepted rather than giving up the level-batched
    * query shape for a rare case.
    */
-  private async flattenAssemblyProductIds(tx: TenantPrismaClient, rootAssemblyId: string): Promise<Map<string, number>> {
-    const productQty = new Map<string, number>();
-    const visited = new Set<string>([rootAssemblyId]);
-    let assemblyMultiplier = new Map<string, number>([[rootAssemblyId, 1]]);
-    let frontier = [rootAssemblyId];
-
-    while (frontier.length > 0) {
-      const components = await tx.assemblyComponent.findMany({ where: { assemblyId: { in: frontier } } });
-      const nextMultiplier = new Map<string, number>();
-      for (const line of components) {
-        const contribution = (assemblyMultiplier.get(line.assemblyId) ?? 0) * Number(line.qtyPerUnit);
-        if (line.componentType === 'PRODUCT' && line.productId) {
-          productQty.set(line.productId, (productQty.get(line.productId) ?? 0) + contribution);
-        } else if (line.componentType === 'ASSEMBLY' && line.subAssemblyId && !visited.has(line.subAssemblyId)) {
-          nextMultiplier.set(line.subAssemblyId, (nextMultiplier.get(line.subAssemblyId) ?? 0) + contribution);
-        }
-      }
-      for (const id of nextMultiplier.keys()) visited.add(id);
-      assemblyMultiplier = nextMultiplier;
-      frontier = [...nextMultiplier.keys()];
-    }
-    return productQty;
-  }
-
   async getAssemblyProducts(identity: ResolvedSourcingIdentity, assemblyId: string, search: string | undefined, page: number, filter?: string) {
     return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
-      const qtyByProductId = await this.flattenAssemblyProductIds(tx, assemblyId);
+      const qtyByProductId = await flattenAssemblyProductQty(tx, assemblyId);
       const productIds = [...qtyByProductId.keys()];
       if (productIds.length === 0) return { items: [], total: 0, page, pageSize: APP_PAGE_SIZE, hasMore: false };
 

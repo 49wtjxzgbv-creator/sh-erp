@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
+import { flattenAssemblyProductQty } from './flatten-assembly';
 import { SourcingBotApiClient } from './sourcing-bot-api.client';
 
 /**
@@ -23,7 +24,7 @@ import { SourcingBotApiClient } from './sourcing-bot-api.client';
  *
  * Runs in the sourcing-bot process because that is where the bot token
  * lives AND where a recursive BOM walk already exists
- * (`SourcingAppService#flattenAssemblyProductIds`) — the main backend has
+ * (`flattenAssemblyProductQty`) — the main backend has
  * neither, and bridging the two processes would need either a shared
  * secret or an env change for no gain.
  */
@@ -272,7 +273,7 @@ export class MorningAuditService {
     const needByProductId = new Map<string, number>();
 
     for (const item of items) {
-      const perUnit = await this.flattenAssembly(tx, item.assemblyId);
+      const perUnit = await flattenAssemblyProductQty(tx, item.assemblyId);
       for (const [productId, qtyPerUnit] of perUnit) {
         needByProductId.set(productId, (needByProductId.get(productId) ?? 0) + qtyPerUnit * Number(item.qty));
       }
@@ -295,37 +296,6 @@ export class MorningAuditService {
       }
     }
     return worst;
-  }
-
-  /**
-   * Same walk as `SourcingAppService#flattenAssemblyProductIds` — breadth
-   * first, one query per level, `visited` guarding against a BOM that
-   * references itself. Duplicated rather than imported because that method
-   * is private to a service with a different job; if a third caller ever
-   * appears, that is the moment to extract it rather than now.
-   */
-  private async flattenAssembly(tx: any, rootAssemblyId: string): Promise<Map<string, number>> {
-    const productQty = new Map<string, number>();
-    const visited = new Set<string>([rootAssemblyId]);
-    let multiplier = new Map<string, number>([[rootAssemblyId, 1]]);
-    let frontier = [rootAssemblyId];
-
-    while (frontier.length > 0) {
-      const components = await tx.assemblyComponent.findMany({ where: { assemblyId: { in: frontier } } });
-      const next = new Map<string, number>();
-      for (const line of components) {
-        const contribution = (multiplier.get(line.assemblyId) ?? 0) * Number(line.qtyPerUnit);
-        if (line.componentType === 'PRODUCT' && line.productId) {
-          productQty.set(line.productId, (productQty.get(line.productId) ?? 0) + contribution);
-        } else if (line.componentType === 'ASSEMBLY' && line.subAssemblyId && !visited.has(line.subAssemblyId)) {
-          next.set(line.subAssemblyId, (next.get(line.subAssemblyId) ?? 0) + contribution);
-        }
-      }
-      for (const id of next.keys()) visited.add(id);
-      multiplier = next;
-      frontier = [...next.keys()];
-    }
-    return productQty;
   }
 
   /** The nearest open purchase order that would bring this part in, if any. */

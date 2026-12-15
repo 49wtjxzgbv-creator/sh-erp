@@ -3,6 +3,7 @@ import { CodedBadRequestException } from '../../common/api-exceptions';
 import { AiContentPart, AiMessage, AiToolDeclaration } from '../ai/providers/ai-provider.port';
 import { ResolvedSourcingIdentity } from './sourcing-identity.service';
 import { SourcingAppService } from './sourcing-app.service';
+import { AssistantBusinessToolsService } from './assistant-business-tools.service';
 
 /**
  * A question-answering assistant inside the Mini App (2026-12-07 — "вшив
@@ -26,8 +27,19 @@ import { SourcingAppService } from './sourcing-app.service';
  * never letting a model mutate without an explicit human confirm step.
  */
 
-/** A tool loop has to end even if the model keeps asking for more — each round trip is a real API call. */
-const MAX_TOOL_ROUNDS = 5;
+/**
+ * A tool loop has to end even if the model keeps asking for more — each
+ * round trip is a real API call.
+ *
+ * Raised from 5 to 12 on 2026-12-15, when the business tools landed. Five
+ * was enough for the catalogue, where a question is one lookup. It is not
+ * enough for "чи встигаємо по 442324": find the order, read its lines,
+ * flatten the BOMs, check stock, check what is on order, then answer.
+ * Hitting the cap mid-chain does not fail loudly — the model simply
+ * answers from whatever it managed to gather, which looks like a
+ * confident wrong answer rather than an error.
+ */
+export const MAX_TOOL_ROUNDS = 12;
 
 interface AssistantTool {
   declaration: AiToolDeclaration;
@@ -44,7 +56,10 @@ export interface AssistantReply {
 export class SourcingAssistantService {
   private readonly logger = new Logger(SourcingAssistantService.name);
 
-  constructor(private readonly sourcingAppService: SourcingAppService) {}
+  constructor(
+    private readonly sourcingAppService: SourcingAppService,
+    private readonly businessToolsService: AssistantBusinessToolsService,
+  ) {}
 
   /**
    * The model passes whatever a human would say — and a human says
@@ -82,8 +97,24 @@ export class SourcingAssistantService {
     return (exact ?? list.find((a) => a.name.toLowerCase().includes(needle)))?.id ?? null;
   }
 
-  private tools(): AssistantTool[] {
+  /**
+   * The catalogue tools, plus whichever business tools this person is
+   * allowed to use (2026-12-15).
+   *
+   * Filtering by permission HERE, not only inside the tool, is what keeps
+   * the model honest: a tool it was never told about is one it cannot
+   * offer to use and then have to walk back. Someone without
+   * `finance:read` never learns from the conversation that money is
+   * visible to anyone at all. `AssistantBusinessToolsService` enforces
+   * the same keys again on the way in, because a declaration list is a
+   * convenience and never a security boundary.
+   */
+  private tools(identity: ResolvedSourcingIdentity): AssistantTool[] {
     return [
+      ...this.businessTools().filter((tool) => {
+        const needed = AssistantBusinessToolsService.permissionFor(tool.declaration.name);
+        return !needed || identity.permissions.has(needed);
+      }),
       {
         declaration: {
           name: 'searchProducts',
@@ -222,12 +253,109 @@ export class SourcingAssistantService {
   }
 
   /**
+   * The business half of the toolbox: orders, deadlines, shortages,
+   * purchasing, the shop floor, and money.
+   *
+   * Descriptions are written for the MODEL, not for a UI label, so each
+   * one says what the tool answers in the words a person would use
+   * ("що горить", "чи встигаємо") — a tool the model cannot recognise
+   * from its description is a tool it never calls.
+   */
+  private businessTools(): AssistantTool[] {
+    return [
+      {
+        declaration: {
+          name: 'listOrders',
+          description:
+            'Список замовлень клієнтів зі строками: номер, клієнт, статус, дедлайн і скільки днів лишилось. Бери це для питань «які в нас замовлення», «що горить», «що найближче по строках».',
+          parameters: {
+            type: 'object',
+            properties: { onlyOpen: { type: 'boolean', description: 'true (за замовчуванням) — лише незавершені; false — разом із виконаними та скасованими' } },
+          },
+        },
+        run: async (identity, args) => this.businessToolsService.listOrders(identity, { onlyOpen: args.onlyOpen as boolean | undefined }),
+      },
+      {
+        declaration: {
+          name: 'getOrder',
+          description:
+            'Одне замовлення детально: які вироби, скільки штук, дедлайн і скільки вже запущено у виробництво. Приймає номер замовлення або назву клієнта.',
+          parameters: {
+            type: 'object',
+            properties: { order: { type: 'string', description: 'Номер замовлення або клієнт, напр. "442324" чи "STURTZ"' } },
+            required: ['order'],
+          },
+        },
+        run: async (identity, args) => this.businessToolsService.getOrder(identity, { order: String(args.order ?? '') }),
+      },
+      {
+        declaration: {
+          name: 'getOrderShortages',
+          description:
+            'Чого НЕ ВИСТАЧАЄ, щоб виконати замовлення: розкриває всі специфікації до деталей, порівнює з залишком на складі й показує, чи є вже замовлення постачальнику і чи встигне воно до дедлайну. Саме це бери для «чи встигаємо», «що треба докупити», «чому стоїть».',
+          parameters: {
+            type: 'object',
+            properties: { order: { type: 'string', description: 'Номер замовлення або клієнт' } },
+            required: ['order'],
+          },
+        },
+        run: async (identity, args) => this.businessToolsService.getOrderShortages(identity, { order: String(args.order ?? '') }),
+      },
+      {
+        declaration: {
+          name: 'listPurchaseOrders',
+          description:
+            'Замовлення постачальникам: номер, постачальник, статус, коли очікуємо і яку дату підтвердив сам постачальник. Для питань «що їде», «коли буде», «що ми замовили».',
+          parameters: {
+            type: 'object',
+            properties: { onlyOpen: { type: 'boolean', description: 'true (за замовчуванням) — лише ще не отримані' } },
+          },
+        },
+        run: async (identity, args) => this.businessToolsService.listPurchaseOrders(identity, { onlyOpen: args.onlyOpen as boolean | undefined }),
+      },
+      {
+        declaration: {
+          name: 'getProductionStatus',
+          description: 'Що зараз у виробництві: які вироби, скільки одиниць, на якому етапі та в які строки заплановано. Для «що в цеху», «що виробляємо».',
+          parameters: { type: 'object', properties: {} },
+        },
+        run: async (identity) => this.businessToolsService.getProductionStatus(identity),
+      },
+      {
+        declaration: {
+          name: 'getOrderMoney',
+          description: 'Гроші по замовленню: ціна продажу, скільки вже оплачено і який залишок. Для «чи заплатили», «скільки нам винні».',
+          parameters: {
+            type: 'object',
+            properties: { order: { type: 'string', description: 'Номер замовлення або клієнт' } },
+            required: ['order'],
+          },
+        },
+        run: async (identity, args) => this.businessToolsService.getOrderMoney(identity, { order: String(args.order ?? '') }),
+      },
+    ];
+  }
+
+  /**
    * The model is told what this catalogue is actually like, because without
    * it the answers are confidently wrong in predictable ways: it invents
    * article numbers, and it reads a German part name as a brand. Everything
    * here was observed in the real data rather than assumed.
    */
-  private systemPrompt(companyContext: string | null): string {
+  private systemPrompt(companyContext: string | null, availableTools: string[]): string {
+    const has = (name: string) => availableTools.includes(name);
+    const canSeeOrders = has('listOrders');
+    const canSeeMoney = has('getOrderMoney');
+    /*
+     * The "this lives in the main ERP" line has to be built from what
+     * this person can actually reach, not written once and left. Before
+     * the business tools (2026-12-15) it listed production and finance as
+     * absent; saying that to someone who now holds those permissions
+     * would send them to another screen for an answer the assistant is
+     * holding. And for someone WITHOUT the permission it still has to be
+     * said, or the refusal reads as a malfunction.
+     */
+    const elsewhere = ['зарплати', ...(canSeeOrders ? [] : ['замовлення']), ...(canSeeMoney ? [] : ['фінанси'])];
     return [
       'Ти — помічник у застосунку закупівель українського виробника конвеєрного обладнання.',
       companyContext ? `Про компанію: ${companyContext}` : '',
@@ -249,7 +377,26 @@ export class SourcingAssistantService {
       '- Відповідай українською, коротко й по суті. Жодної води.',
       '- Числа, ціни, артикули бери ВИКЛЮЧНО з інструментів. Якщо інструмент нічого не повернув — так і скажи, не вигадуй.',
       '- Ціни в євро. "наша ціна" — та, за якою ми купуємо; не плутай із ціною продажу.',
-      '- Якщо питання стосується даних, яких тут немає (зарплати, виробництво, фінанси) — скажи, що це в основній ERP, а не тут.',
+      `- Якщо питання стосується даних, яких тут немає (${elsewhere.join(', ')}) — скажи, що це в основній ERP, а не тут.`,
+      ...(canSeeOrders
+        ? [
+            '',
+            'Про замовлення і строки:',
+            '- `daysLeft` — скільки днів лишилось до дедлайну; відʼємне означає, що строк уже минув.',
+            '- Номери замовлень у цій системі — вільний текст: буває "442324", буває "eilige Bestellung 444004 Megrame". Шукай за частиною, не за точним збігом.',
+            '- На питання «чи встигаємо» НЕ відповідай із самого дедлайну. Візьми getOrderShortages: якщо дефіциту немає — встигаємо; якщо є, дивись `coveredInTime` — true означає, що потрібне вже їде і прибуде вчасно.',
+            '- `inProduction` — скільки одиниць уже запущено в цех. 0 означає, що виробництво ще не починалось.',
+            '- Не підсумовуй дефіцит по різних замовленнях як загальну потребу: одна й та сама деталь може бути потрібна кільком, і склад один на всіх.',
+          ]
+        : []),
+      ...(canSeeMoney
+        ? [
+            '',
+            'Про гроші:',
+            '- Видно лише ціну продажу замовлення, оплати по ньому і залишок. Собівартості й маржі тут немає — це інше право і інший екран.',
+            '- Якщо ціна продажу не вказана, залишок порахувати неможливо. Так і скажи, не вигадуй нуль.',
+          ]
+        : []),
     ]
       .filter(Boolean)
       .join('\n');
@@ -279,7 +426,7 @@ export class SourcingAssistantService {
     if (!apiKey) throw new CodedBadRequestException('ASSISTANT_NOT_CONFIGURED', 'Для цієї компанії не налаштовано ключ ШІ.');
     const companyContext = contextText.trim().length > 0 ? contextText : null;
 
-    const tools = this.tools();
+    const tools = this.tools(identity);
     const byName = new Map(tools.map((t) => [t.declaration.name, t]));
     const declarations = tools.map((t) => t.declaration);
 
@@ -294,7 +441,7 @@ export class SourcingAssistantService {
       .map((turn) => ({ role: turn.role === 'assistant' ? ('model' as const) : ('user' as const), parts: [{ text: turn.text }] }));
 
     const messages: AiMessage[] = [
-      { role: 'user', parts: [{ text: this.systemPrompt(companyContext) }] },
+      { role: 'user', parts: [{ text: this.systemPrompt(companyContext, declarations.map((d) => d.name)) }] },
       ...priorTurns,
       { role: 'user', parts: [{ text: trimmed }] },
     ];

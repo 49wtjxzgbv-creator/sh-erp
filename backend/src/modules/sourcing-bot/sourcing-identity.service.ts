@@ -26,6 +26,22 @@ export interface ResolvedSourcingIdentity {
   companyId: string;
   fullName: string;
   isAdmin: boolean;
+  /**
+   * Every permission key this user's role carries, exactly as the main
+   * ERP spells them ('customer-orders:read', 'finance:read', ...).
+   *
+   * Added 2026-12-15, for the assistant's business tools: until then this
+   * identity carried one boolean, so a tool could only be open to
+   * everyone or to "admins". That is not good enough once the assistant
+   * can read orders, costs and money — a storekeeper paired with the bot
+   * would have seen the company's finances through a chat window while
+   * the finance SCREEN stayed closed to them. Each tool is now gated on
+   * the same key its screen uses, so the two can never disagree.
+   *
+   * A Set, because the only operation anyone performs on it is a
+   * membership test, and `has` says that plainly.
+   */
+  permissions: ReadonlySet<string>;
 }
 
 /**
@@ -64,9 +80,10 @@ export class SourcingIdentityService {
       where: { id: membership.roleId },
       include: { permissions: { include: { permission: true } } },
     });
-    const isAdmin = role?.permissions.some((rp) => rp.permission.key === ADMIN_PERMISSION_KEY) ?? false;
+    const permissions = new Set((role?.permissions ?? []).map((rp) => rp.permission.key));
+    const isAdmin = permissions.has(ADMIN_PERMISSION_KEY);
 
-    const identity: ResolvedSourcingIdentity = { userId: user.id, companyId, fullName: user.fullName, isAdmin };
+    const identity: ResolvedSourcingIdentity = { userId: user.id, companyId, fullName: user.fullName, isAdmin, permissions };
     this.cache.set(chatId, identity);
     return identity;
   }

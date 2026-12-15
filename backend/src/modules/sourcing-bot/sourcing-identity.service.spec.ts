@@ -17,9 +17,43 @@ describe('SourcingIdentityService (2026-11-10 — shared by the chat bot and the
     service = new SourcingIdentityService(pairingPrisma);
   });
 
-  it('resolves a paired, member-of-the-right-company chat to {userId, companyId, fullName, isAdmin}', async () => {
+  it('resolves a paired, member-of-the-right-company chat to {userId, companyId, fullName, isAdmin, permissions}', async () => {
     const identity = await service.resolveByChatId(chatId);
-    expect(identity).toEqual({ userId: 'u1', companyId: 'c1', fullName: 'Іван Петренко', isAdmin: false });
+    expect(identity).toEqual({ userId: 'u1', companyId: 'c1', fullName: 'Іван Петренко', isAdmin: false, permissions: new Set() });
+  });
+
+  /*
+   * The assistant's business tools (2026-12-15) are gated on these keys
+   * one-for-one with the ERP screens, so the WHOLE role has to arrive
+   * here — not a boolean distilled from it. A tool reading money must be
+   * able to ask "does this person hold finance:read", and the only honest
+   * source for that is the role itself.
+   */
+  it('carries every permission key the role holds, not just the admin one', async () => {
+    pairingPrisma.role.findUnique.mockResolvedValue({
+      id: 'role1',
+      permissions: [
+        { permission: { key: 'customer-orders:read' } },
+        { permission: { key: 'stock:read' } },
+        { permission: { key: 'purchase-orders:manage' } },
+      ],
+    });
+
+    const identity = await service.resolveByChatId(chatId);
+
+    expect(identity?.permissions.has('customer-orders:read')).toBe(true);
+    expect(identity?.permissions.has('stock:read')).toBe(true);
+    expect(identity?.permissions.has('finance:read')).toBe(false);
+    expect(identity?.isAdmin).toBe(true);
+  });
+
+  it('gives a role with no permissions an empty set, never undefined', async () => {
+    pairingPrisma.role.findUnique.mockResolvedValue(null);
+
+    const identity = await service.resolveByChatId(chatId);
+
+    expect(identity?.permissions.size).toBe(0);
+    expect(identity?.isAdmin).toBe(false);
   });
 
   it('returns null for an unpaired chat, without checking membership', async () => {
