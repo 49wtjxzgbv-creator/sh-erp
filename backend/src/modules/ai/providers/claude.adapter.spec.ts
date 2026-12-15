@@ -88,7 +88,33 @@ describe('ClaudeAdapter (2026-12-07)', () => {
 
     expect(result.message.role).toBe('model');
     expect(result.message.parts).toEqual([{ text: 'Шукаю…' }, { functionCall: { name: 'searchProducts', args: { query: '0013' } } }]);
-    expect(result.usage).toEqual({ promptTokens: 120, completionTokens: 30 });
+    expect(result.usage).toEqual({ promptTokens: 120, completionTokens: 30, totalTokens: 150 });
+  });
+
+  /*
+   * `totalTokens` is the only usage field that survives into storage —
+   * `AiActionsService#logUsage` writes it to `AiUsageLog.tokensUsed`, and
+   * `monthlyUsageQuota` is enforced by summing that column. Anthropic
+   * sends no total of its own, so an adapter that forwards only the two
+   * halves (as this one did from 2026-12-14 until 2026-12-15) logs null
+   * and the company's monthly cap silently never fires.
+   */
+  it('sums a total, because the quota is enforced on that field alone', async () => {
+    fetchMock.mockResolvedValue(
+      fakeFetchResponse(200, { content: [{ type: 'text', text: 'ок' }], usage: { input_tokens: 1000, output_tokens: 234 } }),
+    );
+
+    const result = await adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k');
+
+    expect(result.usage?.totalTokens).toBe(1234);
+  });
+
+  it('reports a zero total rather than nothing when Anthropic omits usage', async () => {
+    fetchMock.mockResolvedValue(fakeFetchResponse(200, { content: [{ type: 'text', text: 'ок' }] }));
+
+    const result = await adapter.generateContent([{ role: 'user', parts: [{ text: 'q' }] }], 'k');
+
+    expect(result.usage).toEqual({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
   });
 
   /**

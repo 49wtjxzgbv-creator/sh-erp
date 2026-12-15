@@ -166,6 +166,9 @@ export class ClaudeAdapter implements AiProviderPort {
 
     const json = (await res.json()) as {
       content?: Array<{ type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> }>;
+      // Anthropic reports the two halves separately and has no
+      // `total_tokens` of its own, unlike Gemini's `totalTokenCount`
+      // and DeepSeek's `total_tokens`.
       usage?: { input_tokens?: number; output_tokens?: number };
     };
 
@@ -175,11 +178,25 @@ export class ClaudeAdapter implements AiProviderPort {
       if (block.type === 'tool_use' && block.name) parts.push({ functionCall: { name: block.name, args: block.input ?? {} } });
     }
 
+    const promptTokens = json.usage?.input_tokens ?? 0;
+    const completionTokens = json.usage?.output_tokens ?? 0;
+
     return {
       message: { role: 'model', parts },
       usage: {
-        promptTokens: json.usage?.input_tokens ?? 0,
-        completionTokens: json.usage?.output_tokens ?? 0,
+        promptTokens,
+        completionTokens,
+        /*
+         * Summed here because Anthropic does not send a total and
+         * `totalTokens` is the ONLY field that reaches storage:
+         * `AiActionsService#logUsage` writes `usage?.totalTokens` into
+         * `AiUsageLog.tokensUsed`, and `monthlyUsageQuota` is enforced by
+         * summing that column. Leaving it undefined (as this adapter did
+         * from 2026-12-14 until 2026-12-15) logged null for every Claude
+         * call, so a company's monthly cap silently never fired — the
+         * usage screen showed blanks, which is how it was noticed.
+         */
+        totalTokens: promptTokens + completionTokens,
       },
     };
   }
