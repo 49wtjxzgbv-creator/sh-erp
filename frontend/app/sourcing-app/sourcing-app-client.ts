@@ -290,3 +290,44 @@ export interface AssistantFile {
   kind: string;
   url: string;
 }
+
+/**
+ * One row of the «Замовлення» tab (2026-12-15).
+ *
+ * `shipped` distinguishes a date that HAPPENED from one that is merely
+ * planned — on the live book the two disagree where both exist, so a
+ * screen showing only the number would quietly turn a plan into a fact.
+ */
+export interface SourcingOrderRow {
+  id: string;
+  number: string;
+  client: string;
+  status: string;
+  priority: string;
+  salePrice: number | null;
+  shipDate: string | null;
+  shipped: boolean;
+  /** null when the order has no lines — not 0, which would read as "nothing done yet". */
+  percentComplete: number | null;
+  itemCount: number;
+}
+
+export interface SourcingOrderDetail {
+  id: string;
+  number: string;
+  client: string;
+  status: string;
+  salePrice: number | null;
+  items: SourcingOrderItem[];
+}
+
+export interface SourcingOrderItem {
+  id: string;
+  /** The assembly this line is for — what the «виріб» screen the row opens is keyed by. */
+  assemblyId: string;
+  article: string | null;
+  name: string;
+  qty: number;
+  photoUrl: string | null;
+  componentCount: number;
+}

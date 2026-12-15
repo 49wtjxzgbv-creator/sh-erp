@@ -19,6 +19,8 @@ import {
   type AssemblyDetail,
   type AssistantReply,
   type ProductRow,
+  type SourcingOrderRow,
+  type SourcingOrderDetail,
 } from './sourcing-app-client';
 
 /** The Mini App's own "not paired yet" screen checks for this specific code (TelegramWebAppAuthGuard) rather than a generic error state. */
@@ -338,5 +340,26 @@ export function useMatchModelParts(names: string[]) {
     queryFn: () => sourcingAppClient.post<{ items: MatchedModelPart[] }>('model-parts/match', { names: key }),
     enabled: key.length > 0,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * «Замовлення» (2026-12-15). Unlike every other screen here these two can
+ * 403 — orders sit behind `customer-orders:read`, the same key the ERP's
+ * own order list uses, while the catalogue around them is open to any
+ * paired user.
+ */
+export function useSourcingOrders() {
+  return useQuery({
+    queryKey: ['sourcing-app', 'orders'],
+    queryFn: () => sourcingAppClient.get<{ orders: SourcingOrderRow[] }>('orders'),
+  });
+}
+
+export function useSourcingOrder(orderId: string) {
+  return useQuery({
+    queryKey: ['sourcing-app', 'orders', orderId],
+    queryFn: () => sourcingAppClient.get<SourcingOrderDetail>(`orders/${orderId}`),
+    enabled: orderId.length > 0,
   });
 }

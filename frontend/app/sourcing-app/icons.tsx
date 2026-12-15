@@ -11,6 +11,7 @@ import {
   Blocks,
   Waves,
   LayoutGrid,
+  ClipboardList,
   Package,
   Factory,
   Search,
@@ -80,4 +81,6 @@ export {
   /** Stock on hand (2026-12-11) — a warehouse, not a box: `Package as ProductIcon` already stands for the item itself, and the two must not read as the same thing. */
   Warehouse as StockIcon,
   LayoutGrid as CategoriesIcon,
+  /** Customer orders (2026-12-15) — a clipboard, matching the ERP sidebar's own «План виробництва» icon, so the same thing is not two different pictures across the two apps. */
+  ClipboardList as OrdersIcon,
 };

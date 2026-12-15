@@ -1294,4 +1294,183 @@ export class SourcingAppService {
       { filename, content: pdfBuffer, contentType: 'application/pdf' },
     ]);
   }
+
+  // ======================================================= Замовлення =====
+
+  /**
+   * The order book for the Mini App's «Замовлення» tab (2026-12-15 —
+   * "зроби в веб додатку телеграм вкладку замовлення").
+   *
+   * Gated on `customer-orders:read`, the same key the ERP's own order
+   * list uses. The catalogue endpoints around it are open to every paired
+   * user because a catalogue is not sensitive; an order book carries
+   * клієнт, строки and ціну продажу, so it follows its screen's rule
+   * instead. (`salePrice` itself sits behind that same key in the ERP —
+   * only the PROFIT report needs `customer-orders:view-profit`.)
+   */
+  async getOrders(identity: ResolvedSourcingIdentity) {
+    this.assertCanReadOrders(identity);
+
+    return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
+      const orders = await tx.customerOrder.findMany({
+        select: {
+          id: true,
+          orderNumber: true,
+          clientName: true,
+          status: true,
+          priority: true,
+          salePrice: true,
+          plannedShipmentAt: true,
+          items: { select: { id: true, qty: true } },
+        },
+        orderBy: [{ plannedShipmentAt: { sort: 'desc', nulls: 'last' } }],
+      });
+      if (orders.length === 0) return { orders: [] };
+
+      /*
+       * The REAL ship date when one exists, the planned one otherwise.
+       *
+       * Measured on the live book: `plannedShipmentAt` is filled on 8 of
+       * 12 orders, an actual shipment exists on 3 — and where both
+       * exist they disagree (441835: planned 04.12, shipped 15.12).
+       * Showing only the plan would make a shipped order look pending;
+       * showing only the fact would leave most rows blank. `shipped`
+       * tells the UI which of the two it is looking at, so the screen can
+       * say «відвантажено» rather than implying a promise was kept.
+       */
+      const shipDates = await tx.shipment.groupBy({
+        by: ['customerOrderId'],
+        where: { customerOrderId: { in: orders.map((o) => o.id) } },
+        _min: { shipDate: true },
+      });
+      const actualByOrderId = new Map(shipDates.map((row) => [row.customerOrderId, row._min.shipDate]));
+
+      const progress = await this.productionProgressByOrderId(
+        tx,
+        orders.map((o) => ({ id: o.id, items: o.items })),
+      );
+
+      return {
+        orders: orders.map((order) => {
+          const actual = actualByOrderId.get(order.id) ?? null;
+          return {
+            id: order.id,
+            number: (order.orderNumber ?? '').trim() || '(без номера)',
+            client: order.clientName,
+            status: order.status,
+            priority: order.priority,
+            salePrice: order.salePrice === null ? null : Number(order.salePrice),
+            shipDate: (actual ?? order.plannedShipmentAt)?.toISOString().slice(0, 10) ?? null,
+            shipped: actual !== null,
+            percentComplete: progress.get(order.id) ?? null,
+            itemCount: order.items.length,
+          };
+        }),
+      };
+    });
+  }
+
+  /** One order with its lines — assembly photo, article, name and the quantity THIS order needs. Each line links on to the existing «виріб» screen, which already draws the specification. */
+  async getOrderItems(identity: ResolvedSourcingIdentity, orderId: string) {
+    this.assertCanReadOrders(identity);
+
+    return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
+      const order = await tx.customerOrder.findUnique({
+        where: { id: orderId },
+        select: { id: true, orderNumber: true, clientName: true, status: true, salePrice: true, plannedShipmentAt: true, deadline: true },
+      });
+      if (!order) throw new CodedNotFoundException('SOURCING_ORDER_NOT_FOUND', 'Замовлення не знайдено.');
+
+      const items = await tx.customerOrderItem.findMany({
+        where: { customerOrderId: orderId },
+        select: { id: true, qty: true, assemblyId: true, assembly: { select: { id: true, name: true, article: true, _count: { select: { components: true } } } } },
+      });
+      const photoUrlByAssemblyId = await this.photoUrlsByEntityId(tx, identity, 'Assembly', 'ASSEMBLY_PHOTO', items.map((i) => i.assemblyId));
+
+      return {
+        id: order.id,
+        number: (order.orderNumber ?? '').trim() || '(без номера)',
+        client: order.clientName,
+        status: order.status,
+        salePrice: order.salePrice === null ? null : Number(order.salePrice),
+        items: items.map((item) => ({
+          id: item.id,
+          // The assembly id, not the line id — this is what the «виріб»
+          // screen the row opens is keyed by.
+          assemblyId: item.assemblyId,
+          article: item.assembly.article ?? null,
+          name: item.assembly.name,
+          qty: Number(item.qty),
+          photoUrl: photoUrlByAssemblyId.get(item.assemblyId) ?? null,
+          componentCount: item.assembly._count.components,
+        })),
+      };
+    });
+  }
+
+  private assertCanReadOrders(identity: ResolvedSourcingIdentity): void {
+    if (!identity.permissions.has('customer-orders:read')) {
+      throw new CodedForbiddenException('SOURCING_ORDERS_FORBIDDEN', 'Немає доступу до замовлень клієнтів.');
+    }
+  }
+
+  /**
+   * «% виконання», the same number the ERP's own production plan shows.
+   *
+   * Reimplemented here rather than imported: this runs in the standalone
+   * sourcing-bot process, whose module tree deliberately excludes the
+   * main ERP's services (see `SourcingBotModule`). The RULE is what must
+   * not drift, so it is spelled out — a unit counts when its labour was
+   * confirmed through a ProductionExecution, OR when it has already
+   * shipped. The second half exists because of a real order (440172):
+   * 16 units reached the customer with no labour confirmed against this
+   * order, and a metric reading "% виготовлено" cannot call a unit the
+   * customer is holding unfinished.
+   */
+  private async productionProgressByOrderId(
+    tx: TenantPrismaClient,
+    orders: Array<{ id: string; items: Array<{ id: string; qty: unknown }> }>,
+  ): Promise<Map<string, number | null>> {
+    const itemIds = orders.flatMap((o) => o.items.map((i) => i.id));
+    if (itemIds.length === 0) return new Map(orders.map((o) => [o.id, null]));
+
+    const batches = await tx.productionOrder.findMany({
+      where: { customerOrderItemId: { in: itemIds } },
+      select: { id: true, customerOrderItemId: true },
+    });
+    const batchIdsByItemId = new Map<string, string[]>();
+    for (const batch of batches) {
+      if (!batch.customerOrderItemId) continue;
+      const list = batchIdsByItemId.get(batch.customerOrderItemId) ?? [];
+      list.push(batch.id);
+      batchIdsByItemId.set(batch.customerOrderItemId, list);
+    }
+
+    const readyByBatchId = new Map<string, number>();
+    if (batches.length > 0) {
+      const grouped = await tx.finishedGood.groupBy({
+        by: ['productionOrderId'],
+        where: {
+          productionOrderId: { in: batches.map((b) => b.id) },
+          OR: [{ confirmedByExecutionId: { not: null } }, { status: 'SHIPPED' }],
+        },
+        _count: { _all: true },
+      });
+      for (const row of grouped) {
+        if (row.productionOrderId) readyByBatchId.set(row.productionOrderId, row._count._all);
+      }
+    }
+
+    return new Map(
+      orders.map((order) => {
+        let ordered = 0;
+        let ready = 0;
+        for (const item of order.items) {
+          ordered += Number(item.qty);
+          for (const batchId of batchIdsByItemId.get(item.id) ?? []) ready += readyByBatchId.get(batchId) ?? 0;
+        }
+        return [order.id, ordered > 0 ? Math.min(100, Math.round((ready / ordered) * 100)) : null];
+      }),
+    );
+  }
 }

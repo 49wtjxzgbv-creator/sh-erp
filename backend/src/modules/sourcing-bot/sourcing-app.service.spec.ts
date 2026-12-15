@@ -24,7 +24,9 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
   let tx: any;
   let service: SourcingAppService;
 
-  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false };
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
+  /** The orders screens are the only endpoints here behind a permission — everything else is catalogue data, open to any paired user. */
+  const orderReader = { ...identity, permissions: new Set(['customer-orders:read']) } as any;
 
   beforeEach(async () => {
     tx = {
@@ -41,6 +43,11 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       sourcingNote: { findMany: jest.fn().mockResolvedValue([]), upsert: jest.fn(), deleteMany: jest.fn() },
       sourcingPriceProposal: { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() },
       warehouseStock: { aggregate: jest.fn().mockResolvedValue({ _sum: { reservedQty: null } }) },
+      customerOrder: { findMany: jest.fn().mockResolvedValue([]), findUnique: jest.fn() },
+      customerOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+      productionOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      finishedGood: { groupBy: jest.fn().mockResolvedValue([]) },
+      shipment: { groupBy: jest.fn().mockResolvedValue([]) },
     };
     prisma = { runInTenantTransaction: jest.fn((_ctx: unknown, work: (tx: unknown) => unknown) => work(tx)) };
     filesService = {
@@ -62,6 +69,153 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
     emailService = { send: jest.fn().mockResolvedValue({ sent: true }) };
     mockRenderHtmlToPdf.mockReset().mockResolvedValue(await makeMinimalPdf());
     service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, claudeAdapter, emailService, new OutreachLetterRendererService());
+  });
+
+  /**
+   * «Замовлення» tab (2026-12-15 — "зроби в веб додатку телеграм вкладку
+   * замовлення").
+   */
+  describe('getOrders', () => {
+    const order = (over: Record<string, unknown> = {}) => ({
+      id: 'o1',
+      orderNumber: '441835 ',
+      clientName: 'STURTZ',
+      status: 'IN_PRODUCTION',
+      priority: 'NORMAL',
+      salePrice: '285745.54',
+      plannedShipmentAt: new Date('2026-12-04'),
+      items: [{ id: 'i1', qty: '10' }],
+      ...over,
+    });
+
+    it('refuses without customer-orders:read, before touching the database', async () => {
+      await expect(service.getOrders(identity)).rejects.toThrow(/доступу/);
+      expect(prisma.runInTenantTransaction).not.toHaveBeenCalled();
+    });
+
+    it('trims the stray spaces real order numbers carry and reads the price as a number', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order()]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0]).toMatchObject({ number: '441835', client: 'STURTZ', salePrice: 285745.54 });
+    });
+
+    /*
+     * Measured on the live book: planned and actual disagree where both
+     * exist (441835 — planned 04.12, shipped 15.12). Showing the plan for
+     * a shipped order would say a promise was kept when the fact is
+     * eleven days later.
+     */
+    it('prefers the real ship date over the planned one, and says which it is', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order()]);
+      tx.shipment.groupBy.mockResolvedValue([{ customerOrderId: 'o1', _min: { shipDate: new Date('2026-12-15') } }]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0]).toMatchObject({ shipDate: '2026-12-15', shipped: true });
+    });
+
+    it('falls back to the planned date and marks it as not yet shipped', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order()]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0]).toMatchObject({ shipDate: '2026-12-04', shipped: false });
+    });
+
+    it('leaves the date null when neither exists, rather than inventing one', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order({ plannedShipmentAt: null })]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0].shipDate).toBeNull();
+    });
+
+    it('counts a unit as done when its labour was confirmed', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order({ items: [{ id: 'i1', qty: '10' }] })]);
+      tx.productionOrder.findMany.mockResolvedValue([{ id: 'b1', customerOrderItemId: 'i1' }]);
+      tx.finishedGood.groupBy.mockResolvedValue([{ productionOrderId: 'b1', _count: { _all: 7 } }]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0].percentComplete).toBe(70);
+    });
+
+    /* 129 of 136 on the real order 441835 — the number the ERP's own plan shows. */
+    it('rounds the way the production plan does', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order({ items: [{ id: 'i1', qty: '136' }] })]);
+      tx.productionOrder.findMany.mockResolvedValue([{ id: 'b1', customerOrderItemId: 'i1' }]);
+      tx.finishedGood.groupBy.mockResolvedValue([{ productionOrderId: 'b1', _count: { _all: 129 } }]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0].percentComplete).toBe(95);
+    });
+
+    it('never reports more than 100, even if more units exist than were ordered', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order({ items: [{ id: 'i1', qty: '10' }] })]);
+      tx.productionOrder.findMany.mockResolvedValue([{ id: 'b1', customerOrderItemId: 'i1' }]);
+      tx.finishedGood.groupBy.mockResolvedValue([{ productionOrderId: 'b1', _count: { _all: 14 } }]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0].percentComplete).toBe(100);
+    });
+
+    it('reports null, not zero, for an order with no lines at all', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order({ items: [] })]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0].percentComplete).toBeNull();
+    });
+  });
+
+  describe('getOrderItems', () => {
+    beforeEach(() => {
+      tx.customerOrder.findUnique.mockResolvedValue({
+        id: 'o1',
+        orderNumber: '441835',
+        clientName: 'STURTZ',
+        status: 'COMPLETED',
+        salePrice: '285745.54',
+        plannedShipmentAt: null,
+        deadline: null,
+      });
+    });
+
+    it('refuses without the permission', async () => {
+      await expect(service.getOrderItems(identity, 'o1')).rejects.toThrow(/доступу/);
+    });
+
+    it('returns the assembly id the row opens, not the order-line id', async () => {
+      tx.customerOrderItem.findMany.mockResolvedValue([
+        { id: 'line-1', qty: '38', assemblyId: 'asm-1', assembly: { id: 'asm-1', name: 'Förderband/VBG', article: '452024', _count: { components: 12 } } },
+      ]);
+      tx.fileAsset.findMany.mockResolvedValue([{ id: 'photo-1', entityId: 'asm-1' }]);
+
+      const result: any = await service.getOrderItems(orderReader, 'o1');
+
+      expect(result.items[0]).toMatchObject({ id: 'line-1', assemblyId: 'asm-1', article: '452024', qty: 38, componentCount: 12 });
+      expect(result.items[0].photoUrl).toBe('https://example.test/photo.jpg');
+    });
+
+    /* `Assembly.article` is nullable — a BOM can exist before it is numbered. */
+    it('survives an assembly with no article and no photo', async () => {
+      tx.customerOrderItem.findMany.mockResolvedValue([
+        { id: 'line-1', qty: '1', assemblyId: 'asm-1', assembly: { id: 'asm-1', name: 'Нова рама', article: null, _count: { components: 0 } } },
+      ]);
+
+      const result: any = await service.getOrderItems(orderReader, 'o1');
+
+      expect(result.items[0]).toMatchObject({ article: null, photoUrl: null, name: 'Нова рама' });
+    });
+
+    it('says so when the order does not exist', async () => {
+      tx.customerOrder.findUnique.mockResolvedValue(null);
+      await expect(service.getOrderItems(orderReader, 'nope')).rejects.toThrow(/не знайдено/);
+    });
   });
 
   /**

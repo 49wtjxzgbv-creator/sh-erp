@@ -182,6 +182,21 @@ export class SourcingAppController {
     return this.sourcingAppService.sendOutreachLetterEmail(identity, candidateId, dto.text, dto.fromName);
   }
 
+  @Get('orders')
+  @ApiOperation({
+    summary:
+      'Замовлення клієнтів для вкладки «Замовлення»: номер, дата відвантаження (фактична, якщо є, інакше планова), ціна продажу і % виконання. Потребує customer-orders:read.',
+  })
+  async orders(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity) {
+    return this.sourcingAppService.getOrders(identity);
+  }
+
+  @Get('orders/:id')
+  @ApiOperation({ summary: 'Позиції одного замовлення — фото виробу, артикул, кількість саме на це замовлення. Кожен рядок веде на екран «виріб» з його специфікацією.' })
+  async orderItems(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Param('id') orderId: string) {
+    return this.sourcingAppService.getOrderItems(identity, orderId);
+  }
+
   @Post('assistant/ask')
   @ApiOperation({ summary: 'Ask the in-app assistant a free-text question about the catalogue, suppliers or outreach status — read-only, answers only from this process\'s own data.' })
   async askAssistant(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity, @Body() dto: AskAssistantDto) {

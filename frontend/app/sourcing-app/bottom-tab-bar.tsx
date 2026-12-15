@@ -4,14 +4,18 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { LucideIcon } from 'lucide-react';
 import { getTelegramWebApp } from './telegram-webapp';
-import { ICON_STROKE, CategoriesIcon, SearchIcon, SupplierIcon, AssistantIcon, StatusIcon } from './icons';
+import { ICON_STROKE, CategoriesIcon, SearchIcon, SupplierIcon, AssistantIcon, StatusIcon, OrdersIcon } from './icons';
 
 const TABS: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: '/sourcing-app', label: 'Каталог', icon: CategoriesIcon },
+  { href: '/sourcing-app/orders', label: 'Замов.', icon: OrdersIcon },
   { href: '/sourcing-app/search', label: 'Пошук', icon: SearchIcon },
-  // Abbreviated: at 10px, five full labels in one row truncate mid-word, which looks like a bug rather than a tab bar.
+  // Abbreviated: at 10px, a full label in one of six columns truncates
+  // mid-word, which looks like a bug rather than a tab bar. Checked at
+  // 360px — the narrowest handset width still in real use — rather than
+  // assumed.
   { href: '/sourcing-app/suppliers', label: 'Постач.', icon: SupplierIcon },
-  { href: '/sourcing-app/assistant', label: 'Помічник', icon: AssistantIcon },
+  { href: '/sourcing-app/assistant', label: 'Помічн.', icon: AssistantIcon },
   { href: '/sourcing-app/status', label: 'Статус', icon: StatusIcon },
 ];
 
