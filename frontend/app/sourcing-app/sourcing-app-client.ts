@@ -312,12 +312,16 @@ export interface SourcingOrderRow {
   itemCount: number;
 }
 
-export interface SourcingOrderDetail {
-  id: string;
-  number: string;
-  client: string;
-  status: string;
-  salePrice: number | null;
+/**
+ * An order's own screen: the SAME summary the list row carries, plus its
+ * lines (2026-12-16 — "коли відкриваємо замовлення щоб було зрозуміло що
+ * ці вироби входять до замовлення").
+ *
+ * Extends rather than repeats, so the card at the top of this screen is
+ * literally the card that was tapped to reach it — one shape, one
+ * component, nothing to drift.
+ */
+export interface SourcingOrderDetail extends SourcingOrderRow {
   items: SourcingOrderItem[];
 }
 

@@ -47,7 +47,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       customerOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
       productionOrder: { findMany: jest.fn().mockResolvedValue([]) },
       finishedGood: { groupBy: jest.fn().mockResolvedValue([]) },
-      shipment: { groupBy: jest.fn().mockResolvedValue([]) },
+      shipment: { groupBy: jest.fn().mockResolvedValue([]), aggregate: jest.fn().mockResolvedValue({ _min: { shipDate: null } }) },
     };
     prisma = { runInTenantTransaction: jest.fn((_ctx: unknown, work: (tx: unknown) => unknown) => work(tx)) };
     filesService = {
@@ -215,7 +215,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
 
       const result: any = await service.getOrders(orderReader);
 
-      expect(result.orders[0]).not.toHaveProperty('_sortAt');
+      expect(result.orders[0]).not.toHaveProperty('effectiveShipAt');
     });
 
     it('reports null, not zero, for an order with no lines at all', async () => {
@@ -234,9 +234,9 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
         orderNumber: '441835',
         clientName: 'STURTZ',
         status: 'COMPLETED',
+        priority: 'NORMAL',
         salePrice: '285745.54',
-        plannedShipmentAt: null,
-        deadline: null,
+        plannedShipmentAt: new Date('2026-12-04'),
       });
     });
 
@@ -270,6 +270,50 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
     it('says so when the order does not exist', async () => {
       tx.customerOrder.findUnique.mockResolvedValue(null);
       await expect(service.getOrderItems(orderReader, 'nope')).rejects.toThrow(/не знайдено/);
+    });
+
+    /*
+     * "Коли відкриваємо замовлення щоб було зрозуміло що ці вироби входять
+     * до замовлення" (2026-12-16). The screen leads with the same card the
+     * list draws, which only works if this endpoint carries the same
+     * fields — a missing one renders as an em-dash, i.e. as "this order
+     * has no ship date" rather than as a bug.
+     */
+    it('carries the whole summary, not just the number', async () => {
+      tx.customerOrderItem.findMany.mockResolvedValue([
+        { id: 'line-1', qty: '38', assemblyId: 'asm-1', assembly: { id: 'asm-1', name: 'Förderband', article: '452024', _count: { components: 12 } } },
+      ]);
+
+      const result: any = await service.getOrderItems(orderReader, 'o1');
+
+      expect(result).toMatchObject({
+        number: '441835',
+        client: 'STURTZ',
+        priority: 'NORMAL',
+        salePrice: 285745.54,
+        shipDate: '2026-12-04',
+        shipped: false,
+        itemCount: 1,
+      });
+    });
+
+    it('prefers the real shipment date over the plan, exactly as the list does', async () => {
+      tx.customerOrderItem.findMany.mockResolvedValue([
+        { id: 'line-1', qty: '1', assemblyId: 'asm-1', assembly: { id: 'asm-1', name: 'Рама', article: null, _count: { components: 0 } } },
+      ]);
+      // 441835 really did ship eleven days after it was planned to.
+      tx.shipment.aggregate.mockResolvedValue({ _min: { shipDate: new Date('2026-12-15') } });
+
+      const result: any = await service.getOrderItems(orderReader, 'o1');
+
+      expect(result.shipDate).toBe('2026-12-15');
+      expect(result.shipped).toBe(true);
+    });
+
+    it('does not leak the list-only sort key', async () => {
+      const result: any = await service.getOrderItems(orderReader, 'o1');
+
+      expect(result).not.toHaveProperty('effectiveShipAt');
     });
   });
 

@@ -8,6 +8,7 @@ import { useSourcingOrder } from '../../use-sourcing-app';
 import { Section, Row } from '../../inset-list';
 import { EmptyState } from '../../empty-state';
 import { Thumb } from '../../thumb';
+import { OrderCard } from '../../order-card';
 import { OrdersIcon, AssemblyIcon } from '../../icons';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
 import { navigateBack } from '../../scroll-restoration';
@@ -59,15 +60,43 @@ export default function OrderItemsPage({ params }: { params: Promise<{ id: strin
     return <EmptyState icon={OrdersIcon} text={data.number} hint="У цьому замовленні ще немає жодної позиції." />;
   }
 
+  /*
+   * The order first, its вироби second (2026-12-16 — "коли відкриваємо
+   * замовлення щоб було зрозуміло що ці вироби входять до замовлення").
+   *
+   * The complaint was about context, not about the rows: these assemblies
+   * are drawn exactly like the catalogue's, so the screen read as a list
+   * of products that happened to be somewhere. All it said about the
+   * order was «ЗАМ-2026-0005 · STURTZ» in a 11px uppercase label — a
+   * number, not a statement that the list below belongs to it.
+   *
+   * So the summary is now a real header, and it is the SAME `OrderCard`
+   * component that was tapped to get here, with the same date block, the
+   * same «Ціна продажу» and the same progress bar. Repeating the card
+   * someone just pressed is the clearest possible way to say "you are
+   * inside this one" — and the section title under it names the
+   * relationship in words rather than leaving it to be inferred.
+   */
   return (
-    <Section
-      title={`${data.number} · ${data.client}`}
-      footer="Натисніть фото, щоб роздивитись виріб, або рядок — щоб відкрити специфікацію."
-    >
-      {data.items.map((item) => (
-        <OrderItemRow key={item.id} item={item} />
-      ))}
-    </Section>
+    <div className="flex flex-col gap-4">
+      <Section title={`Замовлення · ${data.client}`}>
+        {/* Not wrapped in a Link — this IS the order, there is nowhere to go. */}
+        <OrderCard order={data} />
+      </Section>
+
+      <Section
+        // No count here: the card directly above already ends «3 поз. ·
+        // строк минув», and the same figure twice within 40 vertical
+        // pixels is the kind of clutter that got this screen's card
+        // redesigned in the first place ("виглядає не гарно і запутано").
+        title="Вироби в цьому замовленні"
+        footer="Натисніть фото, щоб роздивитись виріб, або рядок — щоб відкрити специфікацію."
+      >
+        {data.items.map((item) => (
+          <OrderItemRow key={item.id} item={item} />
+        ))}
+      </Section>
+    </div>
   );
 }
 

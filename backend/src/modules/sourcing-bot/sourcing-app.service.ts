@@ -1378,26 +1378,9 @@ export class SourcingAppService {
         orders.map((o) => ({ id: o.id, items: o.items })),
       );
 
-      const rows = orders.map((order) => {
-        const actual = actualByOrderId.get(order.id) ?? null;
-        const effective = actual ?? order.plannedShipmentAt;
-        return {
-          id: order.id,
-          number: (order.orderNumber ?? '').trim() || '(без номера)',
-          client: order.clientName,
-          status: order.status,
-          priority: order.priority,
-          salePrice: order.salePrice === null ? null : Number(order.salePrice),
-          shipDate: effective?.toISOString().slice(0, 10) ?? null,
-          shipped: actual !== null,
-          percentComplete: progress.get(order.id) ?? null,
-          itemCount: order.items.length,
-          // Sort key only — the EFFECTIVE date, so an order that really
-          // shipped sorts by when it shipped rather than when somebody
-          // once planned it to.
-          _sortAt: effective?.getTime() ?? null,
-        };
-      });
+      const rows = orders.map((order) =>
+        this.orderSummary(order, actualByOrderId.get(order.id) ?? null, progress.get(order.id) ?? null, order.items.length),
+      );
 
       /*
        * Soonest first ("вгорі те що відвантажиться швидше"), undated last.
@@ -1410,24 +1393,35 @@ export class SourcingAppService {
        * shipped 15.12).
        */
       rows.sort((a, b) => {
-        if (a._sortAt === b._sortAt) return 0;
-        if (a._sortAt === null) return 1;
-        if (b._sortAt === null) return -1;
-        return a._sortAt - b._sortAt;
+        if (a.effectiveShipAt === b.effectiveShipAt) return 0;
+        if (a.effectiveShipAt === null) return 1;
+        if (b.effectiveShipAt === null) return -1;
+        return a.effectiveShipAt - b.effectiveShipAt;
       });
 
-      return { orders: rows.map(({ _sortAt, ...row }) => row) };
+      return { orders: rows.map(({ effectiveShipAt, ...row }) => row) };
     });
   }
 
-  /** One order with its lines — assembly photo, article, name and the quantity THIS order needs. Each line links on to the existing «виріб» screen, which already draws the specification. */
+  /**
+   * One order with its lines — assembly photo, article, name and the
+   * quantity THIS order needs. Each line links on to the existing «виріб»
+   * screen, which already draws the specification.
+   *
+   * Returns the FULL summary, not just the number (2026-12-16 — "коли
+   * відкриваємо замовлення щоб було зрозуміло що ці вироби входять до
+   * замовлення"). The screen opens on a list of assemblies that look
+   * exactly like the catalogue's, so it now leads with the same card that
+   * was tapped to get here — which needs the same ship date, price and
+   * progress the list screen shows.
+   */
   async getOrderItems(identity: ResolvedSourcingIdentity, orderId: string) {
     this.assertCanReadOrders(identity);
 
     return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
       const order = await tx.customerOrder.findUnique({
         where: { id: orderId },
-        select: { id: true, orderNumber: true, clientName: true, status: true, salePrice: true, plannedShipmentAt: true, deadline: true },
+        select: { id: true, orderNumber: true, clientName: true, status: true, priority: true, salePrice: true, plannedShipmentAt: true },
       });
       if (!order) throw new CodedNotFoundException('SOURCING_ORDER_NOT_FOUND', 'Замовлення не знайдено.');
 
@@ -1437,12 +1431,22 @@ export class SourcingAppService {
       });
       const photoUrlByAssemblyId = await this.photoUrlsByEntityId(tx, identity, 'Assembly', 'ASSEMBLY_PHOTO', items.map((i) => i.assemblyId));
 
+      // The same two lookups the list screen makes, narrowed to this one
+      // order. Both are needed by `orderSummary` and neither can be
+      // derived from the order row alone.
+      const shipment = await tx.shipment.aggregate({ where: { customerOrderId: orderId }, _min: { shipDate: true } });
+      const progress = await this.productionProgressByOrderId(tx, [{ id: order.id, items }]);
+
+      const { effectiveShipAt, ...summary } = this.orderSummary(
+        order,
+        shipment._min.shipDate ?? null,
+        progress.get(order.id) ?? null,
+        items.length,
+      );
+      void effectiveShipAt; // a sort key for the list; one order has nothing to sort against
+
       return {
-        id: order.id,
-        number: (order.orderNumber ?? '').trim() || '(без номера)',
-        client: order.clientName,
-        status: order.status,
-        salePrice: order.salePrice === null ? null : Number(order.salePrice),
+        ...summary,
         items: items.map((item) => ({
           id: item.id,
           // The assembly id, not the line id — this is what the «виріб»
@@ -1456,6 +1460,47 @@ export class SourcingAppService {
         })),
       };
     });
+  }
+
+  /**
+   * The order summary BOTH order screens render, written once.
+   *
+   * The list draws it as a tappable card and the detail screen now draws
+   * the very same card as its header, so a figure that disagreed between
+   * the two would be read as the order changing while you opened it. The
+   * sort key rides along because only the list has anything to sort.
+   */
+  private orderSummary(
+    order: {
+      id: string;
+      orderNumber: string | null;
+      clientName: string;
+      status: string;
+      priority: string;
+      salePrice: unknown;
+      plannedShipmentAt: Date | null;
+    },
+    actualShipDate: Date | null,
+    percentComplete: number | null,
+    itemCount: number,
+  ) {
+    // The REAL ship date where one exists, the plan otherwise — see the
+    // shipment lookup in `getOrders` for why both are needed.
+    const effective = actualShipDate ?? order.plannedShipmentAt;
+    return {
+      id: order.id,
+      number: (order.orderNumber ?? '').trim() || '(без номера)',
+      client: order.clientName,
+      status: order.status,
+      priority: order.priority,
+      salePrice: order.salePrice === null ? null : Number(order.salePrice),
+      shipDate: effective?.toISOString().slice(0, 10) ?? null,
+      shipped: actualShipDate !== null,
+      percentComplete,
+      itemCount,
+      /** Sort key only, stripped before the list is returned — the EFFECTIVE date, so an order that really shipped sorts by when it shipped rather than when somebody once planned it to. */
+      effectiveShipAt: effective?.getTime() ?? null,
+    };
   }
 
   private assertCanReadOrders(identity: ResolvedSourcingIdentity): void {
