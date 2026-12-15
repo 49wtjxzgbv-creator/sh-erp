@@ -53,6 +53,7 @@ export function Row({
   detail,
   trailing,
   chevron = true,
+  wrapTitle = false,
   onClick,
   className,
 }: {
@@ -66,6 +67,16 @@ export function Row({
   /** Right-aligned content before the chevron (counts, weights, a status pill). */
   trailing?: React.ReactNode;
   chevron?: boolean;
+  /**
+   * Let a long title run onto as many lines as it needs instead of
+   * ending in an ellipsis (2026-12-16 — "хай назва теж буде повністю").
+   *
+   * Opt-IN, because the two are genuinely different lists. A catalogue of
+   * 800 products is scanned, and a uniform row height is what makes
+   * scanning possible; an order has three or eleven lines and every one
+   * of them is read.
+   */
+  wrapTitle?: boolean;
   onClick?: () => void;
   className?: string;
 }) {
@@ -74,7 +85,9 @@ export function Row({
       {media && <div className="h-14 w-14 shrink-0">{media}</div>}
       <div className="min-w-0 flex-1">
         {eyebrow && <div className="sa-micro truncate">{eyebrow}</div>}
-        <div className="truncate text-[16px] font-semibold leading-[21px] tracking-[-0.2px]">{title}</div>
+        <div className={cn('text-[16px] font-semibold leading-[21px] tracking-[-0.2px]', wrapTitle ? 'break-words' : 'truncate')}>
+          {title}
+        </div>
         {subtitle && (
           <div className="sa-footnote mt-0.5 truncate" style={{ color: 'var(--tg-hint)' }}>
             {subtitle}

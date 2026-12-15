@@ -91,7 +91,7 @@ export default function OrderItemsPage({ params }: { params: Promise<{ id: strin
         // pixels is the kind of clutter that got this screen's card
         // redesigned in the first place ("виглядає не гарно і запутано").
         title="Вироби в цьому замовленні"
-        footer="Натисніть фото, щоб роздивитись виріб, або рядок — щоб відкрити специфікацію."
+        footer="Кількість — на це замовлення. Натисніть фото, щоб роздивитись виріб, або рядок — щоб відкрити специфікацію."
       >
         {data.items.map((item) => (
           <OrderItemRow key={item.id} item={item} />
@@ -113,6 +113,17 @@ function OrderItemRow({ item }: { item: SourcingOrderItem }) {
         eyebrow={item.article ?? 'без артикула'}
         title={item.name}
         /*
+         * In full, however many lines that takes (2026-12-16 — "хай назва
+         * теж буде повністю"). Measured on the live order book: the
+         * longest name on an open order is 71 characters
+         * («Anbaugestell_VBG  3600_3000  12grad für FTZR10,
+         * Fachbr.150_6082»), and truncated to one line it stopped at
+         * «Anbaugestell_VBG 3…», which tells you nothing — every виріб
+         * here starts the same way, and what distinguishes them is the
+         * dimensions at the END.
+         */
+        wrapTitle
+        /*
          * «12 позицій», not «12 поз. у специфікації» (2026-12-16 — "не
          * скорочувати це слово").
          *
@@ -126,22 +137,24 @@ function OrderItemRow({ item }: { item: SourcingOrderItem }) {
         subtitle={item.componentCount > 0 ? positions(item.componentCount) : 'специфікація порожня'}
         trailing={
           /*
-           * Labelled, not bare (2026-12-15 — "там просто цифра біля
-           * виробу має бути зрозуміло що то кількість до замовлення").
+           * «38 шт», with the label stated ONCE in the section footer
+           * rather than stacked under every row (2026-12-16).
            *
-           * A naked number on this row had two others to be confused
-           * with: the article above it and the «12 позицій у специфікації»
-           * beside it. Assemblies carry no unit of their own in the
-           * schema — every cost on them is `…PerUnit` — so «шт» is the
-           * right word and not a guess.
+           * The caption «НА ЗАМОВЛЕННЯ» was 90px wide and it was taking
+           * that width from the name beside it. Measured at 390px on the
+           * real order book, where names run to 71 characters: with the
+           * caption the longest name needed six lines, without it three.
+           * The point it was added to make (2026-12-15 — "має бути
+           * зрозуміло що то кількість до замовлення") is made just as
+           * well by one sentence under the list as by four copies of it
+           * inside the list.
+           *
+           * «шт» stays on the number: assemblies carry no unit of their
+           * own in the schema — every cost on them is `…PerUnit` — so it
+           * is the right word and not a guess.
            */
-          <span className="flex flex-col items-end gap-px">
-            <span className="sa-num text-[17px] font-semibold leading-[20px] tabular-nums" style={{ color: 'var(--sa-ink)' }}>
-              {formatQty(item.qty)} шт
-            </span>
-            <span className="text-[10px] font-medium uppercase leading-[12px] tracking-[0.04em]" style={{ color: 'var(--tg-hint)' }}>
-              на замовлення
-            </span>
+          <span className="sa-num text-[17px] font-semibold leading-[20px] tabular-nums" style={{ color: 'var(--sa-ink)' }}>
+            {formatQty(item.qty)} шт
           </span>
         }
       />
