@@ -58,7 +58,7 @@ describe('an order’s own screen', () => {
     // In words, so the relationship is read rather than inferred. No
     // count — the card above already carries it.
     expect(screen.getByText(/^Вироби в цьому замовленні$/)).toBeInTheDocument();
-    expect(screen.getByText(/^2 поз\. · строк минув$/)).toBeInTheDocument();
+    expect(screen.getByText(/^2 позиції · строк минув$/)).toBeInTheDocument();
   });
 
   it('leads with the same card that was tapped to get here', async () => {

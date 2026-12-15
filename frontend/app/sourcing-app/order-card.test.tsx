@@ -20,7 +20,8 @@ it('prints the figures it was given', () => {
 
   expect(screen.getByText('285 746 €')).toBeInTheDocument();
   expect(screen.getByText('95%')).toBeInTheDocument();
-  expect(screen.getByText('3 поз. · строк минув')).toBeInTheDocument();
+  // Spelled out, in the right plural form for the number (2026-12-16).
+  expect(screen.getByText('3 позиції · строк минув')).toBeInTheDocument();
 });
 
 /*

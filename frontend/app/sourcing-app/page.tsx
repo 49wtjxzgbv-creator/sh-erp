@@ -1,97 +1,73 @@
 'use client';
 
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCategories, useAssemblies } from './use-sourcing-app';
-import { CategoryCard } from './category-card';
-import { AssemblyCard } from './assembly-card';
-import { SegmentButton, SegmentTrack } from './pill-controls';
+import { ApiError } from '@/lib/api-client/types';
+import { useSourcingOrders } from './use-sourcing-app';
 import { Section } from './inset-list';
 import { EmptyState } from './empty-state';
-import { ICON_STROKE, CategoriesIcon, AssemblyIcon } from './icons';
-import { ALL_CATEGORIES_ID } from './sourcing-app-client';
+import { OrdersIcon } from './icons';
+import { OrderCard } from './order-card';
 
-type Mode = 'categories' | 'assemblies';
+/**
+ * «Замовлення» — what ships next, soonest at the top. THE SCREEN THE APP
+ * OPENS ON (2026-12-16 — "при відкритті застосунку спочатку хай
+ * відкривається список замовлень").
+ *
+ * It lives at the route Telegram launches, `/sourcing-app`, rather than
+ * redirecting there from it. A redirect would have been tidier to read,
+ * and it is not worth the risk: Telegram hands the Mini App its
+ * `initData` in the URL fragment, and anything that re-enters the app at
+ * a different URL is a chance to arrive without it — which does not fail
+ * loudly, it just shows every user the "not paired" screen. The catalogue
+ * that used to be here moved to `/sourcing-app/catalog`.
+ *
+ * The list is already filtered and ordered by the backend: finished and
+ * cancelled orders are out, the scratch TEST client is out, and the sort
+ * key is the EFFECTIVE ship date (the real one where a shipment exists,
+ * the plan otherwise). None of that is re-done here — a screen that
+ * re-sorts what the API already sorted is a second rule waiting to
+ * disagree with the first.
+ */
+export default function OrdersPage() {
+  const { data, isLoading, error } = useSourcingOrders();
 
-export default function SourcingAppHomePage() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  // "коли... натискаємо повернутись назад то має повертатися у попереднє
-  // меню а не на головне" (2026-11-10) — the Категорії/Виробами toggle is
-  // reflected in the URL (not just component state) specifically so that
-  // the category/assembly detail pages' back-button (`router.back()`)
-  // actually lands back on whichever tab the user came from, not always
-  // the default one. "коли відкриваємо застосунок... пошук виробами на
-  // початку" (2026-11-25) — виробами is now the default (no `mode` param),
-  // категорії is the one that needs an explicit `?mode=categories`.
-  const mode: Mode = searchParams.get('mode') === 'categories' ? 'categories' : 'assemblies';
-  const { data: categories, isLoading: loadingCategories } = useCategories();
-  const { data: assemblies, isLoading: loadingAssemblies } = useAssemblies();
+  // Orders live behind `customer-orders:read`, unlike the catalogue
+  // screens around them. Someone paired to the bot without that key gets
+  // a sentence naming what they lack, not a blank screen that reads as
+  // breakage.
+  if (error instanceof ApiError && error.status === 403) {
+    return (
+      <EmptyState
+        icon={OrdersIcon}
+        text="Немає доступу"
+        hint="Замовлення клієнтів відкриті тим, хто має право «customer-orders:read». Зверніться до адміністратора."
+      />
+    );
+  }
 
-  const totalProductCount = categories?.reduce((sum, c) => sum + c.productCount, 0) ?? 0;
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-2 p-3">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} className="h-[84px] rounded-2xl" />
+        ))}
+      </div>
+    );
+  }
 
-  function setMode(next: Mode) {
-    router.replace(next === 'assemblies' ? pathname : `${pathname}?mode=${next}`, { scroll: false });
+  const orders = data?.orders ?? [];
+  if (orders.length === 0) {
+    return <EmptyState icon={OrdersIcon} text="Активних замовлень немає" hint="Виконані та скасовані замовлення сюди не потрапляють." />;
   }
 
   return (
-    <div className="pb-4">
-      {/* "пошук товарів не по категоріям а по виробах" (2026-11-10) — a segmented toggle rather than a 5th bottom tab, same pattern the Постачальники tab already uses for Наші/Можливі. */}
-      <div className="px-3 pb-3">
-        <SegmentTrack>
-          <SegmentButton active={mode === 'assemblies'} onClick={() => setMode('assemblies')}>
-            <AssemblyIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
-            Вироби
-          </SegmentButton>
-          <SegmentButton active={mode === 'categories'} onClick={() => setMode('categories')}>
-            <CategoriesIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
-            Категорії
-          </SegmentButton>
-        </SegmentTrack>
-      </div>
-
-      {mode === 'categories' ? (
-        loadingCategories ? (
-          <ListSkeleton />
-        ) : !categories || categories.length === 0 ? (
-          <EmptyState text="Поки немає жодної категорії." />
-        ) : (
-          <>
-            {/* "в категоріях має бути категорія всі щоб просто гортати всі товари" (2026-11-10) — a synthetic entry, not a real SourcingCategory, so it's its own single-row group rather than being mixed into the real ones. */}
-            <Section className="pb-4">
-              <CategoryCard
-                category={{ id: ALL_CATEGORIES_ID, code: 'ALL', name: 'Всі товари', productCount: totalProductCount }}
-                onClick={() => router.push(`/sourcing-app/categories/${ALL_CATEGORIES_ID}`)}
-              />
-            </Section>
-            <Section title="Категорії">
-              {categories.map((category) => (
-                <CategoryCard key={category.id} category={category} onClick={() => router.push(`/sourcing-app/categories/${category.id}`)} />
-              ))}
-            </Section>
-          </>
-        )
-      ) : loadingAssemblies ? (
-        <ListSkeleton />
-      ) : !assemblies || assemblies.length === 0 ? (
-        <EmptyState text="Поки немає жодного виробу." />
-      ) : (
-        <Section footer={`${assemblies.length} ${assemblies.length === 1 ? 'виріб' : 'виробів'} у специфікаціях`}>
-          {assemblies.map((assembly) => (
-            <AssemblyCard key={assembly.id} assembly={assembly} onClick={() => router.push(`/sourcing-app/assemblies/${assembly.id}`)} />
-          ))}
-        </Section>
-      )}
-    </div>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="space-y-3 px-3">
-      <Skeleton className="h-[136px] w-full rounded-[var(--sa-radius)]" />
-      <Skeleton className="h-[136px] w-full rounded-[var(--sa-radius)]" />
-    </div>
+    <Section title="За датою відвантаження">
+      {orders.map((order) => (
+        <Link key={order.id} href={`/sourcing-app/orders/${order.id}`} className="sa-press block">
+          <OrderCard order={order} />
+        </Link>
+      ))}
+    </Section>
   );
 }

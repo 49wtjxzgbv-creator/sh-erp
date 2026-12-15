@@ -9,6 +9,7 @@ import { Section, Row } from '../../inset-list';
 import { EmptyState } from '../../empty-state';
 import { Thumb } from '../../thumb';
 import { OrderCard } from '../../order-card';
+import { positions } from '../../plural';
 import { OrdersIcon, AssemblyIcon } from '../../icons';
 import { useTelegramBackButton } from '../../use-telegram-back-button';
 import { navigateBack } from '../../scroll-restoration';
@@ -111,14 +112,25 @@ function OrderItemRow({ item }: { item: SourcingOrderItem }) {
         media={<Thumb src={item.photoUrl} alt={item.name} fallback={<AssemblyIcon className="h-6 w-6" aria-hidden />} />}
         eyebrow={item.article ?? 'без артикула'}
         title={item.name}
-        subtitle={item.componentCount > 0 ? `${item.componentCount} поз. у специфікації` : 'специфікація порожня'}
+        /*
+         * «12 позицій», not «12 поз. у специфікації» (2026-12-16 — "не
+         * скорочувати це слово").
+         *
+         * The word is written out and the PHRASE is what gives way
+         * instead. Measured at 390px: this row already spends 56px on the
+         * thumbnail and ~90px on the quantity column, and the full
+         * sentence truncated to «12 позицій у специфіка…». Dropping «у
+         * специфікації» costs nothing — the row opens the specification,
+         * so the words only repeated where the tap goes.
+         */
+        subtitle={item.componentCount > 0 ? positions(item.componentCount) : 'специфікація порожня'}
         trailing={
           /*
            * Labelled, not bare (2026-12-15 — "там просто цифра біля
            * виробу має бути зрозуміло що то кількість до замовлення").
            *
            * A naked number on this row had two others to be confused
-           * with: the article above it and the «12 поз. у специфікації»
+           * with: the article above it and the «12 позицій у специфікації»
            * beside it. Assemblies carry no unit of their own in the
            * schema — every cost on them is `…PerUnit` — so «шт» is the
            * right word and not a guess.

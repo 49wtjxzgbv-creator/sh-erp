@@ -1,6 +1,7 @@
 'use client';
 
 import type { SourcingOrderRow } from './sourcing-app-client';
+import { positions } from './plural';
 
 /**
  * One order, built around the date (2026-12-15 — "якось перепиши картку
@@ -129,7 +130,10 @@ function ProgressBar({ value }: { value: number | null }) {
 }
 
 function statusLine(order: SourcingOrderRow, overdue: boolean): string {
-  const count = order.itemCount == null ? '' : `${order.itemCount} поз. · `;
+  // Spelled out, with the real plural (2026-12-16 — "там є ж місце щоб не
+  // скорочувати це слово"). There is: this line is the shortest on the
+  // card and had room to spare.
+  const count = order.itemCount == null ? '' : `${positions(order.itemCount)} · `;
   if (!order.shipDate) return `${count}дата не вказана`;
   if (order.shipped) return `${count}відвантажено`;
   if (overdue) return `${count}строк минув`;

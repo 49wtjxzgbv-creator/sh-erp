@@ -42,6 +42,23 @@
    * grey reads as unconsidered; a grey that leans toward the ink of the
    * page reads as chosen.
    */
+  /*
+   * The readable column (2026-12-16 — "перевір чи весь цей застосунок
+   * також нормально відображається на айпаді а не тільки на айфоні").
+   *
+   * It did not: on an 820pt iPad the app simply STRETCHED. A list row put
+   * its name hard left and its chevron ~700px away hard right, the order
+   * card left a gulf between the number and the price, and the five tab
+   * bar items scattered into the corners. Nothing was broken — it just
+   * read as a phone app pulled out of shape.
+   *
+   * 680px is Apple's own readable-content width (~672pt) rounded up. Below
+   * it this rule does nothing at all, so every iPhone layout is untouched;
+   * above it the app becomes a centred column with the page colour either
+   * side, which is what iOS itself does with a list that has no second
+   * pane to show.
+   */
+  --sa-content-max: 680px;
   --sa-grouped: color-mix(in srgb, var(--tg-bg) 95%, var(--tg-text) 5%);
   --sa-surface: var(--tg-bg);
   --sa-surface-raised: color-mix(in srgb, var(--tg-bg) 97%, var(--tg-text) 3%);
@@ -384,4 +401,17 @@ button.sa-row:active {
   [data-sourcing-app] .sa-press:active {
     transform: none;
   }
+}
+
+/**
+ * The centred column every chrome element and every screen shares.
+ *
+ * Applied in the shell (nav bar, scroll area, tab bar) rather than per
+ * screen: a screen that forgot it would sit a full-width list under a
+ * centred title, and there are nine of them.
+ */
+[data-sourcing-app] .sa-column {
+  width: 100%;
+  max-width: var(--sa-content-max);
+  margin-inline: auto;
 }

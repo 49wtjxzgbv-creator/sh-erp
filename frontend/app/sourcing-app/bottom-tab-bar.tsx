@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { getTelegramWebApp } from './telegram-webapp';
 import { ICON_STROKE, CategoriesIcon, SearchIcon, SupplierIcon, AssistantIcon, OrdersIcon } from './icons';
 
-const TABS: Array<{ href: string; label: string; icon: LucideIcon }> = [
+const TABS: Array<{ href: string; label: string; icon: LucideIcon; owns?: string }> = [
   /*
    * Orders lead (2026-12-15 — "замовлення має йти в списку перед
    * каталогом"): what ships next is the question people open this app
@@ -17,8 +17,16 @@ const TABS: Array<{ href: string; label: string; icon: LucideIcon }> = [
    * demotion: 11 requests in 45 days against 456 for виробі. Back to
    * five tabs, so the labels breathe again.
    */
-  { href: '/sourcing-app/orders', label: 'Замовл.', icon: OrdersIcon },
-  { href: '/sourcing-app', label: 'Каталог', icon: CategoriesIcon },
+  /*
+   * Замовлення is the ROOT route now (2026-12-16 — "при відкритті
+   * застосунку спочатку хай відкривається список замовлень"), so it is
+   * also what the app opens on. `owns` is how a tab claims the screens
+   * below it: the root href is a prefix of every other path, so it cannot
+   * use the plain startsWith rule the others do, and without this an
+   * opened order would light up no tab at all.
+   */
+  { href: '/sourcing-app', label: 'Замовл.', icon: OrdersIcon, owns: '/sourcing-app/orders' },
+  { href: '/sourcing-app/catalog', label: 'Каталог', icon: CategoriesIcon },
   { href: '/sourcing-app/search', label: 'Пошук', icon: SearchIcon },
   { href: '/sourcing-app/suppliers', label: 'Постач.', icon: SupplierIcon },
   { href: '/sourcing-app/assistant', label: 'Помічник', icon: AssistantIcon },
@@ -50,7 +58,7 @@ export function BottomTabBar() {
 
   return (
     <nav
-      className="sa-material sa-hairline-top flex shrink-0 pb-[env(safe-area-inset-bottom)]"
+      className="sa-material sa-hairline-top flex shrink-0 justify-center pb-[env(safe-area-inset-bottom)]"
       /*
        * Horizontal breathing room, not just the safe-area inset
        * (2026-12-15 — "на айфоні та айпаді заокруглені краї і бокові
@@ -71,8 +79,19 @@ export function BottomTabBar() {
         paddingRight: 'max(env(safe-area-inset-right), 16px)',
       }}
     >
+      {/*
+        The BAR spans the window (its material and hairline are chrome and
+        must reach both edges), the TABS sit in the same column as the
+        content. Without this the five items spread across an 820pt iPad
+        with ~130pt between them, which reads as a toolbar for some other,
+        much larger app.
+      */}
+      <div className="sa-column flex">
       {TABS.map((tab) => {
-        const active = tab.href === '/sourcing-app' ? pathname === tab.href : pathname.startsWith(tab.href);
+        const active =
+          tab.href === '/sourcing-app'
+            ? pathname === tab.href || pathname.startsWith(`${tab.owns}`)
+            : pathname.startsWith(tab.href);
         const Icon = tab.icon;
         return (
           <Link
@@ -97,6 +116,7 @@ export function BottomTabBar() {
           </Link>
         );
       })}
+      </div>
     </nav>
   );
 }

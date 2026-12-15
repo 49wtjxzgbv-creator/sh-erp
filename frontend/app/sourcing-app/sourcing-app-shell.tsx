@@ -37,23 +37,26 @@ const ROUTE_TITLES: Array<[string, string]> = [
   // did on the day it shipped (2026-12-15 — "коли ми відкриваємо вкладку
   // замовлення вгорі пише що це каталог").
   ['/sourcing-app/orders', 'Замовлення'],
+  ['/sourcing-app/catalog', 'Каталог'],
   ['/sourcing-app/search', 'Пошук'],
   ['/sourcing-app/suppliers', 'Постачальники'],
   ['/sourcing-app/status', 'Статус'],
   ['/sourcing-app/assistant', 'Помічник'],
   ['/sourcing-app/categories', 'Товари'],
   ['/sourcing-app/assemblies', 'Виріб'],
-  ['/sourcing-app', 'Каталог'],
+  // The root is the orders list itself (2026-12-16), so it is also the
+  // sensible fallback for a route nobody listed.
+  ['/sourcing-app', 'Замовлення'],
 ];
 
 function routeTitle(pathname: string): string {
-  return ROUTE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1] ?? 'Каталог';
+  return ROUTE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1] ?? 'Замовлення';
 }
 
 /** Only a TAB ROOT gets the big title; a detail screen is reached FROM one, so it keeps the compact bar — same as iOS, where a pushed screen never shows a large title. '/sourcing-app/status' dropped out when «Статус» became a segment inside Постачальники (2026-12-15). */
 const LARGE_TITLE_ROUTES = new Set([
   '/sourcing-app',
-  '/sourcing-app/orders',
+  '/sourcing-app/catalog',
   '/sourcing-app/search',
   '/sourcing-app/suppliers',
   '/sourcing-app/assistant',
@@ -106,7 +109,7 @@ function NavBar({ collapsed }: { collapsed: boolean }) {
         Anchored left at 15px, against a centred title, it reads as an app
         identifying itself.
       */}
-      <div className="relative flex h-11 items-center px-4">
+      <div className="sa-column relative flex h-11 items-center px-4">
         <div className="flex shrink-0 items-center gap-1.5">
           <Logo size={15} className="rounded-[4px]" />
           <span className="sa-micro" style={{ opacity: 0.9 }}>
@@ -322,8 +325,11 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
             <PhotoViewerProvider>
               <NavBar collapsed={collapsed} />
               <main id="sourcing-app-scroll" ref={setScrollEl} className="sa-scroll flex-1 overflow-y-auto">
-                {showLargeTitle && <LargeTitle greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} />}
-                {children}
+                {/* The column lives INSIDE the scroller, so the scrollbar still belongs to the window on an iPad while the content stays readable. */}
+                <div className="sa-column">
+                  {showLargeTitle && <LargeTitle greeting={me?.fullName ? `Вітаємо, ${me.fullName}` : null} />}
+                  {children}
+                </div>
               </main>
               <BottomTabBar />
             </PhotoViewerProvider>
