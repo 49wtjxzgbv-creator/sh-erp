@@ -98,16 +98,22 @@
  * above it, a tab bar sits below, and the sheet itself is shorter than a
  * phone screen — so the same number reads as shouting rather than as a
  * heading. Compared at 34/30/28/26 against the longest title the app
- * has («Замовлення», 10 letters, which at 34 ran nearly the full width);
- * 28 keeps it unmistakably a large title without taking the screen over.
- * The tracking is scaled with it — negative tracking tuned for 34 looks
+ * has («Замовлення», 10 letters, which at 34 ran nearly the full width).
+ *
+ * Walked down in two steps, rendering each against that title: 34 → 28,
+ * then 28 → 24 on a second "зроби менше". 22 was rendered too and
+ * rejected — by then it is within a few pixels of the COMPACT title
+ * (17px) and stops reading as a large title at all, which would make the
+ * collapse on scroll look like nothing happened.
+ *
+ * Tracking scales with the size: negative tracking tuned for 34 looks
  * cramped once the glyphs are smaller.
  */
 .sa-large-title {
-  font-size: 28px;
-  line-height: 34px;
+  font-size: 24px;
+  line-height: 30px;
   font-weight: 700;
-  letter-spacing: -0.34px;
+  letter-spacing: -0.26px;
   text-wrap: balance;
 }
 

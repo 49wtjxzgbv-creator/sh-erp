@@ -63,12 +63,14 @@ const LARGE_TITLE_ROUTES = new Set([
  * without a greeting, ~74 with one. 48 handed over just as the title
  * started leaving, which is also when iOS does it.
  *
- * Re-tuned with the title (2026-12-15): at 28px the block is ~50px bare
- * and ~68 with the greeting, so the old 48 would have held the large
- * title on screen almost to the very last pixel before swapping — a late
- * handover reads as a glitch, where an early one reads as intent.
+ * Re-tuned with the title (2026-12-15, twice as it shrank 34 → 28 → 24):
+ * at 24px the block is ~46px bare and ~64 with the greeting. The
+ * threshold stays at roughly six-sevenths of the bare height, the same
+ * proportion the original 48/56 had — hand over as the title starts
+ * leaving, not once it already has. A late handover reads as a glitch,
+ * where an early one reads as intent.
  */
-const COLLAPSE_AT = 42;
+const COLLAPSE_AT = 38;
 
 /**
  * iOS's large-title bar, in two states.
