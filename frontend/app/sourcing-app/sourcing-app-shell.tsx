@@ -28,6 +28,12 @@ import { useSwipeBack } from './use-swipe-back';
 
 /** Route → nav-bar title, used until (or unless) a screen names itself via `useScreenTitle`. */
 const ROUTE_TITLES: Array<[string, string]> = [
+  // Longest-prefix-first: the bare '/sourcing-app' at the bottom matches
+  // everything, so a missing entry here does not fail loudly — it
+  // silently titles the screen «Каталог». That is exactly what «Замовлення»
+  // did on the day it shipped (2026-12-15 — "коли ми відкриваємо вкладку
+  // замовлення вгорі пише що це каталог").
+  ['/sourcing-app/orders', 'Замовлення'],
   ['/sourcing-app/search', 'Пошук'],
   ['/sourcing-app/suppliers', 'Постачальники'],
   ['/sourcing-app/status', 'Статус'],
@@ -41,8 +47,14 @@ function routeTitle(pathname: string): string {
   return ROUTE_TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`))?.[1] ?? 'Каталог';
 }
 
-/** Only the four tab roots get the big title; a detail screen is reached FROM one, so it keeps the compact bar — same as iOS, where a pushed screen never shows a large title. */
-const LARGE_TITLE_ROUTES = new Set(['/sourcing-app', '/sourcing-app/search', '/sourcing-app/suppliers', '/sourcing-app/status', '/sourcing-app/assistant']);
+/** Only a TAB ROOT gets the big title; a detail screen is reached FROM one, so it keeps the compact bar — same as iOS, where a pushed screen never shows a large title. '/sourcing-app/status' dropped out when «Статус» became a segment inside Постачальники (2026-12-15). */
+const LARGE_TITLE_ROUTES = new Set([
+  '/sourcing-app',
+  '/sourcing-app/orders',
+  '/sourcing-app/search',
+  '/sourcing-app/suppliers',
+  '/sourcing-app/assistant',
+]);
 
 /**
  * Past this many pixels of scroll the large title has left the viewport, so

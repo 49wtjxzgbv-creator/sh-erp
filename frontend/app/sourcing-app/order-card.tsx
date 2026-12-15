@@ -30,12 +30,26 @@ export function OrderCard({ order }: { order: SourcingOrderRow }) {
       <DateBlock date={date} shipped={order.shipped} overdue={overdue} />
 
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-        <div className="flex items-baseline gap-2">
-          <span className="sa-headline min-w-0 flex-1 truncate font-semibold" style={{ color: 'var(--sa-ink)' }}>
+        <div className="flex items-start gap-2">
+          <span className="sa-headline min-w-0 flex-1 truncate pt-[11px] font-semibold" style={{ color: 'var(--sa-ink)' }}>
             {order.number}
           </span>
-          <span className="sa-num shrink-0 text-[15px] font-semibold tabular-nums" style={{ color: 'var(--sa-ink)' }}>
-            {priceLabel(order.salePrice)}
+          {/*
+            Labelled (2026-12-15 — "має бути зрозуміло що там вказана саме
+            ціна продажу"). A bare figure on this card sat beside a
+            percentage and a day number with nothing to say which of the
+            three it was, and "ціна продажу" is not a guess anyone should
+            have to make about money. Same caption-over-value shape the
+            items screen uses for «на замовлення», so the two read as one
+            idea.
+          */}
+          <span className="flex shrink-0 flex-col items-end gap-px">
+            <span className="text-[10px] font-medium uppercase leading-[12px] tracking-[0.04em]" style={{ color: 'var(--tg-hint)' }}>
+              Ціна продажу
+            </span>
+            <span className="sa-num text-[15px] font-semibold leading-[18px] tabular-nums" style={{ color: 'var(--sa-ink)' }}>
+              {priceLabel(order.salePrice)}
+            </span>
           </span>
         </div>
 
