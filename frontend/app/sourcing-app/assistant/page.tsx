@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AlertCircle } from 'lucide-react';
+import { ArrowUp, AlertCircle, Paperclip, X } from 'lucide-react';
 import { ApiError } from '@/lib/api-client/types';
 import { useAskAssistant } from '../use-sourcing-app';
 import type { AssistantFile } from '../sourcing-app-client';
+import type { AssistantAttachment } from '../use-sourcing-app';
 import { getTelegramWebApp } from '../telegram-webapp';
 import { ICON_STROKE, AssistantIcon } from '../icons';
 
@@ -33,8 +34,23 @@ const EXAMPLES = [
   'На якому етапі робота з можливими постачальниками?',
 ];
 
+/**
+ * What the backend's `AssistantAttachmentDto` accepts. Enforced here too
+ * so the rejection happens in the composer with a sentence someone can
+ * act on, rather than as a 400 after the upload.
+ *
+ * `.heic` is the one worth naming: it is what an iPhone shoots by
+ * default, no provider accepts it, and "виберіть інший файл" would leave
+ * someone cycling through their camera roll.
+ */
+const ACCEPTED = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'];
+/** ~5 MB of base64 ≈ 3.7 MB of file — the DTO's own ceiling, checked before encoding so an oversized pick fails instantly. */
+const MAX_FILE_BYTES = 3_500_000;
+
 interface ChatTurn {
   question: string;
+  /** Shown in the question bubble so the thread still reads back correctly — the file itself is not kept. */
+  attachmentName: string | null;
   answer: string | null;
   usedTools: string[];
   /** Attachments the answer refers to — see `AssistantReply.files` on the backend for why the URLs travel here and not inside the text. */
@@ -71,6 +87,9 @@ const FILE_ICONS: Record<string, string> = {
 
 export default function SourcingAppAssistantPage() {
   const [question, setQuestion] = useState('');
+  const [attachment, setAttachment] = useState<(AssistantAttachment & { name: string }) | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const ask = useAskAssistant();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -79,13 +98,56 @@ export default function SourcingAppAssistantPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [turns, ask.isPending]);
 
+
+  /**
+   * Reads the pick into base64 the backend will accept.
+   *
+   * Both checks happen BEFORE the FileReader runs: encoding a 20 MB
+   * video to base64 on a phone freezes the composer for seconds and then
+   * fails anyway, and "не підтримується" is a far better answer than a
+   * frozen keyboard.
+   */
+  function handlePick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Cleared immediately so picking the SAME file twice still fires
+    // `change` — without this, removing an attachment and re-choosing it
+    // silently does nothing.
+    event.target.value = '';
+    if (!file) return;
+
+    setAttachError(null);
+    if (!ACCEPTED.includes(file.type)) {
+      setAttachError(
+        file.type === 'image/heic' || file.name.toLowerCase().endsWith('.heic')
+          ? 'HEIC не підтримується. В iPhone: Налаштування → Камера → Формати → «Найсумісніший».'
+          : 'Можна лише фото (JPG, PNG, GIF, WEBP) або PDF.',
+      );
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      setAttachError(`Файл завеликий — ${Math.round(file.size / 1_000_000)} МБ. Максимум 3,5 МБ.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => setAttachError('Не вдалося прочитати файл.');
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      setAttachment({ mimeType: file.type, data: dataUrl.slice(dataUrl.indexOf(',') + 1), name: file.name });
+    };
+    reader.readAsDataURL(file);
+  }
+
   async function submit(text: string) {
     const trimmed = text.trim();
     if (trimmed.length === 0 || ask.isPending) return;
 
     setQuestion('');
+    const sent = attachment;
+    setAttachment(null);
+    setAttachError(null);
     const index = turns.length;
-    setTurns((prev) => [...prev, { question: trimmed, answer: null, usedTools: [], files: [], error: null }]);
+    setTurns((prev) => [...prev, { question: trimmed, attachmentName: sent?.name ?? null, answer: null, usedTools: [], files: [], error: null }]);
 
     /*
      * Only turns that actually completed go back as context — a bubble
@@ -103,7 +165,13 @@ export default function SourcingAppAssistantPage() {
       ]);
 
     try {
-      const reply = await ask.mutateAsync({ question: trimmed, history });
+      const reply = await ask.mutateAsync({
+        question: trimmed,
+        history,
+        // Only this turn's file travels — see AskAssistantDto's own note
+        // on why an image is never replayed with history.
+        attachments: sent ? [{ mimeType: sent.mimeType, data: sent.data }] : undefined,
+      });
       setTurns((prev) => prev.map((t, i) => (i === index ? { ...t, answer: reply.answer, usedTools: reply.usedTools, files: reply.files ?? [] } : t)));
       getTelegramWebApp()?.HapticFeedback.notificationOccurred('success');
     } catch (err) {
@@ -157,6 +225,12 @@ export default function SourcingAppAssistantPage() {
               >
                 {turn.question}
               </p>
+              {turn.attachmentName && (
+                <p className="sa-footnote mt-1 flex items-center gap-1 opacity-80">
+                  <Paperclip className="h-3 w-3 shrink-0" strokeWidth={ICON_STROKE} aria-hidden />
+                  <span className="truncate">{turn.attachmentName}</span>
+                </p>
+              )}
             </div>
 
             <div className="flex justify-start">
@@ -222,7 +296,47 @@ export default function SourcingAppAssistantPage() {
         <div ref={bottomRef} />
       </div>
 
-      <div className="sa-material sa-hairline-top sticky bottom-0 flex items-end gap-2 p-2">
+      <div className="sa-material sa-hairline-top sticky bottom-0 p-2">
+        {attachError && (
+          <p className="sa-footnote mb-1.5 px-1" style={{ color: 'var(--tg-destructive, #e5484d)' }} role="alert">
+            {attachError}
+          </p>
+        )}
+        {attachment && (
+          <div className="mb-1.5 flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--sa-fill-strong)' }}>
+            <Paperclip className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-hint)' }} aria-hidden />
+            <span className="sa-subhead min-w-0 flex-1 truncate" style={{ color: 'var(--sa-ink)' }}>
+              {attachment.name}
+            </span>
+            <button
+              type="button"
+              className="sa-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+              onClick={() => setAttachment(null)}
+              aria-label="Прибрати файл"
+            >
+              <X className="h-4 w-4" strokeWidth={ICON_STROKE} style={{ color: 'var(--tg-hint)' }} aria-hidden />
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+          className="hidden"
+          onChange={handlePick}
+        />
+        {/* Same 36px round target as the send button, so the composer reads as one row of controls. */}
+        <button
+          type="button"
+          className="sa-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-35"
+          style={{ background: 'var(--sa-fill-strong)', color: 'var(--tg-hint)' }}
+          disabled={ask.isPending}
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Додати фото або PDF"
+        >
+          <Paperclip className="h-[18px] w-[18px]" strokeWidth={ICON_STROKE} aria-hidden />
+        </button>
         <label className="flex-1">
           <span className="sr-only">Питання до помічника</span>
           <textarea
@@ -257,6 +371,7 @@ export default function SourcingAppAssistantPage() {
         >
           <ArrowUp className="h-[19px] w-[19px]" strokeWidth={2.5} aria-hidden />
         </button>
+        </div>
       </div>
     </div>
   );

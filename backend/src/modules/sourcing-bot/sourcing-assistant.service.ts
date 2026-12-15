@@ -421,7 +421,7 @@ export class SourcingAssistantService {
    * article numbers, and it reads a German part name as a brand. Everything
    * here was observed in the real data rather than assumed.
    */
-  private systemPrompt(companyContext: string | null, availableTools: string[]): string {
+  private systemPrompt(companyContext: string | null, availableTools: string[], hasAttachment = false): string {
     const has = (name: string) => availableTools.includes(name);
     const canSeeOrders = has('listOrders');
     const canSeeMoney = has('getOrderMoney');
@@ -468,6 +468,16 @@ export class SourcingAssistantService {
             '- Не підсумовуй дефіцит по різних замовленнях як загальну потребу: одна й та сама деталь може бути потрібна кільком, і склад один на всіх.',
           ]
         : []),
+      ...(hasAttachment
+        ? [
+            '',
+            'До цього питання додано файл:',
+            '- Опиши, що бачиш, і звʼяжи це з каталогом: знайди схожу позицію через searchProducts за формою, розміром чи написаним на деталі номером.',
+            '- Якщо на фото видно артикул — шукай за ним у першу чергу, це найнадійніше.',
+            '- Не стверджуй, що це конкретна позиція, якщо не впевнений. Краще назви кілька схожих і скажи, чим вони різняться.',
+            '- Розміри на фото оцінювати НЕ намагайся: без масштабу це вгадування, а в каталозі позиції відрізняються саме розміром.',
+          ]
+        : []),
       ...(canSeeMoney
         ? [
             '',
@@ -494,6 +504,13 @@ export class SourcingAssistantService {
     identity: ResolvedSourcingIdentity,
     question: string,
     history: Array<{ role: 'user' | 'assistant'; text: string }> = [],
+    /**
+     * Files sent with THIS question (2026-12-15). Deliberately not part
+     * of `history`: replaying an image on every subsequent turn would
+     * multiply its cost by the length of the thread, for a picture the
+     * model has already described in words it can re-read.
+     */
+    attachments: Array<{ mimeType: string; data: string }> = [],
   ): Promise<AssistantReply> {
     const trimmed = question.trim();
     if (trimmed.length === 0) throw new CodedBadRequestException('ASSISTANT_EMPTY_QUESTION', 'Питання порожнє.');
@@ -520,9 +537,17 @@ export class SourcingAssistantService {
       .map((turn) => ({ role: turn.role === 'assistant' ? ('model' as const) : ('user' as const), parts: [{ text: turn.text }] }));
 
     const messages: AiMessage[] = [
-      { role: 'user', parts: [{ text: this.systemPrompt(companyContext, declarations.map((d) => d.name)) }] },
+      { role: 'user', parts: [{ text: this.systemPrompt(companyContext, declarations.map((d) => d.name), attachments.length > 0) }] },
       ...priorTurns,
-      { role: 'user', parts: [{ text: trimmed }] },
+      {
+        role: 'user',
+        /*
+         * Attachment first, question second. Both Anthropic and Google
+         * document better results when the image precedes the text that
+         * refers to it, and it costs nothing to honour.
+         */
+        parts: [...attachments.map((file) => ({ inlineData: { mimeType: file.mimeType, data: file.data } })), { text: trimmed }],
+      },
     ];
 
     const usedTools: string[] = [];

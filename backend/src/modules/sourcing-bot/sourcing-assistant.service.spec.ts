@@ -617,3 +617,77 @@ describe('SourcingAssistantService — files come back as attachments', () => {
     expect(toolResultSeenByModel()).toMatchObject({ note: 'немає файлів' });
   });
 });
+
+/**
+ * An attached photo or PDF (2026-12-15 — "фото пдф креслення і тд він не
+ * вміє"). `ClaudeAdapter` already knew how to split an image block from a
+ * document block; what was missing was any way for a file to reach it.
+ */
+describe('SourcingAssistantService — a question with a file attached', () => {
+  let adapter: any;
+  let sourcingAppService: any;
+  let service: SourcingAssistantService;
+
+  const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
+  const photo = { mimeType: 'image/jpeg', data: 'BASE64BYTES' };
+
+  /** The turn carrying the user's question, which is the last message on the first call. */
+  const sentTurn = () => {
+    const messages = adapter.generateContent.mock.calls[0][0];
+    return messages[messages.length - 1];
+  };
+
+  beforeEach(() => {
+    adapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Схоже на опорний ролик.' }] } }) };
+    sourcingAppService = {
+      resolveAiAdapter: jest.fn().mockResolvedValue({ adapter, apiKey: 'k', contextText: '' }),
+      search: jest.fn(),
+      getProductDetail: jest.fn(),
+      getAssemblies: jest.fn(),
+      getAssemblyProducts: jest.fn(),
+      getSuppliers: jest.fn(),
+      getStatusOverview: jest.fn(),
+    };
+    service = new SourcingAssistantService(sourcingAppService, {} as any, {} as any);
+  });
+
+  it('sends the file as inline data beside the question', async () => {
+    await service.ask(identity, 'Що це за деталь?', [], [photo]);
+
+    expect(sentTurn().parts).toEqual([{ inlineData: { mimeType: 'image/jpeg', data: 'BASE64BYTES' } }, { text: 'Що це за деталь?' }]);
+  });
+
+  /* Both vendors document better results when the image precedes the text that refers to it. */
+  it('puts the file before the text, not after', async () => {
+    await service.ask(identity, 'Що це?', [], [photo]);
+
+    expect(sentTurn().parts[0].inlineData).toBeDefined();
+    expect(sentTurn().parts[1].text).toBe('Що це?');
+  });
+
+  it('tells the model how to treat a picture only when one is actually attached', async () => {
+    await service.ask(identity, 'Що це?', [], [photo]);
+    expect(adapter.generateContent.mock.calls[0][0][0].parts[0].text).toContain('До цього питання додано файл');
+
+    adapter.generateContent.mockClear();
+    await service.ask(identity, 'Скільки на складі?');
+    expect(adapter.generateContent.mock.calls[0][0][0].parts[0].text).not.toContain('До цього питання додано файл');
+  });
+
+  it('sends a plain text turn when nothing is attached', async () => {
+    await service.ask(identity, 'Скільки на складі?');
+    expect(sentTurn().parts).toEqual([{ text: 'Скільки на складі?' }]);
+  });
+
+  /*
+   * History carries text only. Replaying the image on every later turn
+   * would multiply its cost by the length of the thread, for a picture
+   * the model already described in words it can re-read.
+   */
+  it('does not resend the picture with the earlier turns', async () => {
+    await service.ask(identity, 'А розміри?', [{ role: 'user', text: 'Що це?' }, { role: 'assistant', text: 'Опорний ролик.' }]);
+
+    const everythingSent = JSON.stringify(adapter.generateContent.mock.calls[0][0]);
+    expect(everythingSent).not.toContain('inlineData');
+  });
+});

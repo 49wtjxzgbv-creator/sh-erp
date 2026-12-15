@@ -284,6 +284,18 @@ export function useUpsertNote() {
  * there is no `onSuccess` invalidation here — the assistant is read-only
  * and changes nothing the other screens show).
  */
+/**
+ * A photo or PDF sent with one question (2026-12-15). Base64 without the
+ * `data:` prefix — the backend's `AssistantAttachmentDto` rejects
+ * anything else, and matching that here keeps the failure in the browser
+ * where it can be explained.
+ */
+export interface AssistantAttachment {
+  mimeType: string;
+  data: string;
+  name?: string;
+}
+
 export interface AssistantHistoryTurn {
   role: 'user' | 'assistant';
   text: string;
@@ -299,8 +311,8 @@ export function useAskAssistant() {
      * never read the previous one. The screen now sends its own tail —
      * the backend keeps no session, see AskAssistantDto's comment.
      */
-    mutationFn: ({ question, history }: { question: string; history: AssistantHistoryTurn[] }) =>
-      sourcingAppClient.post<AssistantReply>('assistant/ask', { question, history }),
+    mutationFn: ({ question, history, attachments }: { question: string; history: AssistantHistoryTurn[]; attachments?: AssistantAttachment[] }) =>
+      sourcingAppClient.post<AssistantReply>('assistant/ask', { question, history, attachments }),
   });
 }
 
