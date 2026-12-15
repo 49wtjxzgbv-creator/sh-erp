@@ -2,12 +2,15 @@
 
 import { use } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSourcingOrder } from '../../use-sourcing-app';
 import { Section, Row } from '../../inset-list';
 import { EmptyState } from '../../empty-state';
 import { Thumb } from '../../thumb';
 import { OrdersIcon, AssemblyIcon } from '../../icons';
+import { useTelegramBackButton } from '../../use-telegram-back-button';
+import { useScreenTitle } from '../../screen-title';
 
 /**
  * One order's lines (2026-12-15 — "список позицій які в цьому замовленні
@@ -21,7 +24,20 @@ import { OrdersIcon, AssemblyIcon } from '../../icons';
  */
 export default function OrderItemsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const router = useRouter();
   const { data, isLoading } = useSourcingOrder(id);
+
+  /*
+   * Telegram's own arrow, top-left, outside the page (2026-12-15 — "коли
+   * ми відкриваємо замовлення нема стрілки повернутися назад").
+   *
+   * Every other drill-down here already did this; this screen shipped
+   * without it, and because the hook also HIDES the arrow on unmount,
+   * its absence was felt one level deeper too: open a spec from an order,
+   * come back, and the arrow was gone.
+   */
+  useTelegramBackButton(() => router.back());
+  useScreenTitle(data?.number);
 
   if (isLoading) {
     return (

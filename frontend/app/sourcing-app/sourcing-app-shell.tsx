@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Script from 'next/script';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { getTelegramWebApp, isLargeScreenDevice } from './telegram-webapp';
 import { useTelegramTheme } from './use-telegram-theme';
 import { useTelegramSafeArea } from './use-telegram-safe-area';
@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Logo } from '@/components/domain/shell/logo';
 import { BottomTabBar } from './bottom-tab-bar';
 import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
+import { useSwipeBack } from './use-swipe-back';
 
 /**
  * Root shell for the whole Mini App (2026-11-10 — "веб версію як
@@ -136,6 +137,21 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
   const [sdkReady, setSdkReady] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
+
+  /*
+   * Swipe-back from the left edge (2026-12-15), enabled only where there
+   * IS a parent to return to.
+   *
+   * A drill-down is any route deeper than a tab root: `/sourcing-app`,
+   * `/sourcing-app/orders` and the rest are roots; `/sourcing-app/orders/<id>`
+   * is not. Derived from the path rather than from history length, which
+   * counts every filter change as a step and would offer to "go back" to
+   * the same screen with a different chip selected.
+   */
+  const isDrillDown = pathname.replace(/\/+$/, '').split('/').filter(Boolean).length > 2;
+  useSwipeBack(useCallback(() => router.back(), [router]), isDrillDown);
+
   /*
    * The scroll container is held in STATE, not a ref (fixed 2026-12-08,
    * caught by scrolling the running app and seeing the compact title never
