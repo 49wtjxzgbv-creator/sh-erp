@@ -117,6 +117,25 @@ describe('MorningAuditService', () => {
       expect(result.orders[0].verdict).toBe('on-track');
     });
 
+    /*
+     * The opposite failure, found 2026-12-15 on the live order book while
+     * building the assistant's shortage tool: part 293022 sits on
+     * ЗАМ-2026-0005, expected 20.11, still ORDERED, 0 of 90 received.
+     * Because that date is earlier than the order's deadline, "covered"
+     * came out true and this report quietly cleared an order whose part
+     * was a month late — the precise situation it exists to raise.
+     */
+    it('does not clear an order on a delivery date that has already come and gone', async () => {
+      orderDue(new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString());
+      tx.purchaseOrderItem.findFirst.mockResolvedValue({
+        purchaseOrder: { expectedDeliveryDate: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000) },
+      });
+
+      const result = await service.analyse(COMPANY);
+
+      expect(result.orders[0].verdict).toBe('blocked');
+    });
+
     /**
      * Calibrated against the live order book: a first pass marked all six
      * open orders red, because this shop buys per order and "short with

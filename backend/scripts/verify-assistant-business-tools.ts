@@ -16,11 +16,24 @@
 import { NestFactory } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../src/prisma/prisma.module';
-import { SourcingBotModule } from '../src/modules/sourcing-bot/sourcing-bot.module';
 import { AssistantBusinessToolsService } from '../src/modules/sourcing-bot/assistant-business-tools.service';
 import { ResolvedSourcingIdentity } from '../src/modules/sourcing-bot/sourcing-identity.service';
 
-@Module({ imports: [PrismaModule, SourcingBotModule] })
+/*
+ * Provides the tools service DIRECTLY rather than importing
+ * `SourcingBotModule`.
+ *
+ * The first run of this script did import the module, and the log ended
+ * with "getUpdates failed: 409" — `SourcingBotService.onModuleInit`
+ * starts the Telegram long-polling loop, so this script briefly became a
+ * SECOND poller competing with the live bot for the same updates.
+ * Telegram allows one, and the loser gets a 409. Nothing broke, but a
+ * read-only verification has no business touching the bot at all.
+ *
+ * `AssistantBusinessToolsService` needs nothing but Prisma, so it can be
+ * listed on its own and the rest of the bot stays asleep.
+ */
+@Module({ imports: [PrismaModule], providers: [AssistantBusinessToolsService] })
 class VerifyModule {}
 
 /** Every key the tools can ask for, so this run exercises them all; the permission gate itself is covered by the spec. */

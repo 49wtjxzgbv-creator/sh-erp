@@ -234,6 +234,38 @@ describe('AssistantBusinessToolsService', () => {
       expect(result.shortages[0]).toMatchObject({ incoming: '2027-02-01', coveredInTime: true });
     });
 
+    /*
+     * The real case this caught (2026-12-15, live order book): part
+     * 293022 on ЗАМ-2026-0005 — expected 20.11, still ORDERED, 0 of 90
+     * received. Comparing that stale date with the 02.12 deadline said
+     * "covered in time" about a delivery 25 days late with nothing in
+     * the building.
+     */
+    it('refuses to call a part covered by a delivery date that has already passed', async () => {
+      const deadline = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const alreadyPassed = new Date(Date.now() - 25 * 24 * 60 * 60 * 1000);
+      tx.customerOrder.findMany.mockResolvedValue(openOrder(deadline));
+      tx.product.findMany.mockResolvedValue([{ id: 'p1', article: '293022', name: 'Verlängerung', nameUk: null, qty: '0' }]);
+      tx.purchaseOrderItem.findFirst.mockResolvedValue({ purchaseOrder: { expectedDeliveryDate: alreadyPassed } });
+
+      const result: any = await service.getOrderShortages(identityWith('customer-orders:read'), { order: '442324' });
+
+      expect(result.shortages[0].coveredInTime).toBe(false);
+      expect(result.shortages[0].incomingOverdue).toBe(true);
+    });
+
+    it('marks a still-future delivery as not overdue', async () => {
+      const deadline = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+      const soon = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+      tx.customerOrder.findMany.mockResolvedValue(openOrder(deadline));
+      tx.product.findMany.mockResolvedValue([{ id: 'p1', article: '263853', name: 'Tragrolle', nameUk: null, qty: '0' }]);
+      tx.purchaseOrderItem.findFirst.mockResolvedValue({ purchaseOrder: { expectedDeliveryDate: soon } });
+
+      const result: any = await service.getOrderShortages(identityWith('customer-orders:read'), { order: '442324' });
+
+      expect(result.shortages[0]).toMatchObject({ incomingOverdue: false, coveredInTime: true });
+    });
+
     it('does not call a shortage covered when the delivery lands after the deadline', async () => {
       tx.customerOrder.findMany.mockResolvedValue(openOrder(new Date('2027-01-01')));
       tx.product.findMany.mockResolvedValue([{ id: 'p1', article: '263853', name: 'Tragrolle', nameUk: null, qty: '0' }]);

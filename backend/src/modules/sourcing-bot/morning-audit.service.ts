@@ -236,10 +236,21 @@ export class MorningAuditService {
        * is the other. Anything further out is listed as a quiet one-liner.
        */
       const horizon = URGENT_HORIZON_DAYS + (medianProductionDays ?? 0);
-      // A shortage already covered by a purchase order arriving before the
-      // deadline is not a problem at all — flagging it anyway would mean
-      // the report never clears an order once a part dipped below need.
-      const covered = incomingDate !== null && incomingDate.getTime() <= order.deadline.getTime();
+      /*
+       * A shortage already covered by a purchase order arriving before the
+       * deadline is not a problem at all — flagging it anyway would mean
+       * the report never clears an order once a part dipped below need.
+       *
+       * But the date has to still be AHEAD of us (fixed 2026-12-15, found
+       * while checking the assistant's shortage tool against the live
+       * order book). Part 293022 is on ЗАМ-2026-0005: expected 20.11,
+       * still ORDERED, 0 of 90 received. Comparing that stale date
+       * against the 02.12 deadline said "covered", so this report has
+       * been quietly clearing orders whose parts are a month late — the
+       * exact case it exists to shout about.
+       */
+      const incomingStillAhead = incomingDate !== null && incomingDate.getTime() >= Date.now();
+      const covered = incomingStillAhead && incomingDate!.getTime() <= order.deadline.getTime();
 
       let verdict: OrderRisk['verdict'] = 'on-track';
       if (daysLeft < 0) verdict = 'overdue';

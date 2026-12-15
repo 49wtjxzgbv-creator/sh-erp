@@ -207,6 +207,22 @@ export class AssistantBusinessToolsService {
       const shortages = [];
       for (const row of short) {
         const incoming = await this.earliestIncoming(tx, row.product.id);
+        /*
+         * A date alone does not mean the part is coming.
+         *
+         * Found on the live order book (2026-12-15): part 293022 sits on
+         * ЗАМ-2026-0005, which was expected 20.11, is still ORDERED, and
+         * has received 0 of 90. The first version of this compared that
+         * date against the deadline (02.12), found it earlier, and
+         * reported "covered in time" — about a delivery already 25 days
+         * late with nothing in the building. That is worse than saying
+         * nothing: it tells someone to stop worrying about the exact part
+         * holding the order up.
+         *
+         * So coverage now requires the date to still be AHEAD of us, and
+         * a date behind us is reported for what it is — overdue.
+         */
+        const overdue = incoming !== null && incoming.getTime() < Date.now();
         shortages.push({
           article: row.product.article,
           name: row.product.nameUk || row.product.name,
@@ -214,7 +230,8 @@ export class AssistantBusinessToolsService {
           inStock: round3(row.inStock),
           missing: round3(row.needed - row.inStock),
           incoming: isoDate(incoming),
-          coveredInTime: incoming !== null && order.deadline !== null && incoming.getTime() <= order.deadline.getTime(),
+          incomingOverdue: overdue,
+          coveredInTime: incoming !== null && !overdue && order.deadline !== null && incoming.getTime() <= order.deadline.getTime(),
         });
       }
 
