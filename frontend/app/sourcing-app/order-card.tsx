@@ -22,6 +22,13 @@ import type { SourcingOrderRow } from './sourcing-app-client';
  * a line and said nothing.
  */
 export function OrderCard({ order }: { order: SourcingOrderRow }) {
+  /*
+   * Every optional field is read with a LOOSE null check, so a payload
+   * that simply lacks it renders as «—» rather than as "undefined%".
+   * That is not hypothetical: the frontend ships without downtime while
+   * the backend needs a restart, so for the minutes between the two this
+   * card can be handed an older response than the one it was written for.
+   */
   const date = order.shipDate ? parseIsoDate(order.shipDate) : null;
   const overdue = date !== null && !order.shipped && date.getTime() < startOfToday();
 
@@ -56,7 +63,7 @@ export function OrderCard({ order }: { order: SourcingOrderRow }) {
         <div className="flex items-center gap-2">
           <ProgressBar value={order.percentComplete} />
           <span className="sa-num w-10 shrink-0 text-right text-[13px] font-semibold tabular-nums" style={{ color: 'var(--tg-hint)' }}>
-            {order.percentComplete === null ? '—' : `${order.percentComplete}%`}
+            {order.percentComplete == null ? '—' : `${order.percentComplete}%`}
           </span>
         </div>
 
@@ -122,10 +129,11 @@ function ProgressBar({ value }: { value: number | null }) {
 }
 
 function statusLine(order: SourcingOrderRow, overdue: boolean): string {
-  if (!order.shipDate) return `${order.itemCount} поз. · дата не вказана`;
-  if (order.shipped) return `${order.itemCount} поз. · відвантажено`;
-  if (overdue) return `${order.itemCount} поз. · строк минув`;
-  return `${order.itemCount} поз. · за планом`;
+  const count = order.itemCount == null ? '' : `${order.itemCount} поз. · `;
+  if (!order.shipDate) return `${count}дата не вказана`;
+  if (order.shipped) return `${count}відвантажено`;
+  if (overdue) return `${count}строк минув`;
+  return `${count}за планом`;
 }
 
 const MONTHS_SHORT = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
@@ -142,7 +150,7 @@ function startOfToday(): number {
 }
 
 function priceLabel(salePrice: number | null): string {
-  if (salePrice === null) return '—';
+  if (salePrice == null) return '—';
   // No decimals: these run to six figures, and "285 746 €" is read at a
   // glance where "285 745,54 €" has to be parsed.
   return `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(salePrice)} €`;
