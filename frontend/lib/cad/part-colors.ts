@@ -81,3 +81,24 @@ export function assignPartHues(parts: PartForColoring[]): number[][] {
     return Array.from({ length: part.meshCount }, () => nextHue());
   });
 }
+
+/**
+ * Saturation and lightness every tinted part is painted at — only the hue
+ * varies between parts. Shared (2026-12-15 — "щоб на сайті 3д моделі
+ * виробів також були кольорові як і в вебзастосунку телеграм") so the
+ * Mini App explorer and the main ERP's `Step3DViewer` paint the same
+ * model identically: same part order in, same hue sequence out, same
+ * tone. A part the user learned to recognize by colour in Telegram has
+ * to be that colour on the site too, otherwise the colour stops being
+ * information and becomes decoration.
+ *
+ * Kept well off full saturation on purpose: the point is to find the seam
+ * between two parts, not to turn a machine into a toy, and the picked part
+ * has to stay obvious — the explorer's HIGHLIGHT_COLOR is a fully
+ * saturated blue with emissive on top, which only reads as "selected" if
+ * nothing else in the scene shouts as loudly. These also sit under the
+ * viewers' tone mapping and ambient reflection, where fully saturated
+ * hues read as toy plastic rather than painted or anodized metal.
+ */
+export const PART_SATURATION = 0.42;
+export const PART_LIGHTNESS = 0.56;

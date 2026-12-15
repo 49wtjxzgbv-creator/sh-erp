@@ -12,6 +12,7 @@ import { ChevronDown, ChevronRight, ChevronUp, Check, AlertTriangle, Plus, Loade
 import type { OcctReadResult } from 'occt-import-js';
 import type { StepParseRequest, StepParseResponse } from './step-parser.worker';
 import { cn } from '@/lib/utils';
+import { tintPartsIfFlat } from '@/lib/cad/tint-parts';
 import { ArViewButton } from './ar-view-button';
 
 /**
@@ -314,6 +315,7 @@ export function Step3DViewer({ url, glbUrl, arGlbUrl, bomArticles, onAddToBom, o
         if (cancelled) return;
 
         const builtTree = buildTree(group);
+        tintPartsIfFlat(group);
         setTree(builtTree);
 
         const api = mountScene(container, group, (id, instanceId) => {

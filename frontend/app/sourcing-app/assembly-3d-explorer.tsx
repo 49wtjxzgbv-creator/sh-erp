@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getTelegramWebApp } from './telegram-webapp';
-import { describeCadName, identifiesAPart } from './cad-part-name';
-import { assignPartHues, shouldTintParts } from './part-colors';
+import { describeCadName, identifiesAPart } from '@/lib/cad/cad-part-name';
+import { assignPartHues, shouldTintParts, PART_SATURATION, PART_LIGHTNESS } from '@/lib/cad/part-colors';
 import { MIN_EXTENT, cameraFraming, explodeTravel } from './model-framing';
 import { useMatchModelParts } from './use-sourcing-app';
 import { PriceChips } from './price-chips';
@@ -109,19 +109,6 @@ const MAX_NEIGHBOUR_OUTLINES = 40;
 
 /** Edges sharper than this (degrees) are drawn. Low enough to catch a bolt's silhouette, high enough not to draw every triangle of a curved surface. */
 const OUTLINE_ANGLE = 32;
-
-/**
- * Saturation and lightness every part shares, so only HUE separates them
- * (see part-colors.ts for how hues are handed out).
- *
- * Kept well off full saturation on purpose: the point is to find the seam
- * between two parts, not to turn a machine into a toy, and the picked part
- * has to stay obvious — HIGHLIGHT_COLOR is a fully saturated blue with
- * emissive on top, which only reads as "selected" if nothing else in the
- * scene shouts as loudly.
- */
-const PART_SATURATION = 0.42;
-const PART_LIGHTNESS = 0.56;
 
 interface ScenePart {
   /** The raw CAD node name — the grouping key, since one name covers every instance of that part. */
