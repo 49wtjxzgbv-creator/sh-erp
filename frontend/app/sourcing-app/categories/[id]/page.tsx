@@ -33,6 +33,15 @@ export default function CategoryProductsPage() {
   // its own URL (?mode=...), so a real back-navigation lands on whichever
   // tab was actually active, not always the default one.
   useTelegramBackButton(() => router.back());
+  /*
+   * Each sheet takes the back arrow while it is open (2026-12-15). The
+   * screen below stays mounted, so without this the arrow ran the
+   * screen's own navigation and left the route with the sheet still
+   * notionally open. `useTelegramBackButton` keeps a stack; the
+   * innermost claimant wins.
+   */
+  useTelegramBackButton(() => setSelectedProductId(null), selectedProductId !== null);
+  useTelegramBackButton(() => setSelectedCandidateId(null), selectedCandidateId !== null);
 
   // The category's real name in the nav bar (2026-12-08). Read from the
   // already-cached categories list rather than a new request — this screen

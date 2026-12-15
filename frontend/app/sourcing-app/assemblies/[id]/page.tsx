@@ -40,6 +40,22 @@ export default function AssemblyProductsPage() {
   // на головне" (2026-11-10) — see categories/[id]/page.tsx's own comment.
   useTelegramBackButton(() => router.back());
 
+  /*
+   * Each overlay takes the arrow while it is open (2026-12-15 —
+   * "натискаємо показати у виробі і хочемо повернутись то воно повертає
+   * на список всіх виробів"). The screen below stays mounted the whole
+   * time, so without these the arrow still ran its `router.back()` and
+   * left the route instead of closing what was on top. The hook keeps a
+   * stack; the innermost claimant wins.
+   */
+  useTelegramBackButton(() => {
+    setShowAssembly3d(false);
+    setFocusProductId(null);
+  }, showAssembly3d);
+  useTelegramBackButton(() => setShowAssemblyPhoto(false), showAssemblyPhoto);
+  useTelegramBackButton(() => setSelectedProductId(null), selectedProductId !== null);
+  useTelegramBackButton(() => setSelectedCandidateId(null), selectedCandidateId !== null);
+
   const { data: assembly } = useAssembly(params.id);
   const { data, isLoading } = useAssemblyProducts(params.id, search, page, filter);
   const { translateAll, progress } = useBulkTranslate();

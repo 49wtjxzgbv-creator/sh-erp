@@ -13,6 +13,7 @@ import { Logo } from '@/components/domain/shell/logo';
 import { BottomTabBar } from './bottom-tab-bar';
 import { ScreenTitleProvider, useCurrentScreenTitle } from './screen-title';
 import { useSwipeBack } from './use-swipe-back';
+import { pressBack } from './use-telegram-back-button';
 
 /**
  * Root shell for the whole Mini App (2026-11-10 — "веб версію як
@@ -169,7 +170,16 @@ export function SourcingAppShell({ children }: { children: React.ReactNode }) {
    * the same screen with a different chip selected.
    */
   const isDrillDown = pathname.replace(/\/+$/, '').split('/').filter(Boolean).length > 2;
-  useSwipeBack(useCallback(() => router.back(), [router]), isDrillDown);
+  useSwipeBack(
+    useCallback(() => {
+      // Through the same stack the arrow uses, so a swipe over an open
+      // overlay closes it rather than leaving the route — the bug this
+      // whole arrangement exists to prevent. `router.back()` only when
+      // nothing has claimed the arrow at all.
+      if (!pressBack()) router.back();
+    }, [router]),
+    isDrillDown,
+  );
 
   /*
    * The scroll container is held in STATE, not a ref (fixed 2026-12-08,

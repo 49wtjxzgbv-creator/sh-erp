@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useStatusOverview } from './use-sourcing-app';
 import { StatusPill, STATUS_HUE } from './status-pill';
+import { useTelegramBackButton } from './use-telegram-back-button';
 import { CandidateSheet } from './candidate-sheet';
 import { Section, Row } from './inset-list';
 import { EmptyState } from './empty-state';
@@ -39,6 +40,14 @@ const STATUS_LABELS: Record<OutreachStatus, string> = {
 export function StatusOverviewPanel() {
   const { data, isLoading } = useStatusOverview();
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
+  /*
+   * Each sheet takes the back arrow while it is open (2026-12-15). The
+   * screen below stays mounted, so without this the arrow ran the
+   * screen's own navigation and left the route with the sheet still
+   * notionally open. `useTelegramBackButton` keeps a stack; the
+   * innermost claimant wins.
+   */
+  useTelegramBackButton(() => setSelectedCandidateId(null), selectedCandidateId !== null);
 
   const byCategory = useMemo(() => {
     const map = new Map<string, StatusItem[]>();

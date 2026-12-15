@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearch, useBulkTranslate, type ProductFilter } from '../use-sourcing-app';
 import { ProductRow } from '../product-row';
+import { useTelegramBackButton } from '../use-telegram-back-button';
 import { ProductSheet } from '../product-sheet';
 import { CandidateSheet } from '../candidate-sheet';
 import { ProductFilterChips } from '../product-filter-chips';
@@ -19,6 +20,15 @@ export default function SourcingAppSearchPage() {
   const [filter, setFilter] = useState<ProductFilter>(undefined);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
+  /*
+   * Each sheet takes the back arrow while it is open (2026-12-15). The
+   * screen below stays mounted, so without this the arrow ran the
+   * screen's own navigation and left the route with the sheet still
+   * notionally open. `useTelegramBackButton` keeps a stack; the
+   * innermost claimant wins.
+   */
+  useTelegramBackButton(() => setSelectedProductId(null), selectedProductId !== null);
+  useTelegramBackButton(() => setSelectedCandidateId(null), selectedCandidateId !== null);
 
   useEffect(() => {
     const timeout = setTimeout(() => setDebounced(query), 300);

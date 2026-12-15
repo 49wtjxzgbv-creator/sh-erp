@@ -16,6 +16,7 @@ import { EmptyState } from '../empty-state';
 import { Pager } from '../pager';
 import { ICON_STROKE, SupplierIcon } from '../icons';
 import { StatusOverviewPanel } from '../status-overview-panel';
+import { useTelegramBackButton } from '../use-telegram-back-button';
 
 /** 'status' joined on 2026-12-15 — «Статус» left the tab bar, and this is the screen its question already belonged to. */
 type Tab = 'real' | 'candidates' | 'status';
@@ -28,6 +29,18 @@ export default function SuppliersPage() {
   const [showAddCandidate, setShowAddCandidate] = useState(false);
   const [selectedSupplierId, setSelectedSupplierId] = useState<string | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+
+  /*
+   * Each sheet takes the back arrow while it is open (2026-12-15). Four
+   * of them stack on this screen — a supplier opens a product, a product
+   * opens a candidate — and the arrow must unwind them one at a time
+   * rather than jumping to the tab root. `useTelegramBackButton` keeps a
+   * stack; the innermost claimant wins.
+   */
+  useTelegramBackButton(() => setSelectedProductId(null), selectedProductId !== null);
+  useTelegramBackButton(() => setSelectedCandidateId(null), selectedCandidateId !== null);
+  useTelegramBackButton(() => setSelectedSupplierId(null), selectedSupplierId !== null);
+  useTelegramBackButton(() => setShowAddCandidate(false), showAddCandidate);
 
   // Already past the shell's own SDK-readiness gate by the time any page
   // mounts (SourcingAppShell only renders `children` once the Telegram SDK
