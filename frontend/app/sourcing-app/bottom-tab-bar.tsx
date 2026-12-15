@@ -49,7 +49,26 @@ export function BottomTabBar() {
   }
 
   return (
-    <nav className="sa-material sa-hairline-top flex shrink-0 pb-[env(safe-area-inset-bottom)]">
+    <nav
+      className="sa-material sa-hairline-top flex shrink-0 pb-[env(safe-area-inset-bottom)]"
+      /*
+       * Horizontal breathing room, not just the safe-area inset
+       * (2026-12-15 — "на айфоні та айпаді заокруглені краї і бокові
+       * іконки трохи обрізаються").
+       *
+       * In PORTRAIT, `safe-area-inset-left/right` are 0 on an iPhone even
+       * though the display's bottom corners are rounded — the inset
+       * describes the notch and the home indicator, not the corner
+       * radius. So the first and last tabs sat flush against a curve that
+       * eats their outer edge. `max()` keeps the real inset when there IS
+       * one (landscape, where it is large) and otherwise guarantees a
+       * fixed gutter the curve cannot reach into.
+       */
+      style={{
+        paddingLeft: 'max(env(safe-area-inset-left), 10px)',
+        paddingRight: 'max(env(safe-area-inset-right), 10px)',
+      }}
+    >
       {TABS.map((tab) => {
         const active = tab.href === '/sourcing-app' ? pathname === tab.href : pathname.startsWith(tab.href);
         const Icon = tab.icon;
@@ -59,14 +78,19 @@ export function BottomTabBar() {
             href={tab.href}
             onClick={handleTap}
             aria-current={active ? 'page' : undefined}
-            className="sa-press flex flex-1 flex-col items-center gap-[3px] pb-1.5 pt-2 text-[10px] font-medium leading-tight"
+            // Taller and a size up (2026-12-15 — "зроби нижнє меню трохи
+            // більше"): 26px icons over 11px labels, with the row itself
+            // ~6px deeper. Still short of a native iOS tab bar, which has
+            // the whole screen to spend; this one shares its sheet with
+            // Telegram's own header.
+            className="sa-press flex flex-1 flex-col items-center gap-[3px] pb-2 pt-2.5 text-[11px] font-medium leading-tight"
             // Monochrome (2026-12-08 second pass): the selected tab reads
             // from ink + icon weight, not from a blue tint. A coloured tab
             // bar at the bottom of every screen is a permanent accent, and
             // a permanent accent stops being an accent.
             style={{ color: active ? 'var(--sa-ink)' : 'var(--tg-hint)', opacity: active ? 1 : 0.75 }}
           >
-            <Icon className="h-[23px] w-[23px]" strokeWidth={active ? 2.25 : ICON_STROKE} aria-hidden />
+            <Icon className="h-[26px] w-[26px]" strokeWidth={active ? 2.25 : ICON_STROKE} aria-hidden />
             <span className="max-w-full truncate px-0.5">{tab.label}</span>
           </Link>
         );
