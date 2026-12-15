@@ -60,10 +60,15 @@ const LARGE_TITLE_ROUTES = new Set([
  * Past this many pixels of scroll the large title has left the viewport, so
  * the compact one takes over. Tracks the large block's real height, which
  * grew when the greeting came back as its eyebrow (2026-12-08): ~56px
- * without a greeting, ~74 with one. 48 hands over just as the title starts
- * leaving, which is also when iOS does it.
+ * without a greeting, ~74 with one. 48 handed over just as the title
+ * started leaving, which is also when iOS does it.
+ *
+ * Re-tuned with the title (2026-12-15): at 28px the block is ~50px bare
+ * and ~68 with the greeting, so the old 48 would have held the large
+ * title on screen almost to the very last pixel before swapping — a late
+ * handover reads as a glitch, where an early one reads as intent.
  */
-const COLLAPSE_AT = 48;
+const COLLAPSE_AT = 42;
 
 /**
  * iOS's large-title bar, in two states.

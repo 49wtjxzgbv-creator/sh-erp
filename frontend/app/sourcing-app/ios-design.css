@@ -89,11 +89,25 @@
    The iOS text styles, by name, at their real sizes. Negative tracking on
    the big ones is what makes a large heading look set rather than scaled. */
 
+/*
+ * 28px, not iOS's own 34 (2026-12-15 — "щось ці заголовки стали занадто
+ * великими").
+ *
+ * 34 is right on a native screen, where the nav bar owns the top of a
+ * full display. This is a Telegram Mini App: Telegram's own header sits
+ * above it, a tab bar sits below, and the sheet itself is shorter than a
+ * phone screen — so the same number reads as shouting rather than as a
+ * heading. Compared at 34/30/28/26 against the longest title the app
+ * has («Замовлення», 10 letters, which at 34 ran nearly the full width);
+ * 28 keeps it unmistakably a large title without taking the screen over.
+ * The tracking is scaled with it — negative tracking tuned for 34 looks
+ * cramped once the glyphs are smaller.
+ */
 .sa-large-title {
-  font-size: 34px;
-  line-height: 40px;
+  font-size: 28px;
+  line-height: 34px;
   font-weight: 700;
-  letter-spacing: -0.42px;
+  letter-spacing: -0.34px;
   text-wrap: balance;
 }
 
