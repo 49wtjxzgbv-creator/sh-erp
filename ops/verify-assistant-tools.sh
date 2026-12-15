@@ -14,15 +14,20 @@
 #
 set -euo pipefail
 
-BACKEND_ENV=/etc/sh-erp/backend.env
-[ -r "$BACKEND_ENV" ] || { echo "ERROR: $BACKEND_ENV is not readable." >&2; exit 1; }
+# The BOT's env, not the backend's: these tools run inside the standalone
+# sourcing-bot process, and `SOURCING_BOT_COMPANY_ID` — which tells it
+# which of this installation's companies it serves — lives only here.
+# Pointing at backend.env instead fails with exactly that variable empty
+# (found on the first run, 2026-12-15).
+BOT_ENV=/etc/sh-erp/sourcing-bot.env
+[ -r "$BOT_ENV" ] || { echo "ERROR: $BOT_ENV is not readable." >&2; exit 1; }
 
 set -a
 # shellcheck disable=SC1090
-source "$BACKEND_ENV"
+source "$BOT_ENV"
 set +a
-: "${DATABASE_URL:?DATABASE_URL is empty in $BACKEND_ENV}"
-: "${SOURCING_BOT_COMPANY_ID:?SOURCING_BOT_COMPANY_ID is empty in $BACKEND_ENV}"
+: "${DATABASE_URL:?DATABASE_URL is empty in $BOT_ENV}"
+: "${SOURCING_BOT_COMPANY_ID:?SOURCING_BOT_COMPANY_ID is empty in $BOT_ENV}"
 
 cd "$(dirname "$0")/../backend"
 exec npx ts-node -r tsconfig-paths/register scripts/verify-assistant-business-tools.ts
