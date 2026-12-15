@@ -163,6 +163,61 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.orders[0].percentComplete).toBe(100);
     });
 
+    /*
+     * The list is "what ships next", so three things are deliberately
+     * absent from it (2026-12-15 — "там не має бути готових замовлень та
+     * замовлень з клієнтом тест").
+     */
+    it('asks the database for neither finished nor cancelled orders', async () => {
+      await service.getOrders(orderReader);
+
+      expect(tx.customerOrder.findMany.mock.calls[0][0].where.status).toEqual({ notIn: ['COMPLETED', 'CANCELLED'] });
+    });
+
+    it('excludes the scratch TEST client by exact match, so a real "Testa GmbH" is never hidden', async () => {
+      await service.getOrders(orderReader);
+
+      expect(tx.customerOrder.findMany.mock.calls[0][0].where.NOT).toEqual({ clientName: { equals: 'TEST', mode: 'insensitive' } });
+    });
+
+    it('puts the soonest shipment first and the undated last', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([
+        order({ id: 'late', orderNumber: 'C', plannedShipmentAt: new Date('2027-03-26') }),
+        order({ id: 'none', orderNumber: 'D', plannedShipmentAt: null }),
+        order({ id: 'soon', orderNumber: 'A', plannedShipmentAt: new Date('2026-12-30') }),
+        order({ id: 'mid', orderNumber: 'B', plannedShipmentAt: new Date('2027-02-19') }),
+      ]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders.map((o: any) => o.number)).toEqual(['A', 'B', 'C', 'D']);
+    });
+
+    /*
+     * Sorting on the EFFECTIVE date, not the planned one. 441835 was
+     * planned for 04.12 and actually shipped on the 15th — ordering by
+     * the plan would file it eleven days from where it belongs.
+     */
+    it('sorts a shipped order by when it shipped, not when it was planned', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([
+        order({ id: 'shipped-late', orderNumber: 'SHIPPED', plannedShipmentAt: new Date('2026-12-04') }),
+        order({ id: 'planned', orderNumber: 'PLANNED', plannedShipmentAt: new Date('2026-12-10') }),
+      ]);
+      tx.shipment.groupBy.mockResolvedValue([{ customerOrderId: 'shipped-late', _min: { shipDate: new Date('2026-12-20') } }]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders.map((o: any) => o.number)).toEqual(['PLANNED', 'SHIPPED']);
+    });
+
+    it('does not leak the internal sort key to the client', async () => {
+      tx.customerOrder.findMany.mockResolvedValue([order()]);
+
+      const result: any = await service.getOrders(orderReader);
+
+      expect(result.orders[0]).not.toHaveProperty('_sortAt');
+    });
+
     it('reports null, not zero, for an order with no lines at all', async () => {
       tx.customerOrder.findMany.mockResolvedValue([order({ items: [] })]);
 

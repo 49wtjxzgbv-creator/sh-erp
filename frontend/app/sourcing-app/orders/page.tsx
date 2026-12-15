@@ -4,20 +4,20 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api-client/types';
 import { useSourcingOrders } from '../use-sourcing-app';
-import { Section, Row } from '../inset-list';
+import { Section } from '../inset-list';
 import { EmptyState } from '../empty-state';
 import { OrdersIcon } from '../icons';
-import type { SourcingOrderRow } from '../sourcing-app-client';
+import { OrderCard } from '../order-card';
 
 /**
- * «Замовлення» (2026-12-15 — "зроби в веб додатку телеграм вкладку
- * замовлення ... номер замовлення дата відвантаження і ціна продажу
- * замовлення та % виконання").
+ * «Замовлення» — what ships next, soonest at the top.
  *
- * Four facts per row and nothing else. The temptation on a screen like
- * this is to also show the client, the status, the deadline — but there
- * is one client on nearly every order in this book (STURTZ), and a phone
- * row that tries to carry six things carries none of them legibly.
+ * The list is already filtered and ordered by the backend: finished and
+ * cancelled orders are out, the scratch TEST client is out, and the sort
+ * key is the EFFECTIVE ship date (the real one where a shipment exists,
+ * the plan otherwise). None of that is re-done here — a screen that
+ * re-sorts what the API already sorted is a second rule waiting to
+ * disagree with the first.
  */
 export default function OrdersPage() {
   const { data, isLoading, error } = useSourcingOrders();
@@ -38,9 +38,9 @@ export default function OrdersPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-2 p-4">
+      <div className="flex flex-col gap-2 p-3">
         {[0, 1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-[72px] rounded-2xl" />
+          <Skeleton key={i} className="h-[84px] rounded-2xl" />
         ))}
       </div>
     );
@@ -48,71 +48,16 @@ export default function OrdersPage() {
 
   const orders = data?.orders ?? [];
   if (orders.length === 0) {
-    return <EmptyState icon={OrdersIcon} text="Замовлень немає" hint="Тут зʼявляться замовлення клієнтів." />;
+    return <EmptyState icon={OrdersIcon} text="Активних замовлень немає" hint="Виконані та скасовані замовлення сюди не потрапляють." />;
   }
 
   return (
-    <Section title={`Замовлення · ${orders.length}`}>
+    <Section title="За датою відвантаження">
       {orders.map((order) => (
-        <Link key={order.id} href={`/sourcing-app/orders/${order.id}`} className="block">
-          <Row
-            eyebrow={shipLabel(order)}
-            title={order.number}
-            subtitle={order.client}
-            detail={priceLabel(order.salePrice)}
-            trailing={<ProgressBadge value={order.percentComplete} />}
-          />
+        <Link key={order.id} href={`/sourcing-app/orders/${order.id}`} className="sa-press block">
+          <OrderCard order={order} />
         </Link>
       ))}
     </Section>
-  );
-}
-
-/**
- * Says whether the date already happened.
- *
- * Measured on the live book: where both a planned and a real ship date
- * exist they disagree (441835 — planned 04.12, actually shipped 15.12).
- * A bare date would quietly present a plan as a fact.
- */
-function shipLabel(order: SourcingOrderRow): string {
-  if (!order.shipDate) return 'Дата відвантаження не вказана';
-  return `${order.shipped ? 'Відвантажено' : 'Планове відвантаження'} ${formatDate(order.shipDate)}`;
-}
-
-/** `YYYY-MM-DD` from the API to the DD.MM.YYYY people here read. Hand-sliced rather than `toLocaleDateString`, which would bend to the phone's locale and show 12/15/2026 on an English handset. */
-function formatDate(iso: string): string {
-  const [year, month, day] = iso.split('-');
-  return `${day}.${month}.${year}`;
-}
-
-function priceLabel(salePrice: number | null): string {
-  if (salePrice === null) return 'Ціну не вказано';
-  // No decimals: these run to six figures, and "285 746 €" is read at a
-  // glance where "285 745,54 €" has to be parsed.
-  return `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(salePrice)} €`;
-}
-
-/**
- * The completion figure, coloured only at the two ends.
- *
- * 100 % earns green and nothing else does — an order that is 95 % done is
- * not nearly-done, it is unfinished, and on the live book that last 5 %
- * was seven units nobody had confirmed. Amber would have made it look
- * like a rounding artefact.
- */
-function ProgressBadge({ value }: { value: number | null }) {
-  if (value === null) return <span className="sa-footnote" style={{ color: 'var(--tg-hint)' }}>—</span>;
-  const done = value >= 100;
-  return (
-    <span
-      className="sa-num rounded-full px-2 py-1 text-[13px] font-semibold tabular-nums"
-      style={{
-        background: done ? 'color-mix(in srgb, var(--sa-success, #30b06a) 16%, transparent)' : 'var(--sa-fill-strong)',
-        color: done ? 'var(--sa-success, #30b06a)' : 'var(--sa-ink)',
-      }}
-    >
-      {value}%
-    </span>
   );
 }

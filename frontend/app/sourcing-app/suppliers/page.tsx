@@ -15,8 +15,10 @@ import { Section } from '../inset-list';
 import { EmptyState } from '../empty-state';
 import { Pager } from '../pager';
 import { ICON_STROKE, SupplierIcon } from '../icons';
+import { StatusOverviewPanel } from '../status-overview-panel';
 
-type Tab = 'real' | 'candidates';
+/** 'status' joined on 2026-12-15 — «Статус» left the tab bar, and this is the screen its question already belonged to. */
+type Tab = 'real' | 'candidates' | 'status';
 
 export default function SuppliersPage() {
   const [tab, setTab] = useState<Tab>('real');
@@ -56,6 +58,9 @@ export default function SuppliersPage() {
           <SegmentButton active={tab === 'candidates'} onClick={() => setTab('candidates')}>
             Можливі
           </SegmentButton>
+          <SegmentButton active={tab === 'status'} onClick={() => setTab('status')}>
+            Статус
+          </SegmentButton>
         </SegmentTrack>
 
         {tab === 'candidates' && regions.length > 0 && (
@@ -72,7 +77,9 @@ export default function SuppliersPage() {
         )}
       </div>
 
-      {tab === 'real' ? (
+      {tab === 'status' ? (
+        <StatusOverviewPanel />
+      ) : tab === 'real' ? (
         loadingReal ? (
           <CardsSkeleton />
         ) : !realSuppliers || realSuppliers.length === 0 ? (

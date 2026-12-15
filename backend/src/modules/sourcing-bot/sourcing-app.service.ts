@@ -38,6 +38,9 @@ interface CandidateOutreachItem {
   pdfFileIds: string[];
 }
 
+/** This installation's scratch client — its orders carry placeholder names and never ship. */
+const TEST_CLIENT_NAME = 'TEST';
+
 function tenantCtx(identity: ResolvedSourcingIdentity) {
   return { companyId: identity.companyId, userId: identity.userId };
 }
@@ -1313,6 +1316,32 @@ export class SourcingAppService {
 
     return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
       const orders = await tx.customerOrder.findMany({
+        where: {
+          /*
+           * This is a list of work still ahead (2026-12-15 — "там не має
+           * бути готових замовлень та замовлень з клієнтом тест").
+           *
+           * COMPLETED and CANCELLED are both terminal: a finished order
+           * is not something anyone opens a phone to check on, and on
+           * this book they are a quarter of the rows. CANCELLED is
+           * excluded on the same reasoning even though it was not named
+           * — an abandoned order in a "what ships next" list is noise of
+           * exactly the same kind.
+           */
+          status: { notIn: ['COMPLETED', 'CANCELLED'] },
+          /*
+           * EXACT match, not `contains` — "TEST" is this installation's
+           * scratch client (3 orders, all NEW, all with made-up
+           * names like "Вікно3600х400шт"), but a real customer could
+           * perfectly well be called "Testa GmbH", and a substring rule
+           * would silently hide their orders one day.
+           */
+          // `mode: 'insensitive'` is not accepted inside a nested NOT by
+          // this Prisma version, so the comparison is spelled out instead
+          // of being quietly dropped — which is what writing it the other
+          // way would have done.
+          NOT: { clientName: { equals: TEST_CLIENT_NAME, mode: 'insensitive' } },
+        },
         select: {
           id: true,
           orderNumber: true,
@@ -1323,7 +1352,6 @@ export class SourcingAppService {
           plannedShipmentAt: true,
           items: { select: { id: true, qty: true } },
         },
-        orderBy: [{ plannedShipmentAt: { sort: 'desc', nulls: 'last' } }],
       });
       if (orders.length === 0) return { orders: [] };
 
@@ -1350,23 +1378,45 @@ export class SourcingAppService {
         orders.map((o) => ({ id: o.id, items: o.items })),
       );
 
-      return {
-        orders: orders.map((order) => {
-          const actual = actualByOrderId.get(order.id) ?? null;
-          return {
-            id: order.id,
-            number: (order.orderNumber ?? '').trim() || '(без номера)',
-            client: order.clientName,
-            status: order.status,
-            priority: order.priority,
-            salePrice: order.salePrice === null ? null : Number(order.salePrice),
-            shipDate: (actual ?? order.plannedShipmentAt)?.toISOString().slice(0, 10) ?? null,
-            shipped: actual !== null,
-            percentComplete: progress.get(order.id) ?? null,
-            itemCount: order.items.length,
-          };
-        }),
-      };
+      const rows = orders.map((order) => {
+        const actual = actualByOrderId.get(order.id) ?? null;
+        const effective = actual ?? order.plannedShipmentAt;
+        return {
+          id: order.id,
+          number: (order.orderNumber ?? '').trim() || '(без номера)',
+          client: order.clientName,
+          status: order.status,
+          priority: order.priority,
+          salePrice: order.salePrice === null ? null : Number(order.salePrice),
+          shipDate: effective?.toISOString().slice(0, 10) ?? null,
+          shipped: actual !== null,
+          percentComplete: progress.get(order.id) ?? null,
+          itemCount: order.items.length,
+          // Sort key only — the EFFECTIVE date, so an order that really
+          // shipped sorts by when it shipped rather than when somebody
+          // once planned it to.
+          _sortAt: effective?.getTime() ?? null,
+        };
+      });
+
+      /*
+       * Soonest first ("вгорі те що відвантажиться швидше"), undated last.
+       *
+       * Sorted here rather than in SQL because the key is the effective
+       * date — the real shipment where one exists, the plan otherwise —
+       * and that is only known after the shipment lookup above. An
+       * `ORDER BY plannedShipmentAt` would put an order that shipped
+       * eleven days late in the wrong place (441835: planned 04.12,
+       * shipped 15.12).
+       */
+      rows.sort((a, b) => {
+        if (a._sortAt === b._sortAt) return 0;
+        if (a._sortAt === null) return 1;
+        if (b._sortAt === null) return -1;
+        return a._sortAt - b._sortAt;
+      });
+
+      return { orders: rows.map(({ _sortAt, ...row }) => row) };
     });
   }
 
