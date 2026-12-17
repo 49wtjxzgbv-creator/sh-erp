@@ -32,6 +32,11 @@ const DUMP = process.argv.includes('--dump');
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
+/** Comma-separated order numbers, when only some of the book is in scope. */
+const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[1] ?? '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 
 /**
@@ -144,6 +149,7 @@ async function main() {
   let seen = 0;
   for (const f of files) {
     if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
+    if (ORDERS.length && !ORDERS.some((o) => (byId.get(f.entityId)?.orderNumber ?? '').includes(o))) continue;
     if (LIMIT && seen >= LIMIT) break;
     seen++;
     const order = byId.get(f.entityId);
