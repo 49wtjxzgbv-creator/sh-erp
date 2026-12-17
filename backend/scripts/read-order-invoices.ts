@@ -30,6 +30,10 @@ import { renderHtmlToPdf } from '../src/common/pdf/html-to-pdf';
 // this reason — a server-side renderer must not depend on the frontend
 // being reachable to put a logo on a page.
 import { PLATFORM_LOGO_DATA_URI } from '../src/modules/quotations/platform-logo';
+// The parser lives in src/ and not here on purpose: it is the one piece
+// of this script that decides an AMOUNT, it has already been wrong once
+// (it read the zloty total), and jest only looks at src/.
+import { parseStuertzDocument, type ParsedStuertzDocument } from '../src/modules/sales/stuertz-invoice.parser';
 
 const prisma = new PrismaClient();
 const r2 = createR2Client();
@@ -80,93 +84,6 @@ const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[
   .filter(Boolean);
 
 
-/**
- * What a Stuertz document says about itself.
- *
- * Deterministic parsing, not an AI read. Every one of these is produced
- * by the same ERP on the other side, and it prints the same three
- * anchors every time:
- *
- *   INVOICE            <- first line; a delivery note says DELIVERY NOTE
- *   223861             <- the number, on the line straight after it
- *   ...
- *   8,157.84\tInvoice Amount EUR
- *
- * Checked against the amounts somebody had already typed into the
- * finance module by hand: they agree to the cent. An AI read would cost
- * money per page, vary between runs, and could not be checked the way
- * this can.
- */
-interface ParsedDocument {
-  kind: 'INVOICE' | 'DELIVERY_NOTE' | 'OTHER';
-  /** Issued by Stuertz (GmbH or the Polish entity) — the only ones in scope, 2026-12-17: "нас цікавлять тільки інвойси щурц у замовленнях". */
-  fromStuertz: boolean;
-  number: string | null;
-  amount: number | null;
-  currency: string | null;
-  date: string | null;
-}
-
-/** «8,157.84» — thousands with commas, decimals with a dot. */
-function parseMoney(raw: string): number | null {
-  const n = Number(raw.replace(/\s/g, '').replace(/,/g, ''));
-  return Number.isFinite(n) ? n : null;
-}
-
-export function parseStuertzDocument(text: string): ParsedDocument {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const head = lines.slice(0, 3).join(' ').toUpperCase();
-
-  const kind: ParsedDocument['kind'] = head.includes('DELIVERY NOTE')
-    ? 'DELIVERY_NOTE'
-    : head.includes('INVOICE') || head.includes('RECHNUNG')
-      ? 'INVOICE'
-      : 'OTHER';
-
-  // The number sits alone on the line after the heading.
-  const headingAt = lines.findIndex((l) => /^(INVOICE|DELIVERY NOTE|RECHNUNG)$/i.test(l));
-  const numberLine = headingAt >= 0 ? lines[headingAt + 1] : undefined;
-  const number = numberLine && /^[A-Z0-9/\-. ]{3,20}$/i.test(numberLine) ? numberLine.trim() : null;
-
-  /*
-   * «8,157.84\tInvoice Amount EUR» — the grand total, on the LAST page.
-   * Matched by the WORDS, not by "the last number on the page": earlier
-   * pages carry «6,302.32 EUR\tAmount Carrie..» running subtotals.
-   *
-   * THE POLISH ENTITY PRINTS IT TWICE (found 2026-12-17 — "інвойс 500858
-   * ти взяв злоті а не євро"). STÜRTZ POLSKA invoices state the total in
-   * both currencies, EUR first and PLN second:
-   *
-   *     750.42\tInvoice Amount EUR
-   *     3,227.78\tInvoice Amount PLN
-   *
-   * Keeping whichever matched last therefore took the ZLOTY figure — and
-   * printed it with a € sign, which is how 750,42 € became 3 227,78 €.
-   * So every match is collected and EUR is preferred; the rate is on the
-   * same page («Kurs: 1 EUR = 4.3013 PLN») but converting would be
-   * inventing a number the invoice already states itself.
-   */
-  const totals: Array<{ amount: number; currency: string }> = [];
-  for (const line of lines) {
-    const m = line.match(/^([\d.,]+)\s*(EUR|USD|PLN)?\s*(?:Invoice Amount|Rechnungsbetrag|Gesamtbetrag)\s*(EUR|USD|PLN)?$/i);
-    if (!m) continue;
-    const value = parseMoney(m[1]);
-    if (value === null) continue;
-    totals.push({ amount: value, currency: (m[2] ?? m[3] ?? 'EUR').toUpperCase() });
-  }
-  const chosen = totals.find((t) => t.currency === 'EUR') ?? totals[totals.length - 1] ?? null;
-  const amount = chosen?.amount ?? null;
-  const currency = chosen?.currency ?? null;
-
-  const date = lines.find((l) => /^Date:\s*/i.test(l))?.replace(/^Date:\s*/i, '').trim() ?? null;
-
-  // Both legal entities print their own name on every page — Stuertz GmbH
-  // in Neustadt/Wied and STÜRTZ POLSKA in Jaryszki. An ARGIP proforma sits
-  // in the same order's documents and must not be counted as Stuertz money.
-  const fromStuertz = /st(ü|ue|u)rtz/i.test(text);
-
-  return { kind, fromStuertz, number, amount, currency, date };
-}
 
 /** `12 345,67 €`, the way this company writes money. */
 function money(n: number, currency = 'EUR'): string {
@@ -215,7 +132,7 @@ interface ReportModel {
  * invoice number. The same PDF is routinely attached twice to one order,
  * and listing it twice would double its money in the total.
  */
-function report(parsed: Array<{ order: string; client: string; file: string; head: string } & ParsedDocument>): ReportModel {
+function report(parsed: Array<{ order: string; client: string; file: string; head: string } & ParsedStuertzDocument>): ReportModel {
   const model: ReportModel = { orders: [] };
 
   for (const orderNumber of [...new Set(parsed.map((p) => p.order))].sort()) {
@@ -232,12 +149,14 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
        * orders it is attached to would invent money.
        */
       const manual = manualEntry(number, orderNumber);
+      // «Польща» first, then whatever else distinguishes this line.
+      const note = [r.alsoInPln ? 'Польща' : null, manual?.note ?? null].filter(Boolean).join(' · ') || null;
       byNumber.set(number, {
         number,
         amount: manual?.amount ?? r.amount ?? 0,
         currency: manual ? 'EUR' : (r.currency ?? 'EUR'),
         date: manual?.date ?? r.date,
-        note: manual?.note ?? null,
+        note,
       });
     }
     // A scanned invoice has no text to parse at all; it exists in this
@@ -461,7 +380,7 @@ async function main() {
 
   console.log(`${files.length} PDF attachments across ${orders.length} orders\n`);
 
-  const parsed: Array<{ order: string; client: string; file: string; head: string } & ParsedDocument> = [];
+  const parsed: Array<{ order: string; client: string; file: string; head: string } & ParsedStuertzDocument> = [];
   let seen = 0;
   for (const f of files) {
     if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
