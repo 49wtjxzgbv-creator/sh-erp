@@ -321,9 +321,10 @@ function reportHtml(model: ReportModel): string {
     .order { page-break-inside: avoid; margin-bottom: 30px; }
     .order-head { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid #c9ced8; padding-bottom: 6px; margin-bottom: 9px; }
     .order-head h2 { font-size: 13pt; margin: 0; }
-    /* NOT uppercased: `text-transform` would render the registered
+    /* NOT uppercased: text-transform would render the registered
        «Stuertz» as STUERTZ, which is a fourth spelling of a name that
-       already has three. */
+       already has three. (And a backtick in here would end the template
+       literal this stylesheet lives in.) */
     .order-head .client { font-size: 9.5pt; color: #5b6472; letter-spacing: 0.01em; }
 
     table { width: 100%; border-collapse: collapse; }
