@@ -50,11 +50,16 @@ const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?
  * Rather than leave a hole in the total, the figure is passed in and the
  * report says, next to that line, where it came from.
  */
-const SCANS = new Map<string, number>(
+const SCANS = new Map<string, { amount: number; date: string | null }>(
   process.argv
     .filter((a) => a.startsWith('--scan='))
     .map((a) => a.slice('--scan='.length).split('='))
-    .map(([num, amount]) => [num.trim(), Number(amount)]),
+    .map(([num, rest]) => {
+      // `500857=77159.27@2026-07-24` — the date is optional, and without
+      // it the row simply prints «—» rather than inventing one.
+      const [amount, date] = rest.split('@');
+      return [num.trim(), { amount: Number(amount), date: date?.trim() ?? null }];
+    }),
 );
 
 /** Comma-separated order numbers, when only some of the book is in scope. */
@@ -217,7 +222,9 @@ function report(
     // A scan has no parsed number; it is matched by the number in its filename.
     for (const scan of scansHere) {
       const num = [...SCANS.keys()].find((n) => scan.file.includes(n));
-      if (num && !byNumber.has(num)) byNumber.set(num, { amount: SCANS.get(num)!, files: [scan.file], date: null });
+      if (num && !byNumber.has(num)) {
+        byNumber.set(num, { amount: SCANS.get(num)!.amount, files: [scan.file], date: SCANS.get(num)!.date });
+      }
     }
     if (byNumber.size === 0) continue;
 
