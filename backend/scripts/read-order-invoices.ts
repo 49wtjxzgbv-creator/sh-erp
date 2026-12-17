@@ -196,7 +196,22 @@ interface ReportModel {
 function report(parsed: Array<{ order: string; client: string; file: string; head: string } & ParsedStuertzDocument>): ReportModel {
   const model: ReportModel = { orders: [] };
 
-  for (const orderNumber of [...new Set(parsed.map((p) => p.order))].sort()) {
+  /*
+   * The order the sheet is read in is the order they were ASKED for
+   * (2026-12-17 — "441639 поміняй це з цим 440172 місцями"). Alphabetical
+   * was an arbitrary default that then needed a code change to overrule;
+   * `--orders=441639,440172,441835` now says it directly. Anything not
+   * named keeps alphabetical, after the named ones.
+   */
+  const asked = (o: string) => {
+    const at = ORDERS.findIndex((wanted) => o.includes(wanted));
+    return at === -1 ? ORDERS.length : at;
+  };
+  const sequence = [...new Set(parsed.map((p) => p.order))].sort(
+    (a, b) => asked(a) - asked(b) || a.localeCompare(b),
+  );
+
+  for (const orderNumber of sequence) {
     const byNumber = new Map<string, ReportInvoice>();
 
     for (const r of parsed) {
