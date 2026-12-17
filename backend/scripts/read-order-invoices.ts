@@ -134,17 +134,47 @@ async function main() {
   });
   const byId = new Map(orders.map((o) => [o.id, o]));
 
+  /*
+   * An invoice can be attached in TWO places, and both have to be read.
+   *
+   *  - on the order itself (CUSTOMER_ORDER_DOCUMENT / CustomerOrder) —
+   *    where somebody simply dropped the PDF;
+   *  - on a finance record (FINANCE_DOCUMENT / CustomerOrderDocument) —
+   *    where somebody also typed a number and an amount in by hand.
+   *
+   * Reading only the first would miss invoices; reading only the second
+   * would miss the five orders that have no finance records at all.
+   */
+  const financeDocs = await prisma.customerOrderDocument.findMany({
+    where: { customerOrderId: { in: orders.map((o) => o.id) } },
+    select: {
+      id: true,
+      customerOrderId: true,
+      documentType: true,
+      documentNumber: true,
+      amount: true,
+      currency: true,
+      counterparty: { select: { name: true } },
+    },
+  });
+  const orderIdByFinanceDocId = new Map(financeDocs.map((d) => [d.id, d.customerOrderId]));
+
   const files = await prisma.fileAsset.findMany({
     where: {
-      entityType: 'CustomerOrder',
-      domain: 'CUSTOMER_ORDER_DOCUMENT',
       deletedAt: null,
       mimeType: 'application/pdf',
-      entityId: { in: orders.map((o) => o.id) },
+      OR: [
+        { entityType: 'CustomerOrder', domain: 'CUSTOMER_ORDER_DOCUMENT', entityId: { in: orders.map((o) => o.id) } },
+        { entityType: 'CustomerOrderDocument', domain: 'FINANCE_DOCUMENT', entityId: { in: financeDocs.map((d) => d.id) } },
+      ],
     },
-    select: { id: true, entityId: true, originalName: true, storageKey: true },
+    select: { id: true, entityType: true, entityId: true, originalName: true, storageKey: true },
     orderBy: { originalName: 'asc' },
   });
+
+  /** A file hangs off either the order or one of its finance records — resolve both to the order. */
+  const orderIdOf = (f: { entityType: string; entityId: string }): string | undefined =>
+    f.entityType === 'CustomerOrder' ? f.entityId : orderIdByFinanceDocId.get(f.entityId);
 
   console.log(`${files.length} PDF attachments across ${orders.length} orders\n`);
 
@@ -152,10 +182,10 @@ async function main() {
   let seen = 0;
   for (const f of files) {
     if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
-    if (ORDERS.length && !ORDERS.some((o) => (byId.get(f.entityId)?.orderNumber ?? '').includes(o))) continue;
+    if (ORDERS.length && !ORDERS.some((o) => (byId.get(orderIdOf(f) ?? '')?.orderNumber ?? '').includes(o))) continue;
     if (LIMIT && seen >= LIMIT) break;
     seen++;
-    const order = byId.get(f.entityId);
+    const order = byId.get(orderIdOf(f) ?? '');
     let text = '';
     try {
       const data = await bytes(f.storageKey);
