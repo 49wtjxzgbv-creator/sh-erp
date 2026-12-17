@@ -80,6 +80,58 @@ const SCANS = new Map<string, { amount: number; date: string | null; note: strin
     }),
 );
 
+/**
+ * Which language to print in, as `--lang=de` (2026-12-17 — "зроби ще
+ * один точно такий пдф але німецькою мовою").
+ *
+ * The same report, not a second one: one model, one layout, one set of
+ * figures, and only the words and the number format differ. Keeping two
+ * copies of the template would mean a correction to one silently
+ * missing the other.
+ */
+const LANG: 'uk' | 'de' = process.argv.includes('--lang=de') ? 'de' : 'uk';
+
+const L = {
+  uk: {
+    title: (client: string) => `Інвойси ${client} по замовленнях`,
+    asOf: (d: string) => `Станом на ${d}`,
+    scope: (client: string, orders: string) =>
+      `Інвойси <b>${client}</b>, прикріплені до замовлень <b>${orders}</b>. Суми взято з самих інвойсів.`,
+    order: 'Замовлення',
+    colInvoice: 'Інвойс',
+    colDate: 'Дата',
+    colAmount: 'Сума',
+    totalRow: 'Разом по замовленню',
+    generated: (d: string) => `Сформовано ${d} · SH ERP`,
+    poland: 'Польща',
+    /** 1 інвойс / 3 інвойси / 5 інвойсів. */
+    invoices: (n: number) => {
+      const lastTwo = n % 100;
+      const last = n % 10;
+      if (lastTwo >= 11 && lastTwo <= 14) return `${n} інвойсів`;
+      if (last === 1) return `${n} інвойс`;
+      if (last >= 2 && last <= 4) return `${n} інвойси`;
+      return `${n} інвойсів`;
+    },
+    locale: 'uk-UA',
+  },
+  de: {
+    title: (client: string) => `${client}-Rechnungen nach Aufträgen`,
+    asOf: (d: string) => `Stand: ${d}`,
+    scope: (client: string, orders: string) =>
+      `Rechnungen von <b>${client}</b>, die den Aufträgen <b>${orders}</b> beigefügt sind. Die Beträge stammen aus den Rechnungen selbst.`,
+    order: 'Auftrag',
+    colInvoice: 'Rechnung',
+    colDate: 'Datum',
+    colAmount: 'Betrag',
+    totalRow: 'Summe Auftrag',
+    generated: (d: string) => `Erstellt am ${d} · SH ERP`,
+    poland: 'Polen',
+    invoices: (n: number) => `${n} ${n === 1 ? 'Rechnung' : 'Rechnungen'}`,
+    locale: 'de-DE',
+  },
+}[LANG];
+
 /** `500857:440172` when this order has its own figure, `500857` otherwise. */
 function manualEntry(number: string, order: string) {
   return SCANS.get(`${number}:${order}`) ?? SCANS.get(number);
@@ -93,9 +145,10 @@ const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[
 
 
 
-/** `12 345,67 €`, the way this company writes money. */
+/** «12 345,67 €» in Ukrainian, «12.345,67 €» in German — each language groups digits its own way, and a German sheet using thin spaces reads as a translation rather than as a document. */
 function money(n: number, currency = 'EUR'): string {
-  return `${new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ${currency === 'EUR' ? '€' : currency}`;
+  const figure = new Intl.NumberFormat(L.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  return `${figure} ${currency === 'EUR' ? '€' : currency}`;
 }
 
 /**
@@ -158,7 +211,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
        */
       const manual = manualEntry(number, orderNumber);
       // «Польща» first, then whatever else distinguishes this line.
-      const note = [r.alsoInPln ? 'Польща' : null, manual?.note ?? null].filter(Boolean).join(' · ') || null;
+      const note = [r.alsoInPln ? L.poland : null, manual?.note ?? null].filter(Boolean).join(' · ') || null;
       byNumber.set(number, {
         number,
         amount: manual?.amount ?? r.amount ?? 0,
@@ -272,11 +325,11 @@ function reportHtml(model: ReportModel): string {
     .map(
       (o) => `<section class="order">
         <header class="order-head">
-          <h2>Замовлення ${esc(o.orderNumber)}</h2>
+          <h2>${L.order} ${esc(o.orderNumber)}</h2>
           <span class="client">${esc(o.client)}</span>
         </header>
         <table class="invoices">
-          <thead><tr><th>Інвойс</th><th>Дата</th><th class="money">Сума</th></tr></thead>
+          <thead><tr><th>${L.colInvoice}</th><th>${L.colDate}</th><th class="money">${L.colAmount}</th></tr></thead>
           <tbody>
             ${o.invoices
               .map(
@@ -289,7 +342,7 @@ function reportHtml(model: ReportModel): string {
               .join('')}
           </tbody>
           <tfoot><tr>
-            <td colspan="2">Разом по замовленню · ${o.invoices.length} ${plural(o.invoices.length)}</td>
+            <td colspan="2">${L.totalRow} · ${L.invoices(o.invoices.length)}</td>
             <td class="money">${money(o.total)}</td>
           </tr></tfoot>
         </table>
@@ -297,7 +350,7 @@ function reportHtml(model: ReportModel): string {
     )
     .join('');
 
-  return `<!doctype html><html lang="uk"><head><meta charset="utf-8"><style>
+  return `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><style>
     @page { size: A4; margin: 18mm 16mm; }
     * { box-sizing: border-box; }
     body {
@@ -349,35 +402,22 @@ function reportHtml(model: ReportModel): string {
         <div class="site">sh-erp.pro</div>
       </div>
       <div class="sheet-title">
-        <h1>Інвойси ${CLIENT_CANONICAL} по замовленнях</h1>
-        <div class="sub">Станом на ${stamp}</div>
+        <h1>${L.title(CLIENT_CANONICAL)}</h1>
+        <div class="sub">${L.asOf(stamp)}</div>
       </div>
     </div>
 
-    <p class="scope">
-      Інвойси <b>${CLIENT_CANONICAL}</b>, прикріплені до замовлень
-      <b>${esc(model.orders.map((o) => o.orderNumber).join(', '))}</b>.
-      Суми взято з самих інвойсів.
-    </p>
+    <p class="scope">${L.scope(CLIENT_CANONICAL, esc(model.orders.map((o) => o.orderNumber).join(', ')))}</p>
 
     ${orderBlocks}
 
     <div class="foot">
-      <span>Сформовано ${stamp} · SH ERP</span>
+      <span>${L.generated(stamp)}</span>
       <span>sh-erp.pro</span>
     </div>
   </body></html>`;
 }
 
-/** «1 інвойс» / «3 інвойси» / «5 інвойсів». */
-function plural(n: number): string {
-  const lastTwo = n % 100;
-  const last = n % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return 'інвойсів';
-  if (last === 1) return 'інвойс';
-  if (last >= 2 && last <= 4) return 'інвойси';
-  return 'інвойсів';
-}
 
 async function bytes(storageKey: string): Promise<Buffer> {
   const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: storageKey }));
