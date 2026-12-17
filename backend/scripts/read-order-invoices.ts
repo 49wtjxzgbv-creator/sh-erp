@@ -43,24 +43,35 @@ const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
 /**
- * Amounts read off a SCAN by a person, as `--scan=500857=77159.27`.
+ * Amounts a person read off the document, as
+ * `--scan=<number>[:<order>]=<amount>[@<date>][#<note>]`.
  *
- * Some invoices arrive as a photographed/scanned PDF with no text layer
- * at all — nothing to parse, and no amount of regex will change that.
- * Rather than leave a hole in the total, the figure is passed in and the
- * report says, next to that line, where it came from.
+ * Two cases, same flag:
+ *
+ *  - A SCANNED invoice with no text layer at all — nothing to parse, and
+ *    no regex will change that, so the figure is supplied.
+ *  - An invoice SPLIT between two orders (2026-12-17 — "500857 цей
+ *    інвойс до пункта 400 відноситься до замовлення 440172 а після до
+ *    441639"). Only the person who placed the orders knows where the
+ *    line falls, so it is told, not guessed: `:order` narrows the entry
+ *    to one order and `#note` prints why that figure and not the
+ *    invoice's own total.
  */
-const SCANS = new Map<string, { amount: number; date: string | null }>(
+const SCANS = new Map<string, { amount: number; date: string | null; note: string | null }>(
   process.argv
     .filter((a) => a.startsWith('--scan='))
     .map((a) => a.slice('--scan='.length).split('='))
-    .map(([num, rest]) => {
-      // `500857=77159.27@2026-07-24` — the date is optional, and without
-      // it the row simply prints «—» rather than inventing one.
-      const [amount, date] = rest.split('@');
-      return [num.trim(), { amount: Number(amount), date: date?.trim() ?? null }];
+    .map(([key, rest]) => {
+      const [amountAndDate, note] = rest.split('#');
+      const [amount, date] = amountAndDate.split('@');
+      return [key.trim(), { amount: Number(amount), date: date?.trim() ?? null, note: note?.trim() ?? null }];
     }),
 );
+
+/** `500857:440172` when this order has its own figure, `500857` otherwise. */
+function manualEntry(number: string, order: string) {
+  return SCANS.get(`${number}:${order}`) ?? SCANS.get(number);
+}
 
 /** Comma-separated order numbers, when only some of the book is in scope. */
 const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[1] ?? '')
@@ -159,6 +170,8 @@ interface ReportInvoice {
   number: string;
   amount: number;
   date: string | null;
+  /** Why this figure rather than the invoice's own total — e.g. «поз. 10–400». */
+  note: string | null;
 }
 interface ReportOrder {
   orderNumber: string;
@@ -193,14 +206,29 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
     for (const r of parsed) {
       if (r.order !== orderNumber || r.kind !== 'INVOICE' || !r.fromStuertz) continue;
       const number = r.number ?? r.file;
-      if (!byNumber.has(number)) byNumber.set(number, { number, amount: r.amount ?? 0, date: r.date });
+      if (byNumber.has(number)) continue;
+      /*
+       * A supplied figure WINS over the invoice's own total. That is the
+       * point of it: 500857 totals 77 159,27 €, but only its items up to
+       * position 400 belong to 440172 — putting the whole total on both
+       * orders it is attached to would invent money.
+       */
+      const manual = manualEntry(number, orderNumber);
+      byNumber.set(number, {
+        number,
+        amount: manual?.amount ?? r.amount ?? 0,
+        date: manual?.date ?? r.date,
+        note: manual?.note ?? null,
+      });
     }
-    // A scanned invoice has no text to parse; its amount is passed in.
+    // A scanned invoice has no text to parse at all; it exists in this
+    // report only because its figure was supplied.
     for (const r of parsed) {
       if (r.order !== orderNumber || r.amount !== null) continue;
-      const number = [...SCANS.keys()].find((n) => r.file.includes(n));
-      if (number && !byNumber.has(number)) {
-        byNumber.set(number, { number, amount: SCANS.get(number)!.amount, date: SCANS.get(number)!.date });
+      const number = [...SCANS.keys()].map((k) => k.split(':')[0]).find((n) => r.file.includes(n));
+      const manual = number ? manualEntry(number, orderNumber) : undefined;
+      if (number && manual && !byNumber.has(number)) {
+        byNumber.set(number, { number, amount: manual.amount, date: manual.date, note: manual.note });
       }
     }
     if (byNumber.size === 0) continue;
@@ -217,7 +245,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
   console.log('');
   for (const o of model.orders) {
     console.log(`### Замовлення ${o.orderNumber}`);
-    for (const i of o.invoices) console.log(`  ${i.number.padEnd(10)} ${money(i.amount).padStart(15)}`);
+    for (const i of o.invoices) console.log(`  ${i.number.padEnd(10)} ${money(i.amount).padStart(15)}  ${i.note ?? ''}`);
     console.log(`  ${'РАЗОМ'.padEnd(10)} ${money(o.total).padStart(15)}
 `);
   }
@@ -271,7 +299,7 @@ function reportHtml(model: ReportModel): string {
             ${o.invoices
               .map(
                 (inv) => `<tr>
-                  <td class="num">${esc(inv.number)}</td>
+                  <td class="num">${esc(inv.number)}${inv.note ? `<span class="part">${esc(inv.note)}</span>` : ''}</td>
                   <td class="date">${uaDate(inv.date)}</td>
                   <td class="money">${money(inv.amount)}</td>
                 </tr>`,
@@ -317,6 +345,9 @@ function reportHtml(model: ReportModel): string {
     th { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: #5b6472; font-weight: 600; text-align: left; padding: 0 8px 5px 0; }
     td { padding: 7px 8px 7px 0; border-bottom: 1px solid #e7eaef; }
     .num { font-weight: 600; white-space: nowrap; }
+    /* Says which part of a split invoice this line is — without it the
+       figure silently disagrees with the total printed on the PDF. */
+    .part { display: block; font-weight: 400; font-size: 8.5pt; color: #5b6472; white-space: nowrap; }
     .date { color: #5b6472; white-space: nowrap; }
     /* Figures line up down the column — that is what lets the reader
        check the total without a calculator. */
