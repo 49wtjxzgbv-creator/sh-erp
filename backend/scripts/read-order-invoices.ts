@@ -43,6 +43,14 @@ const DUMP = process.argv.includes('--dump');
 const SAVE_DIR = process.argv.find((a) => a.startsWith('--save='))?.split('=')[1] ?? '';
 /** Where to write the printable report, as `--pdf=/tmp/invoice-report.pdf`. */
 const PDF_PATH = process.argv.find((a) => a.startsWith('--pdf='))?.split('=')[1] ?? '';
+/**
+ * Also pick up photographed invoices (2026-12-17 — "500921 також інвойс
+ * у замовленні 441835"). It was missed because it is attached as two
+ * WhatsApp JPEGs rather than a PDF, and the query asked for PDFs only.
+ * There is nothing to parse in a photo, so these can only be saved and
+ * read by a person — hence the pairing with --save.
+ */
+const WITH_IMAGES = process.argv.includes('--with-images');
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
@@ -371,10 +379,10 @@ async function main() {
       entityType: 'CustomerOrder',
       domain: 'CUSTOMER_ORDER_DOCUMENT',
       deletedAt: null,
-      mimeType: 'application/pdf',
+      mimeType: WITH_IMAGES ? { in: ['application/pdf', 'image/jpeg', 'image/png'] } : 'application/pdf',
       entityId: { in: orders.map((o) => o.id) },
     },
-    select: { id: true, entityType: true, entityId: true, originalName: true, storageKey: true },
+    select: { id: true, entityType: true, entityId: true, originalName: true, storageKey: true, mimeType: true },
     orderBy: { originalName: 'asc' },
   });
 
@@ -395,7 +403,9 @@ async function main() {
         fs.mkdirSync(SAVE_DIR, { recursive: true });
         fs.writeFileSync(`${SAVE_DIR}/${order?.orderNumber ?? 'x'}__${f.originalName}`, data);
       }
-      text = (await new PDFParse({ data }).getText()).text;
+      // A photo has no text layer and no PDF structure — saving it is
+      // all this script can do; the figure comes back in via --scan.
+      text = f.mimeType === 'application/pdf' ? (await new PDFParse({ data }).getText()).text : '';
     } catch (err) {
       console.log(`[${order?.orderNumber}] ${f.originalName}  — UNREADABLE: ${(err as Error).message}`);
       continue;
