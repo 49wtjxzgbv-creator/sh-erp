@@ -145,7 +145,7 @@ async function main() {
 
   console.log(`${files.length} PDF attachments across ${orders.length} orders\n`);
 
-  const parsed: Array<{ order: string; file: string } & ParsedDocument> = [];
+  const parsed: Array<{ order: string; file: string; head: string } & ParsedDocument> = [];
   let seen = 0;
   for (const f of files) {
     if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
@@ -168,7 +168,15 @@ async function main() {
     }
 
     const doc = parseStuertzDocument(text);
-    parsed.push({ order: order?.orderNumber ?? '(без номера)', file: f.originalName, ...doc });
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    parsed.push({
+      order: order?.orderNumber ?? '(без номера)',
+      file: f.originalName,
+      ...doc,
+      // So an OTHER can be identified without a second round trip — and
+      // so a PDF with no text layer at all (a scan) is visible as such.
+      head: lines.slice(0, 4).join(' / ') || '(НЕМАЄ ТЕКСТОВОГО ШАРУ — скан)',
+    });
   }
 
   if (!DUMP) {
@@ -180,6 +188,11 @@ async function main() {
           `${(r.amount === null ? '—' : r.amount.toFixed(2)).padStart(12)}  ${r.file}`,
       );
     }
+    console.log('\n--- що саме в тих, які не інвойси ---');
+    for (const r of parsed.filter((x) => x.kind !== 'INVOICE')) {
+      console.log(`[${r.order}] ${r.file}\n    ${r.head.slice(0, 150)}`);
+    }
+
     const invoices = parsed.filter((r) => r.kind === 'INVOICE');
     console.log(`\n${invoices.length} invoices, ${invoices.filter((r) => r.amount === null).length} of them with NO amount parsed`);
   }
