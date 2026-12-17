@@ -38,7 +38,22 @@ async function bytes(storageKey: string): Promise<Buffer> {
   return Buffer.from(await res.Body!.transformToByteArray());
 }
 
+/**
+ * Every table here is behind row-level security, and a plain client has
+ * no company context — the first run returned "0 PDF attachments across
+ * 0 orders" rather than an error, which is RLS working exactly as
+ * designed. `false` (not `true`) because this is a session setting
+ * outside any transaction.
+ */
+async function enterCompany(): Promise<void> {
+  const companyId = process.env.SOURCING_BOT_COMPANY_ID;
+  if (!companyId) throw new Error('SOURCING_BOT_COMPANY_ID is not set — cannot choose a company.');
+  await prisma.$executeRaw`SELECT set_config('app.current_company_id', ${companyId}, false)`;
+}
+
 async function main() {
+  await enterCompany();
+
   const orders = await prisma.customerOrder.findMany({
     select: { id: true, orderNumber: true, clientName: true },
     orderBy: { orderNumber: 'asc' },
