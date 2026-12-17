@@ -17,24 +17,22 @@
  */
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { PDFParse } from 'pdf-parse';
+// The app's own client, not a hand-rolled one: this endpoint is served
+// path-style, and a default S3Client puts the bucket in the HOSTNAME
+// instead — which fails as a DNS lookup for a host that does not exist
+// («ENOTFOUND sh-erp-files.storage.sh-erp.pro», first run).
+import { createR2Client, R2_BUCKET } from '../src/modules/files/r2-client';
 
 const prisma = new PrismaClient();
-const r2 = new S3Client({
-  region: 'auto',
-  endpoint: process.env.R2_ENDPOINT,
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID ?? '',
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? '',
-  },
-});
+const r2 = createR2Client();
 
 const DUMP = process.argv.includes('--dump');
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
 
 async function bytes(storageKey: string): Promise<Buffer> {
-  const res = await r2.send(new GetObjectCommand({ Bucket: process.env.R2_BUCKET, Key: storageKey }));
+  const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: storageKey }));
   return Buffer.from(await res.Body!.transformToByteArray());
 }
 
