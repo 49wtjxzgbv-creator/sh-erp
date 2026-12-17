@@ -177,6 +177,21 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
         byNumber.set(number, { number, amount: manual.amount, currency: 'EUR', date: manual.date, note: manual.note });
       }
     }
+    /*
+     * An entry addressed to THIS order explicitly (`500921:441835`) is
+     * an instruction to include that invoice, whether or not a file
+     * could be matched to it. 500921 is attached as two WhatsApp photos
+     * named after the date they were taken, so there is no filename to
+     * recognise it by and nothing in them to parse — it exists in this
+     * report only because it was named (2026-12-17 — "500921 також
+     * інвойс у замовленні 441835").
+     */
+    for (const [key, manual] of SCANS) {
+      const [number, forOrder] = key.split(':');
+      if (forOrder !== orderNumber || byNumber.has(number)) continue;
+      byNumber.set(number, { number, amount: manual.amount, currency: 'EUR', date: manual.date, note: manual.note });
+    }
+
     if (byNumber.size === 0) continue;
 
     const invoices = [...byNumber.values()].sort((a, b) => a.number.localeCompare(b.number));
