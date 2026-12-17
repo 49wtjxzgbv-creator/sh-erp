@@ -16,6 +16,7 @@
  *   --limit  stop after N files (exploration)
  */
 import 'dotenv/config';
+import * as fs from 'fs';
 import { PrismaClient } from '@prisma/client';
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { PDFParse } from 'pdf-parse';
@@ -29,6 +30,8 @@ const prisma = new PrismaClient();
 const r2 = createR2Client();
 
 const DUMP = process.argv.includes('--dump');
+/** Write the matched PDFs out, for the scans that have no text layer to parse. */
+const SAVE_DIR = process.argv.find((a) => a.startsWith('--save='))?.split('=')[1] ?? '';
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
@@ -155,7 +158,12 @@ async function main() {
     const order = byId.get(f.entityId);
     let text = '';
     try {
-      text = (await new PDFParse({ data: await bytes(f.storageKey) }).getText()).text;
+      const data = await bytes(f.storageKey);
+      if (SAVE_DIR) {
+        fs.mkdirSync(SAVE_DIR, { recursive: true });
+        fs.writeFileSync(`${SAVE_DIR}/${order?.orderNumber ?? 'x'}__${f.originalName}`, data);
+      }
+      text = (await new PDFParse({ data }).getText()).text;
     } catch (err) {
       console.log(`[${order?.orderNumber}] ${f.originalName}  — UNREADABLE: ${(err as Error).message}`);
       continue;
