@@ -35,6 +35,21 @@ const SAVE_DIR = process.argv.find((a) => a.startsWith('--save='))?.split('=')[1
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
+/**
+ * Amounts read off a SCAN by a person, as `--scan=500857=77159.27`.
+ *
+ * Some invoices arrive as a photographed/scanned PDF with no text layer
+ * at all — nothing to parse, and no amount of regex will change that.
+ * Rather than leave a hole in the total, the figure is passed in and the
+ * report says, next to that line, where it came from.
+ */
+const SCANS = new Map<string, number>(
+  process.argv
+    .filter((a) => a.startsWith('--scan='))
+    .map((a) => a.slice('--scan='.length).split('='))
+    .map(([num, amount]) => [num.trim(), Number(amount)]),
+);
+
 /** Comma-separated order numbers, when only some of the book is in scope. */
 const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[1] ?? '')
   .split(',')
@@ -61,6 +76,8 @@ const ORDERS = (process.argv.find((a) => a.startsWith('--orders='))?.split('=')[
  */
 interface ParsedDocument {
   kind: 'INVOICE' | 'DELIVERY_NOTE' | 'OTHER';
+  /** Issued by Stuertz (GmbH or the Polish entity) — the only ones in scope, 2026-12-17: "нас цікавлять тільки інвойси щурц у замовленнях". */
+  fromStuertz: boolean;
   number: string | null;
   amount: number | null;
   currency: string | null;
@@ -104,7 +121,112 @@ export function parseStuertzDocument(text: string): ParsedDocument {
 
   const date = lines.find((l) => /^Date:\s*/i.test(l))?.replace(/^Date:\s*/i, '').trim() ?? null;
 
-  return { kind, number, amount, currency, date };
+  // Both legal entities print their own name on every page — Stuertz GmbH
+  // in Neustadt/Wied and STÜRTZ POLSKA in Jaryszki. An ARGIP proforma sits
+  // in the same order's documents and must not be counted as Stuertz money.
+  const fromStuertz = /st(ü|ue|u)rtz/i.test(text);
+
+  return { kind, fromStuertz, number, amount, currency, date };
+}
+
+/** `12 345,67 €`, the way this company writes money. */
+function money(n: number, currency = 'EUR'): string {
+  return `${new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ${currency === 'EUR' ? '€' : currency}`;
+}
+
+/**
+ * The report itself (2026-12-17 — "номер замовлення, інвойси які в нього
+ * входять, сума біля кожного інвойса і загальна сума по замовленню").
+ *
+ * Deduplicated BY INVOICE NUMBER, which is the whole reason this is not
+ * a one-line SQL query: the same invoice PDF is routinely attached twice
+ * — once to the order and once to the finance record somebody created
+ * from it — and adding both would overstate every total.
+ */
+function report(
+  parsed: Array<{ order: string; file: string } & ParsedDocument>,
+  financeDocs: Array<{
+    customerOrderId: string;
+    documentType: string;
+    documentNumber: string | null;
+    amount: unknown;
+    counterparty: { name: string };
+  }>,
+  byId: Map<string, { id: string; orderNumber: string | null; clientName: string }>,
+) {
+  const recorded = new Map<string, number>();
+  for (const d of financeDocs) {
+    if (d.documentType !== 'INVOICE' || !d.documentNumber) continue;
+    if (!/sturtz|щурц/i.test(d.counterparty.name)) continue;
+    const orderNumber = byId.get(d.customerOrderId)?.orderNumber ?? '';
+    recorded.set(`${orderNumber}|${d.documentNumber.trim()}`, Number(d.amount ?? 0));
+  }
+
+  const orders = [...new Set(parsed.map((p) => p.order))].sort();
+  console.log('\n\n==================== ЗВІТ ПО ІНВОЙСАХ ЩУРЦА ====================');
+
+  let grand = 0;
+  for (const orderNumber of orders) {
+    const rows = parsed.filter((p) => p.order === orderNumber && p.kind === 'INVOICE' && p.fromStuertz);
+    const scansHere = parsed.filter((p) => p.order === orderNumber && p.kind !== 'INVOICE' && p.head.includes('НЕМАЄ ТЕКСТОВОГО'));
+
+    // One line per INVOICE NUMBER, however many times its PDF is attached.
+    const byNumber = new Map<string, { amount: number; files: string[]; date: string | null }>();
+    for (const r of rows) {
+      const key = r.number ?? r.file;
+      const entry = byNumber.get(key) ?? { amount: r.amount ?? 0, files: [], date: r.date };
+      entry.files.push(r.file);
+      byNumber.set(key, entry);
+    }
+    // A scan has no parsed number; it is matched by the number in its filename.
+    for (const scan of scansHere) {
+      const num = [...SCANS.keys()].find((n) => scan.file.includes(n));
+      if (num && !byNumber.has(num)) byNumber.set(num, { amount: SCANS.get(num)!, files: [scan.file], date: null });
+    }
+    if (byNumber.size === 0) continue;
+
+    console.log(`\n### Замовлення ${orderNumber}`);
+    let total = 0;
+    for (const [number, info] of [...byNumber.entries()].sort()) {
+      total += info.amount;
+      const wasRecorded = recorded.get(`${orderNumber}|${number}`);
+      const note =
+        wasRecorded === undefined
+          ? 'у фінансах не записаний'
+          : Math.abs(wasRecorded - info.amount) < 0.01
+            ? 'збігається з фінансами'
+            : `У ФІНАНСАХ ЗАПИСАНО ${money(wasRecorded)}`;
+      const source = SCANS.has(number) ? ' [скан, прочитано вручну]' : '';
+      console.log(`  ${number.padEnd(10)} ${money(info.amount).padStart(15)}${source}   (${note})`);
+      if (info.files.length > 1) console.log(`${' '.repeat(13)}прикріплений ${info.files.length}×`);
+    }
+    console.log(`  ${'РАЗОМ'.padEnd(10)} ${money(total).padStart(15)}`);
+    grand += total;
+
+    // Recorded in finance with no PDF anywhere — real money, no document.
+    const orphans = [...recorded.entries()]
+      .filter(([k]) => k.startsWith(`${orderNumber}|`))
+      .filter(([k]) => !byNumber.has(k.split('|')[1]));
+    if (orphans.length) {
+      console.log('  — записані у фінансах, але файлу немає:');
+      for (const [k, v] of orphans) console.log(`    ${k.split('|')[1].padEnd(10)} ${money(v).padStart(15)}`);
+      console.log(`    ${'разом'.padEnd(10)} ${money(orphans.reduce((s, [, v]) => s + v, 0)).padStart(15)}`);
+    }
+  }
+
+  console.log(`\n==================== РАЗОМ ПО ВСІХ: ${money(grand)} ====================`);
+
+  // The same invoice sitting on two different orders is a real risk of
+  // counting its money twice, so it is named rather than silently summed.
+  const seen = new Map<string, Set<string>>();
+  for (const p of parsed.filter((x) => x.kind === 'INVOICE' && x.fromStuertz && x.number)) {
+    const set = seen.get(p.number!) ?? new Set<string>();
+    set.add(p.order);
+    seen.set(p.number!, set);
+  }
+  for (const [number, ordersWithIt] of seen) {
+    if (ordersWithIt.size > 1) console.log(`\n УВАГА: інвойс ${number} прикріплений до кількох замовлень: ${[...ordersWithIt].join(', ')}`);
+  }
 }
 
 async function bytes(storageKey: string): Promise<Buffer> {
@@ -230,9 +352,7 @@ async function main() {
     for (const r of parsed.filter((x) => x.kind !== 'INVOICE')) {
       console.log(`[${r.order}] ${r.file}\n    ${r.head.slice(0, 150)}`);
     }
-
-    const invoices = parsed.filter((r) => r.kind === 'INVOICE');
-    console.log(`\n${invoices.length} invoices, ${invoices.filter((r) => r.amount === null).length} of them with NO amount parsed`);
+    report(parsed, financeDocs, byId);
   }
   await prisma.$disconnect();
 }
