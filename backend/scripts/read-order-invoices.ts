@@ -225,10 +225,18 @@ function report(
   // The same invoice sitting on two different orders is a real risk of
   // counting its money twice, so it is named rather than silently summed.
   const seen = new Map<string, Set<string>>();
-  for (const p of parsed.filter((x) => x.kind === 'INVOICE' && x.fromStuertz && x.number)) {
-    const set = seen.get(p.number!) ?? new Set<string>();
-    set.add(p.order);
-    seen.set(p.number!, set);
+  const note = (number: string, order: string) => {
+    const set = seen.get(number) ?? new Set<string>();
+    set.add(order);
+    seen.set(number, set);
+  };
+  for (const p of parsed.filter((x) => x.kind === 'INVOICE' && x.fromStuertz && x.number)) note(p.number!, p.order);
+  // Scans have no parsed number, so they would otherwise slip past this
+  // check — and 500857, the one scan here, is exactly the invoice that
+  // turned out to be attached to two different orders.
+  for (const p of parsed.filter((x) => x.amount === null)) {
+    const num = [...SCANS.keys()].find((n) => p.file.includes(n));
+    if (num) note(num, p.order);
   }
   for (const [number, ordersWithIt] of seen) {
     if (ordersWithIt.size > 1) console.log(`\n УВАГА: інвойс ${number} прикріплений до кількох замовлень: ${[...ordersWithIt].join(', ')}`);
