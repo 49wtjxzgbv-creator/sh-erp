@@ -128,19 +128,35 @@ export function parseStuertzDocument(text: string): ParsedDocument {
   const numberLine = headingAt >= 0 ? lines[headingAt + 1] : undefined;
   const number = numberLine && /^[A-Z0-9/\-. ]{3,20}$/i.test(numberLine) ? numberLine.trim() : null;
 
-  // «8,157.84\tInvoice Amount EUR» — the grand total, on the LAST page.
-  // Earlier pages carry «6,302.32 EUR\tAmount Carrie..» running subtotals,
-  // which is why this matches the words rather than "the last number".
-  let amount: number | null = null;
-  let currency: string | null = null;
+  /*
+   * «8,157.84\tInvoice Amount EUR» — the grand total, on the LAST page.
+   * Matched by the WORDS, not by "the last number on the page": earlier
+   * pages carry «6,302.32 EUR\tAmount Carrie..» running subtotals.
+   *
+   * THE POLISH ENTITY PRINTS IT TWICE (found 2026-12-17 — "інвойс 500858
+   * ти взяв злоті а не євро"). STÜRTZ POLSKA invoices state the total in
+   * both currencies, EUR first and PLN second:
+   *
+   *     750.42\tInvoice Amount EUR
+   *     3,227.78\tInvoice Amount PLN
+   *
+   * Keeping whichever matched last therefore took the ZLOTY figure — and
+   * printed it with a € sign, which is how 750,42 € became 3 227,78 €.
+   * So every match is collected and EUR is preferred; the rate is on the
+   * same page («Kurs: 1 EUR = 4.3013 PLN») but converting would be
+   * inventing a number the invoice already states itself.
+   */
+  const totals: Array<{ amount: number; currency: string }> = [];
   for (const line of lines) {
-    const m = line.match(/^([\d.,]+)\s*(?:EUR|USD|PLN)?\s*(?:Invoice Amount|Rechnungsbetrag|Gesamtbetrag)\s*(EUR|USD|PLN)?$/i);
+    const m = line.match(/^([\d.,]+)\s*(EUR|USD|PLN)?\s*(?:Invoice Amount|Rechnungsbetrag|Gesamtbetrag)\s*(EUR|USD|PLN)?$/i);
     if (!m) continue;
     const value = parseMoney(m[1]);
     if (value === null) continue;
-    amount = value;
-    currency = (m[2] ?? 'EUR').toUpperCase();
+    totals.push({ amount: value, currency: (m[2] ?? m[3] ?? 'EUR').toUpperCase() });
   }
+  const chosen = totals.find((t) => t.currency === 'EUR') ?? totals[totals.length - 1] ?? null;
+  const amount = chosen?.amount ?? null;
+  const currency = chosen?.currency ?? null;
 
   const date = lines.find((l) => /^Date:\s*/i.test(l))?.replace(/^Date:\s*/i, '').trim() ?? null;
 
@@ -169,6 +185,8 @@ function money(n: number, currency = 'EUR'): string {
 interface ReportInvoice {
   number: string;
   amount: number;
+  /** Printed as given. An invoice stating PLN must never reach the page wearing a € sign — that is exactly what went wrong once. */
+  currency: string;
   date: string | null;
   /** Why this figure rather than the invoice's own total — e.g. «поз. 10–400». */
   note: string | null;
@@ -217,6 +235,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
       byNumber.set(number, {
         number,
         amount: manual?.amount ?? r.amount ?? 0,
+        currency: manual ? 'EUR' : (r.currency ?? 'EUR'),
         date: manual?.date ?? r.date,
         note: manual?.note ?? null,
       });
@@ -228,7 +247,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
       const number = [...SCANS.keys()].map((k) => k.split(':')[0]).find((n) => r.file.includes(n));
       const manual = number ? manualEntry(number, orderNumber) : undefined;
       if (number && manual && !byNumber.has(number)) {
-        byNumber.set(number, { number, amount: manual.amount, date: manual.date, note: manual.note });
+        byNumber.set(number, { number, amount: manual.amount, currency: 'EUR', date: manual.date, note: manual.note });
       }
     }
     if (byNumber.size === 0) continue;
@@ -245,7 +264,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
   console.log('');
   for (const o of model.orders) {
     console.log(`### Замовлення ${o.orderNumber}`);
-    for (const i of o.invoices) console.log(`  ${i.number.padEnd(10)} ${money(i.amount).padStart(15)}  ${i.note ?? ''}`);
+    for (const i of o.invoices) console.log(`  ${i.number.padEnd(10)} ${money(i.amount, i.currency).padStart(15)}  ${i.note ?? ''}`);
     console.log(`  ${'РАЗОМ'.padEnd(10)} ${money(o.total).padStart(15)}
 `);
   }
@@ -301,7 +320,7 @@ function reportHtml(model: ReportModel): string {
                 (inv) => `<tr>
                   <td class="num">${esc(inv.number)}${inv.note ? `<span class="part">${esc(inv.note)}</span>` : ''}</td>
                   <td class="date">${uaDate(inv.date)}</td>
-                  <td class="money">${money(inv.amount)}</td>
+                  <td class="money">${money(inv.amount, inv.currency)}</td>
                 </tr>`,
               )
               .join('')}
