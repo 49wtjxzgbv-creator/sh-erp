@@ -197,7 +197,7 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
     const invoices = [...byNumber.values()].sort((a, b) => a.number.localeCompare(b.number));
     model.orders.push({
       orderNumber,
-      client: parsed.find((p) => p.order === orderNumber)?.client ?? '',
+      client: canonicalClient(parsed.find((p) => p.order === orderNumber)?.client ?? ''),
       invoices,
       total: invoices.reduce((sum, i) => sum + i.amount, 0),
     });
@@ -212,6 +212,27 @@ function report(parsed: Array<{ order: string; client: string; file: string; hea
   }
 
   return model;
+}
+
+/**
+ * The counterparty's name as it is actually registered (2026-12-17 —
+ * "Stuertz STURTZ як правильно напиши по всьому файлу").
+ *
+ * The documents carry three spellings and they are not interchangeable:
+ * STÜRTZ is the wordmark on every page and the Polish entity's legal
+ * name; «Stuertz» is how the German entity writes itself in its address
+ * and register block (HRB 30817, stuertz.com); «STURTZ» — no umlaut and
+ * no `ue` — appears nowhere on any document and is only how the client
+ * got typed into our own database.
+ *
+ * A financial report should carry the registered form, so every variant
+ * is normalised to one and the report cannot show two of them on the
+ * same sheet.
+ */
+const CLIENT_CANONICAL = 'Stuertz';
+
+function canonicalClient(name: string): string {
+  return /st(ü|ue|u)rtz/i.test(name) ? CLIENT_CANONICAL : name;
 }
 
 /** `<`, `&` and friends, so a counterparty name with an ampersand cannot break the page. */
@@ -300,7 +321,10 @@ function reportHtml(model: ReportModel): string {
     .order { page-break-inside: avoid; margin-bottom: 30px; }
     .order-head { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid #c9ced8; padding-bottom: 6px; margin-bottom: 9px; }
     .order-head h2 { font-size: 13pt; margin: 0; }
-    .order-head .client { font-size: 9pt; color: #5b6472; text-transform: uppercase; letter-spacing: 0.06em; }
+    /* NOT uppercased: `text-transform` would render the registered
+       «Stuertz» as STUERTZ, which is a fourth spelling of a name that
+       already has three. */
+    .order-head .client { font-size: 9.5pt; color: #5b6472; letter-spacing: 0.01em; }
 
     table { width: 100%; border-collapse: collapse; }
     th { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: #5b6472; font-weight: 600; text-align: left; padding: 0 8px 5px 0; }
@@ -324,13 +348,13 @@ function reportHtml(model: ReportModel): string {
         <div class="site">sh-erp.pro</div>
       </div>
       <div class="sheet-title">
-        <h1>Інвойси Stuertz по замовленнях</h1>
+        <h1>Інвойси ${CLIENT_CANONICAL} по замовленнях</h1>
         <div class="sub">Станом на ${stamp}</div>
       </div>
     </div>
 
     <p class="scope">
-      Інвойси <b>Stuertz</b>, прикріплені до замовлень
+      Інвойси <b>${CLIENT_CANONICAL}</b>, прикріплені до замовлень
       <b>${esc(model.orders.map((o) => o.orderNumber).join(', '))}</b>.
       Суми взято з самих інвойсів.
     </p>
