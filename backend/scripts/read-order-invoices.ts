@@ -33,6 +33,72 @@ const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('
 /** Substring of the filename, for looking at one document family at a time. */
 const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
 
+
+/**
+ * What a Stuertz document says about itself.
+ *
+ * Deterministic parsing, not an AI read. Every one of these is produced
+ * by the same ERP on the other side, and it prints the same three
+ * anchors every time:
+ *
+ *   INVOICE            <- first line; a delivery note says DELIVERY NOTE
+ *   223861             <- the number, on the line straight after it
+ *   ...
+ *   8,157.84\tInvoice Amount EUR
+ *
+ * Checked against the amounts somebody had already typed into the
+ * finance module by hand: they agree to the cent. An AI read would cost
+ * money per page, vary between runs, and could not be checked the way
+ * this can.
+ */
+interface ParsedDocument {
+  kind: 'INVOICE' | 'DELIVERY_NOTE' | 'OTHER';
+  number: string | null;
+  amount: number | null;
+  currency: string | null;
+  date: string | null;
+}
+
+/** «8,157.84» — thousands with commas, decimals with a dot. */
+function parseMoney(raw: string): number | null {
+  const n = Number(raw.replace(/\s/g, '').replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+export function parseStuertzDocument(text: string): ParsedDocument {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const head = lines.slice(0, 3).join(' ').toUpperCase();
+
+  const kind: ParsedDocument['kind'] = head.includes('DELIVERY NOTE')
+    ? 'DELIVERY_NOTE'
+    : head.includes('INVOICE') || head.includes('RECHNUNG')
+      ? 'INVOICE'
+      : 'OTHER';
+
+  // The number sits alone on the line after the heading.
+  const headingAt = lines.findIndex((l) => /^(INVOICE|DELIVERY NOTE|RECHNUNG)$/i.test(l));
+  const numberLine = headingAt >= 0 ? lines[headingAt + 1] : undefined;
+  const number = numberLine && /^[A-Z0-9/\-. ]{3,20}$/i.test(numberLine) ? numberLine.trim() : null;
+
+  // «8,157.84\tInvoice Amount EUR» — the grand total, on the LAST page.
+  // Earlier pages carry «6,302.32 EUR\tAmount Carrie..» running subtotals,
+  // which is why this matches the words rather than "the last number".
+  let amount: number | null = null;
+  let currency: string | null = null;
+  for (const line of lines) {
+    const m = line.match(/^([\d.,]+)\s*(?:EUR|USD|PLN)?\s*(?:Invoice Amount|Rechnungsbetrag|Gesamtbetrag)\s*(EUR|USD|PLN)?$/i);
+    if (!m) continue;
+    const value = parseMoney(m[1]);
+    if (value === null) continue;
+    amount = value;
+    currency = (m[2] ?? 'EUR').toUpperCase();
+  }
+
+  const date = lines.find((l) => /^Date:\s*/i.test(l))?.replace(/^Date:\s*/i, '').trim() ?? null;
+
+  return { kind, number, amount, currency, date };
+}
+
 async function bytes(storageKey: string): Promise<Buffer> {
   const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: storageKey }));
   return Buffer.from(await res.Body!.transformToByteArray());
@@ -74,6 +140,7 @@ async function main() {
 
   console.log(`${files.length} PDF attachments across ${orders.length} orders\n`);
 
+  const parsed: Array<{ order: string; file: string } & ParsedDocument> = [];
   let seen = 0;
   for (const f of files) {
     if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
@@ -87,15 +154,28 @@ async function main() {
       console.log(`[${order?.orderNumber}] ${f.originalName}  — UNREADABLE: ${(err as Error).message}`);
       continue;
     }
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-    console.log(`\n=============== [${order?.orderNumber}] ${f.originalName}  (${lines.length} lines)`);
     if (DUMP) {
+      const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+      console.log(`\n=============== [${order?.orderNumber}] ${f.originalName}  (${lines.length} lines)`);
       console.log(lines.join('\n'));
-    } else {
-      console.log(lines.slice(0, 12).join(' | '));
-      const money = lines.filter((l) => /(summe|gesamt|total|betrag|rechnung|invoice|eur|€)/i.test(l));
-      console.log('  MONEY-ISH:', money.slice(0, 12).join(' | '));
+      continue;
     }
+
+    const doc = parseStuertzDocument(text);
+    parsed.push({ order: order?.orderNumber ?? '(без номера)', file: f.originalName, ...doc });
+  }
+
+  if (!DUMP) {
+    const pad = (v: string | number | null, w: number) => String(v ?? '—').padEnd(w).slice(0, w);
+    console.log(`${pad('ЗАМОВЛЕННЯ', 36)} ${pad('ТИП', 14)} ${pad('НОМЕР', 12)} ${'СУМА'.padStart(12)}  ФАЙЛ`);
+    for (const r of parsed) {
+      console.log(
+        `${pad(r.order, 36)} ${pad(r.kind, 14)} ${pad(r.number, 12)} ` +
+          `${(r.amount === null ? '—' : r.amount.toFixed(2)).padStart(12)}  ${r.file}`,
+      );
+    }
+    const invoices = parsed.filter((r) => r.kind === 'INVOICE');
+    console.log(`\n${invoices.length} invoices, ${invoices.filter((r) => r.amount === null).length} of them with NO amount parsed`);
   }
   await prisma.$disconnect();
 }
