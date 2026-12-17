@@ -144,7 +144,7 @@ function money(n: number, currency = 'EUR'): string {
  * from it — and adding both would overstate every total.
  */
 function report(
-  parsed: Array<{ order: string; file: string } & ParsedDocument>,
+  parsed: Array<{ order: string; file: string; head: string } & ParsedDocument>,
   financeDocs: Array<{
     customerOrderId: string;
     documentType: string;
@@ -168,7 +168,13 @@ function report(
   let grand = 0;
   for (const orderNumber of orders) {
     const rows = parsed.filter((p) => p.order === orderNumber && p.kind === 'INVOICE' && p.fromStuertz);
-    const scansHere = parsed.filter((p) => p.order === orderNumber && p.kind !== 'INVOICE' && p.head.includes('НЕМАЄ ТЕКСТОВОГО'));
+    /*
+     * A scan is anything we could not read that carries a --scan number
+     * in its filename. Detecting it by "the text layer is empty" does
+     * NOT work: pdf-parse still returns one «-- 3 of 17 --» marker per
+     * page, so the text is non-empty and says nothing.
+     */
+    const scansHere = parsed.filter((p) => p.order === orderNumber && p.amount === null);
 
     // One line per INVOICE NUMBER, however many times its PDF is attached.
     const byNumber = new Map<string, { amount: number; files: string[]; date: string | null }>();
