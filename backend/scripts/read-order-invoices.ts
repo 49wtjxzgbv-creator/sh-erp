@@ -30,6 +30,8 @@ const r2 = createR2Client();
 
 const DUMP = process.argv.includes('--dump');
 const LIMIT = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1] ?? 0);
+/** Substring of the filename, for looking at one document family at a time. */
+const MATCH = process.argv.find((a) => a.startsWith('--match='))?.split('=')[1]?.toLowerCase() ?? '';
 
 async function bytes(storageKey: string): Promise<Buffer> {
   const res = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: storageKey }));
@@ -74,6 +76,7 @@ async function main() {
 
   let seen = 0;
   for (const f of files) {
+    if (MATCH && !f.originalName.toLowerCase().includes(MATCH)) continue;
     if (LIMIT && seen >= LIMIT) break;
     seen++;
     const order = byId.get(f.entityId);
