@@ -43,6 +43,9 @@ const RULES: Array<{ group: string; test: (name: string, sourcingCode: string | 
 async function main() {
   const companyId = process.env.SOURCING_BOT_COMPANY_ID;
   if (!companyId) throw new Error('SOURCING_BOT_COMPANY_ID is not set — cannot choose a company.');
+  // Session-wide for the READ pass below. The writes set it again inside
+  // their own transaction — see the comment there for why that is not
+  // redundant.
   await prisma.$executeRaw`SELECT set_config('app.current_company_id', ${companyId}, false)`;
 
   const products = await prisma.product.findMany({
@@ -77,18 +80,39 @@ async function main() {
     return;
   }
 
-  let moved = 0;
-  for (const [position, [group, items]] of [...planned.entries()].entries()) {
-    const row = await prisma.stockGroup.upsert({
-      where: { companyId_name: { companyId, name: group } },
-      create: { companyId, name: group, position },
-      update: { position },
-    });
-    const ids = items.filter((i) => i.stockGroupId !== row.id).map((i) => i.id);
-    if (ids.length === 0) continue;
-    await prisma.product.updateMany({ where: { id: { in: ids } }, data: { stockGroupId: row.id } });
-    moved += ids.length;
-  }
+  /*
+   * ONE transaction, and that is not a nicety — it is the only way the
+   * writes see the tenant setting at all.
+   *
+   * `set_config` is per-CONNECTION, and Prisma hands each statement
+   * whichever pooled connection is free. The first version set it once
+   * and then wrote: the reads happened to land on the same connection
+   * and worked, the first INSERT landed on another and Postgres
+   * rejected it with "new row violates row-level security policy".
+   * Inside an interactive transaction every statement runs on one
+   * connection, so `true` (transaction-local) is both correct and
+   * self-cleaning.
+   */
+  const moved = await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_company_id', ${companyId}, true)`;
+
+      let count = 0;
+      for (const [position, [group, items]] of [...planned.entries()].entries()) {
+        const row = await tx.stockGroup.upsert({
+          where: { companyId_name: { companyId, name: group } },
+          create: { companyId, name: group, position },
+          update: { position },
+        });
+        const ids = items.filter((i) => i.stockGroupId !== row.id).map((i) => i.id);
+        if (ids.length === 0) continue;
+        await tx.product.updateMany({ where: { id: { in: ids } }, data: { stockGroupId: row.id } });
+        count += ids.length;
+      }
+      return count;
+    },
+    { timeout: 120_000 },
+  );
   console.log(`\nApplied: ${moved} products assigned.`);
   await prisma.$disconnect();
 }
