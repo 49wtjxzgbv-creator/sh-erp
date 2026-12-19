@@ -1516,7 +1516,7 @@ export class SourcingAppService {
    * in this app uses, and a product with no price is listed and flagged
    * rather than silently counted as free.
    */
-  async getStockCost(identity: ResolvedSourcingIdentity) {
+  async getStockCost(identity: ResolvedSourcingIdentity, groupBy: 'group' | 'supplier' = 'group') {
     if (!identity.permissions.has('reports:valuation')) {
       throw new CodedForbiddenException('SOURCING_STOCK_COST_FORBIDDEN', 'Немає доступу до собівартості складу.');
     }
@@ -1533,6 +1533,7 @@ export class SourcingAppService {
           sellPriceEur: true,
           stockGroup: { select: { id: true, name: true, position: true } },
           unit: { select: { name: true } },
+          suppliers: { select: { price: true, isDefault: true, supplier: { select: { id: true, name: true } } } },
         },
       });
 
@@ -1542,13 +1543,23 @@ export class SourcingAppService {
       for (const p of products) {
         const unitCost = Number(p.sellPriceEur ?? 0);
         const qty = Number(p.qty);
-        const key = p.stockGroup?.id ?? 'none';
-        const bucket = buckets.get(key) ?? {
-          key,
-          name: p.stockGroup?.name ?? 'Без групи',
-          position: p.stockGroup?.position ?? 9999,
-          items: [],
-        };
+        /*
+         * One bucket per product, never two: listing a part under both
+         * of its suppliers would count its money twice. 240 of the 251
+         * in stock have a single supplier anyway; where there are two,
+         * the one marked default wins and otherwise the cheaper offer —
+         * the one we would actually buy at. Same rule as the web
+         * report, deliberately.
+         */
+        const chosenSupplier =
+          p.suppliers.find((x) => x.isDefault) ??
+          [...p.suppliers].sort((a, z) => Number(a.price ?? Infinity) - Number(z.price ?? Infinity))[0];
+        const lens =
+          groupBy === 'supplier'
+            ? { key: chosenSupplier?.supplier.id ?? 'none', name: chosenSupplier?.supplier.name ?? 'Без постачальника', position: 0 }
+            : { key: p.stockGroup?.id ?? 'none', name: p.stockGroup?.name ?? 'Без групи', position: p.stockGroup?.position ?? 9999 };
+        const key = lens.key;
+        const bucket = buckets.get(key) ?? { key, name: lens.name, position: lens.position, items: [] };
         bucket.items.push({
           productId: p.id,
           article: p.article,

@@ -371,10 +371,12 @@ export function useSourcingOrder(orderId: string) {
  * person may see it — a 403 behind a segment nobody can open is noise
  * in the log and a spinner on screen.
  */
-export function useStockCost(enabled: boolean) {
+export function useStockCost(enabled: boolean, groupBy: 'group' | 'supplier' = 'group') {
   return useQuery({
-    queryKey: ['sourcing-app', 'stock-cost'],
-    queryFn: () => sourcingAppClient.get<StockCostResponse>('stock-cost'),
+    // The lens is part of the key — two different answers must not share one cache entry.
+    queryKey: ['sourcing-app', 'stock-cost', groupBy],
+    // This client takes the query map directly, not a `{ query }` wrapper.
+    queryFn: () => sourcingAppClient.get<StockCostResponse>('stock-cost', { groupBy }),
     enabled,
   });
 }

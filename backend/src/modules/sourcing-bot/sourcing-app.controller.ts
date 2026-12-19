@@ -54,8 +54,11 @@ export class SourcingAppController {
 
   @Get('stock-cost')
   @ApiOperation({ summary: 'The warehouse at cost, grouped — «reports:valuation» only.' })
-  async stockCost(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity) {
-    return this.sourcingAppService.getStockCost(identity);
+  async stockCost(
+    @CurrentSourcingIdentity() identity: ResolvedSourcingIdentity,
+    @Query('groupBy') groupBy?: string,
+  ) {
+    return this.sourcingAppService.getStockCost(identity, groupBy === 'supplier' ? 'supplier' : 'group');
   }
 
   @Get('categories')

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Section, Row } from './inset-list';
+import { SegmentButton, SegmentTrack } from './pill-controls';
 import { EmptyState } from './empty-state';
 import { Thumb } from './thumb';
 import { CategoriesIcon, AssemblyIcon } from './icons';
@@ -19,8 +20,24 @@ import type { StockCostGroup } from './sourcing-app-client';
  * when one of those numbers looks wrong. The total leads, since that is
  * the figure somebody opens this for.
  */
+type Lens = 'group' | 'supplier';
+
 export function StockCostPanel() {
-  const { data, isLoading } = useStockCost(true);
+  const [lens, setLens] = useState<Lens>('group');
+  const { data, isLoading } = useStockCost(true, lens);
+
+  const segments = (
+    <div className="px-3 pb-1 pt-2">
+      <SegmentTrack>
+        <SegmentButton active={lens === 'group'} onClick={() => setLens('group')}>
+          Групи
+        </SegmentButton>
+        <SegmentButton active={lens === 'supplier'} onClick={() => setLens('supplier')}>
+          Постачальники
+        </SegmentButton>
+      </SegmentTrack>
+    </div>
+  );
 
   if (isLoading) {
     return (
@@ -38,6 +55,7 @@ export function StockCostPanel() {
 
   return (
     <div className="pb-4">
+      {segments}
       <div className="px-4 pb-3 pt-1">
         <div className="text-[10px] font-medium uppercase leading-[12px] tracking-[0.06em]" style={{ color: 'var(--tg-hint)' }}>
           Склад за собівартістю
@@ -47,7 +65,7 @@ export function StockCostPanel() {
         </div>
       </div>
 
-      <Section title="За групами">
+      <Section title={lens === 'supplier' ? 'За постачальниками' : 'За групами'}>
         {data.groups.map((group) => (
           <GroupRow key={group.key} group={group} />
         ))}
@@ -97,8 +115,9 @@ function GroupRow({ group }: { group: StockCostGroup }) {
   );
 }
 
+/** To the cent (2026-12-19 — "щоб ціни писало також євроценти"): a unit cost of 0,11 € rounded to «0 €» read as free. */
 function eur(n: number): string {
-  return `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 0 }).format(n)} €`;
+  return `${new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} €`;
 }
 
 function qty(n: number): string {

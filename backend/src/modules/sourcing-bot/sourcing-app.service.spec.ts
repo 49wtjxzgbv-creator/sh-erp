@@ -245,6 +245,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
         sellPriceEur: '5',
         stockGroup: { id: 'g1', name: 'Короба', position: 0 },
         unit: { name: 'шт' },
+        suppliers: [{ price: '4', isDefault: false, supplier: { id: 's1', name: 'Stuertz' } }],
       },
       {
         id: 'p2',
@@ -255,6 +256,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
         sellPriceEur: null,
         stockGroup: null,
         unit: { name: 'шт' },
+        suppliers: [],
       },
     ];
 
@@ -270,6 +272,15 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       expect(result.totalCost).toBe(50);
       const boxes = result.groups.find((g: any) => g.name === 'Короба');
       expect(boxes).toMatchObject({ itemCount: 1, totalCost: 50 });
+    });
+
+    it('groups by supplier when asked, counting each product once', async () => {
+      tx.product.findMany.mockResolvedValue(withStock);
+
+      const result: any = await service.getStockCost(valuationReader, 'supplier');
+
+      expect(result.groups.map((g: any) => g.name).sort()).toEqual(['Stuertz', 'Без постачальника']);
+      expect(result.totalCost).toBe(50);
     });
 
     it('lists a product with no price and flags it rather than hiding it', async () => {
