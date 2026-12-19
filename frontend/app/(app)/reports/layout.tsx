@@ -10,6 +10,9 @@ const TABS = [
   { href: '/reports', labelKey: 'reorderSuggestions' },
   { href: '/reports/valuation', labelKey: 'warehouseValuation', permission: 'reports:valuation' },
   { href: '/reports/production-rollup', labelKey: 'productionRollup' },
+  // Needs the orders' own documents, so it rides on customer-orders:read
+  // in addition to reports:read — see ReportsController.
+  { href: '/reports/invoice-summary', labelKey: 'invoiceSummary', permission: 'customer-orders:read' },
 ] as const;
 
 export default function ReportsLayout({ children }: { children: React.ReactNode }) {
@@ -18,8 +21,11 @@ export default function ReportsLayout({ children }: { children: React.ReactNode 
   const activeHref =
     TABS.find((tab) => (tab.href === '/reports' ? pathname === '/reports' : pathname.startsWith(tab.href)))?.href ??
     TABS[0].href;
-  const canValuation = useHasPermission('reports:valuation');
-  const tabs = TABS.filter((tab) => !('permission' in tab) || canValuation);
+  const permissions = {
+    'reports:valuation': useHasPermission('reports:valuation'),
+    'customer-orders:read': useHasPermission('customer-orders:read'),
+  } as Record<string, boolean>;
+  const tabs = TABS.filter((tab) => !('permission' in tab) || permissions[tab.permission]);
 
   return (
     <div className="space-y-4">

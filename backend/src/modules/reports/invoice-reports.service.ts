@@ -46,7 +46,10 @@ export class InvoiceReportsService {
     return (await new PDFParse({ data: bytes }).getText()).text;
   }
 
-  async list(user: RequestUser) {
+  // The tenant extension scopes every query to the caller's company, so
+  // `list` needs nothing off the user itself — the parameter stays for
+  // the shape every other method here has.
+  async list(_user: RequestUser) {
     const reports = await this.prisma.tenant.invoiceReport.findMany({
       orderBy: { updatedAt: 'desc' },
       include: {
