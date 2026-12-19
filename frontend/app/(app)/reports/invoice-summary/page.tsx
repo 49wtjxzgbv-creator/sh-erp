@@ -112,11 +112,32 @@ function NewReportCard({ onCreated, onCancel }: { onCreated: (id: string) => voi
   const toggle = (id: string) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
+  /*
+   * The name writes itself from the orders (2026-12-19 — "не працює
+   * кнопка сформувати").
+   *
+   * It did not work because it was DISABLED, waiting for a name nobody
+   * had been asked for: the button simply sat there grey with no
+   * explanation, which is a dead end I built. A report over 441639 and
+   * 440172 has an obvious name, so it gets one and the field becomes an
+   * override rather than a toll gate. The only thing that can now block
+   * the button is having picked no orders — and that says so out loud.
+   */
+  const pickedNumbers = picked
+    .map((id) => orders?.items.find((o) => o.id === id)?.orderNumber?.trim() || t('noOrderNumber'))
+    .join(', ');
+  const effectiveName = name.trim() || (picked.length > 0 ? `${t('invoiceSummary')} · ${pickedNumbers}` : '');
+
   return (
     <Card className="space-y-4 p-4">
       <div className="space-y-1.5">
         <Label htmlFor="report-name">{t('reportName')}</Label>
-        <Input id="report-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('reportNamePlaceholder')} />
+        <Input
+          id="report-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={effectiveName || t('reportNamePlaceholder')}
+        />
       </div>
 
       <div className="space-y-1.5">
@@ -140,10 +161,10 @@ function NewReportCard({ onCreated, onCancel }: { onCreated: (id: string) => voi
 
       <div className="flex gap-2">
         <Button
-          disabled={picked.length === 0 || name.trim() === '' || create.isPending}
+          disabled={picked.length === 0 || create.isPending}
           onClick={async () => {
             try {
-              const made = await create.mutateAsync({ name: name.trim(), orderIds: picked });
+              const made = await create.mutateAsync({ name: effectiveName, orderIds: picked });
               onCreated(made.id);
             } catch (err) {
               toast.error((err as Error).message, t('reportBuildFailed'));
@@ -157,6 +178,8 @@ function NewReportCard({ onCreated, onCancel }: { onCreated: (id: string) => voi
           {t('cancel')}
         </Button>
       </div>
+      {/* A disabled button must always say what it is waiting for. */}
+      {picked.length === 0 ? <p className="text-xs text-muted-foreground">{t('pickAtLeastOneOrder')}</p> : null}
       {/* Every attached PDF is opened and read, so this is not instant. */}
       {create.isPending ? <p className="text-xs text-muted-foreground">{t('readingAttachments')}</p> : null}
     </Card>

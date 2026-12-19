@@ -1563,7 +1563,8 @@
     "addLine": "Dodaj",
     "polandTag": "Polska",
     "manualTag": "wpisane ręcznie",
-    "unreadableTag": "nie udało się odczytać"
+    "unreadableTag": "nie udało się odczytać",
+    "pickAtLeastOneOrder": "Wybierz co najmniej jedno zamówienie."
   },
   "ai": {
     "title": "Asystent AI",

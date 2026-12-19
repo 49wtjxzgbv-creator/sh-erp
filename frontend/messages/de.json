@@ -1563,7 +1563,8 @@
     "addLine": "Hinzufügen",
     "polandTag": "Polen",
     "manualTag": "manuell eingetragen",
-    "unreadableTag": "nicht lesbar"
+    "unreadableTag": "nicht lesbar",
+    "pickAtLeastOneOrder": "Wählen Sie mindestens einen Auftrag."
   },
   "ai": {
     "title": "KI-Assistent",

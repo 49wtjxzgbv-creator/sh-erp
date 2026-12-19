@@ -1664,7 +1664,8 @@
     "addLine": "Додати",
     "polandTag": "Польща",
     "manualTag": "вписано вручну",
-    "unreadableTag": "не вдалося прочитати"
+    "unreadableTag": "не вдалося прочитати",
+    "pickAtLeastOneOrder": "Оберіть хоча б одне замовлення."
   },
   "ai": {
     "title": "AI-асистент",

@@ -1563,7 +1563,8 @@
     "addLine": "Add",
     "polandTag": "Poland",
     "manualTag": "entered by hand",
-    "unreadableTag": "could not be read"
+    "unreadableTag": "could not be read",
+    "pickAtLeastOneOrder": "Pick at least one order."
   },
   "ai": {
     "title": "AI Assistant",
