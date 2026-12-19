@@ -15,6 +15,7 @@ import {
   deleteInvoiceReport,
   type CreateInvoiceReportInput,
   type UpdateInvoiceReportInput,
+  getStockCost,
 } from '@/lib/api-client/reports';
 
 /** All three reports are read-only — no mutations, so no useMutation hooks in this file. */
@@ -78,4 +79,8 @@ export function useDeleteInvoiceReport() {
     mutationFn: (id: string) => deleteInvoiceReport(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['reports', 'invoice-reports'] }),
   });
+}
+
+export function useStockCost(groupBy: 'group' | 'supplier') {
+  return useQuery({ queryKey: ['reports', 'stock-cost', groupBy], queryFn: () => getStockCost(groupBy) });
 }

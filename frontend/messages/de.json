@@ -1566,7 +1566,18 @@
     "unreadableTag": "nicht lesbar",
     "pickAtLeastOneOrder": "Wählen Sie mindestens einen Auftrag.",
     "deleteLine": "Zeile löschen",
-    "deleteLineHint": "Endgültig aus dem Bericht entfernen. Ein erneutes Einlesen holt sie nicht zurück."
+    "deleteLineHint": "Endgültig aus dem Bericht entfernen. Ein erneutes Einlesen holt sie nicht zurück.",
+    "stockCost": "Lager zu Selbstkosten",
+    "byStockGroup": "Nach Gruppen",
+    "bySupplier": "Nach Lieferanten",
+    "stockAtCost": "Lager zu Selbstkosten",
+    "finishedGoodsInStock": "Fertigwaren im Lager",
+    "finishedGoodsHint": "{units} Stück zu den bei der Fertigung erfassten Kosten — getrennt von den Artikeln oben, weil diese Zahl eine Tatsache ist und kein aktueller Preis × Menge.",
+    "missingPrices": "ohne Preis: {count}",
+    "positions": "{count} Pos.",
+    "unitCost": "Kosten je Stück",
+    "lineCost": "Summe",
+    "noPrice": "kein Preis"
   },
   "ai": {
     "title": "KI-Assistent",

@@ -1566,7 +1566,18 @@
     "unreadableTag": "could not be read",
     "pickAtLeastOneOrder": "Pick at least one order.",
     "deleteLine": "Delete line",
-    "deleteLineHint": "Remove it from the report for good. Re-reading the documents will not bring it back."
+    "deleteLineHint": "Remove it from the report for good. Re-reading the documents will not bring it back.",
+    "stockCost": "Stock at cost",
+    "byStockGroup": "By group",
+    "bySupplier": "By supplier",
+    "stockAtCost": "Stock at cost",
+    "finishedGoodsInStock": "Finished goods in stock",
+    "finishedGoodsHint": "{units} units at the cost recorded when they were produced — kept apart from the products above, because that figure is a fact rather than a current price × quantity.",
+    "missingPrices": "no price: {count}",
+    "positions": "{count} items",
+    "unitCost": "Cost per unit",
+    "lineCost": "Total",
+    "noPrice": "no price"
   },
   "ai": {
     "title": "AI Assistant",

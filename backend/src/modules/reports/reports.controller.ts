@@ -7,6 +7,7 @@ import { MonthlyProductionRollupQueryDto, ReorderSuggestionsQueryDto } from './d
 import { ReportsService } from './reports.service';
 import { CreateInvoiceReportDto, UpdateInvoiceReportDto } from './dto/invoice-report.dto';
 import { InvoiceReportsService } from './invoice-reports.service';
+import { StockCostService } from './stock-cost.service';
 
 @ApiTags('reports')
 @Controller({ path: 'reports', version: '1' })
@@ -14,7 +15,21 @@ export class ReportsController {
   constructor(
     private readonly reportsService: ReportsService,
     private readonly invoiceReports: InvoiceReportsService,
+    private readonly stockCost: StockCostService,
   ) {}
+
+  /**
+   * The warehouse at cost, grouped either by its own groups («Короба»,
+   * «Метизи») or by supplier (2026-12-19). `reports:valuation` and not
+   * plain `reports:read`: this is what the stock is worth, the same
+   * sensitivity the existing valuation report is already behind.
+   */
+  @Get('stock-cost')
+  @RequirePermissions('reports:valuation')
+  @ApiOperation({ summary: 'Stock at cost, by stock group or by supplier, each group expanding to its items.' })
+  async warehouseAtCost(@CurrentUser() user: RequestUser, @Query('groupBy') groupBy?: string) {
+    return this.stockCost.getStockCost(user, groupBy === 'supplier' ? 'supplier' : 'group');
+  }
 
   @Get('reorder-suggestions')
   @RequirePermissions('reports:read')

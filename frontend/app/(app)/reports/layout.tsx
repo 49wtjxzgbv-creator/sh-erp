@@ -13,6 +13,9 @@ const TABS = [
   // Needs the orders' own documents, so it rides on customer-orders:read
   // in addition to reports:read — see ReportsController.
   { href: '/reports/invoice-summary', labelKey: 'invoiceSummary', permission: 'customer-orders:read' },
+  // Same sensitivity as the existing valuation report — it is what the
+  // stock is worth.
+  { href: '/reports/stock-cost', labelKey: 'stockCost', permission: 'reports:valuation' },
 ] as const;
 
 export default function ReportsLayout({ children }: { children: React.ReactNode }) {

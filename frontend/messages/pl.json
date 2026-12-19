@@ -1566,7 +1566,18 @@
     "unreadableTag": "nie udało się odczytać",
     "pickAtLeastOneOrder": "Wybierz co najmniej jedno zamówienie.",
     "deleteLine": "Usuń wiersz",
-    "deleteLineHint": "Usuń z raportu na stałe. Ponowny odczyt dokumentów go nie przywróci."
+    "deleteLineHint": "Usuń z raportu na stałe. Ponowny odczyt dokumentów go nie przywróci.",
+    "stockCost": "Magazyn w cenie kosztu",
+    "byStockGroup": "Wedługu grup",
+    "bySupplier": "Według dostawców",
+    "stockAtCost": "Magazyn w cenie kosztu",
+    "finishedGoodsInStock": "Wyroby gotowe w magazynie",
+    "finishedGoodsHint": "{units} szt. po koszcie zapisanym w chwili produkcji — osobno od pozycji powyżej, bo ta liczba jest faktem, a nie bieżącą ceną × ilość.",
+    "missingPrices": "bez ceny: {count}",
+    "positions": "{count} poz.",
+    "unitCost": "Koszt za szt.",
+    "lineCost": "Suma",
+    "noPrice": "brak ceny"
   },
   "ai": {
     "title": "Asystent AI",

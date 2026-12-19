@@ -188,3 +188,44 @@ export function deleteInvoiceReport(id: string): Promise<{ deleted: boolean }> {
 export function getInvoiceReportPdf(id: string): Promise<Blob> {
   return apiClient.getBlob(`reports/invoice-reports/${id}/pdf`);
 }
+
+// ---------------------------------------------------------------------
+// Stock at cost (2026-12-19) — "бачити оцінку складу по собівартості".
+// ---------------------------------------------------------------------
+
+export interface StockCostItem {
+  productId: string;
+  article: string;
+  name: string;
+  unit: string | null;
+  qty: number;
+  unitCost: number;
+  cost: number;
+  /** No price on the product at all — the line is listed but worth nothing yet. */
+  missingPrice: boolean;
+}
+
+export interface StockCostGroup {
+  key: string;
+  name: string;
+  itemCount: number;
+  missingPriceCount: number;
+  totalCost: number;
+  items: StockCostItem[];
+}
+
+export interface StockCost {
+  groupBy: 'group' | 'supplier';
+  groups: StockCostGroup[];
+  totalCost: number;
+  /** Finished units, at the cost recorded when they were produced — a fact, not a current price × quantity. */
+  finishedGoods: {
+    units: number;
+    totalCost: number;
+    items: Array<{ assemblyId: string; article: string | null; name: string; units: number; cost: number }>;
+  };
+}
+
+export function getStockCost(groupBy: 'group' | 'supplier'): Promise<StockCost> {
+  return apiClient.get<StockCost>('reports/stock-cost', { query: { groupBy } });
+}

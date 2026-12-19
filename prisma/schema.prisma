@@ -174,6 +174,7 @@ model Company {
   purchaseOrderPayments          PurchaseOrderPayment[]
   purchaseOrderExpenses          PurchaseOrderExpense[]
   customerOrderDocuments         CustomerOrderDocument[]
+  stockGroups                    StockGroup[]
   invoiceReports                 InvoiceReport[]
   invoiceReportOrders            InvoiceReportOrder[]
   invoiceReportLines             InvoiceReportLine[]
@@ -901,6 +902,9 @@ model Product {
   purpose      String?
   description  String?
   category     String?
+  /// Which warehouse group this sits in on the cost report (2026-12-19) — «Короба», «Метизи», «Ролики та шестерні». Null means it has not been sorted yet and shows under «Без групи».
+  stockGroupId String?    @db.Uuid
+  stockGroup   StockGroup? @relation(fields: [companyId, stockGroupId], references: [companyId, id], onDelete: SetNull)
   productGroup String?
   family       String?
   type         String?
@@ -5289,4 +5293,36 @@ enum InvoiceReportLineSource {
   PARSED
   /// Typed in by a person — an invoice with no attachment anywhere.
   MANUAL
+}
+
+// ============================================================================
+// SECTION: STOCK GROUPS  (module: ReportsModule)
+//
+// "Детально бачити що скільки коштує по собівартості у нас на складі
+// короба метизи цинковка і тд" (2026-12-19).
+//
+// A grouping the warehouse actually thinks in, which no existing field
+// carried: `Product.category` is free text and had put 176 of the 251
+// items in stock into one bucket called «комплектуючі», and the sourcing
+// categories are about WHO BUYS a part, not what it is — короба sit
+// inside «В. Лазерна різка + гнуття» together with unrelated sheet metal.
+// ============================================================================
+
+model StockGroup {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  name      String
+  /// Display order on the report; ties fall back to name.
+  position  Int    @default(0)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  products Product[]
+
+  @@unique([companyId, name])
+  @@unique([companyId, id])
+  @@index([companyId])
+  @@map("stock_groups")
 }
