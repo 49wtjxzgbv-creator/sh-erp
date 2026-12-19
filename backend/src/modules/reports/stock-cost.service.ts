@@ -113,7 +113,13 @@ export class StockCostService {
   }
 }
 
-interface StockCostItem {
+/**
+ * Exported, and it has to be: the controller's return type is inferred
+ * from this service, and `nest build` emits declarations — an unexported
+ * interface in that position fails with TS4053 ("cannot be named"). It
+ * compiled locally because `tsc --noEmit` never generates them.
+ */
+export interface StockCostItem {
   productId: string;
   article: string;
   name: string;
