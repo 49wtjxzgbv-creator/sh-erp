@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadingBlock } from '@/components/ui/loading-block';
+import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -18,6 +19,7 @@ import {
   useStockCost,
   useStockGroups,
 } from '@/lib/hooks/use-reports';
+import { useFilesForEntities } from '@/lib/hooks/use-files';
 import type { StockCostGroup } from '@/lib/api-client/reports';
 
 /** Moving a product out of every group — a real destination, not an absence. */
@@ -136,6 +138,18 @@ function GroupRow({
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(group.name);
+  /*
+   * Photos are fetched per OPENED group, not for the whole warehouse:
+   * `enabled` on the hook keeps a closed group from asking for anything,
+   * so opening «Короба» costs five thumbnails rather than 130.
+   *
+   * Fetched here rather than returned by the report itself on purpose —
+   * these are presigned URLs with a lifetime, and baking them into a
+   * cached valuation response would hand out links that expire while the
+   * page is still on screen.
+   */
+  const productIds = useMemo(() => (open ? group.items.map((i) => i.productId) : []), [open, group.items]);
+  const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
   const rename = useRenameStockGroup();
   const remove = useDeleteStockGroup();
   const assign = useAssignStockGroup();
@@ -201,6 +215,7 @@ function GroupRow({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-16" />
               <TableHead className="w-32">{t('article')}</TableHead>
               <TableHead>{t('productName')}</TableHead>
               <TableHead className="w-28 text-right">{t('qty')}</TableHead>
@@ -212,6 +227,9 @@ function GroupRow({
           <TableBody>
             {group.items.map((item) => (
               <TableRow key={item.productId}>
+                <TableCell>
+                  <Avatar src={photosByProduct?.[item.productId]?.[0]?.downloadUrl} size="lg" alt={item.name} />
+                </TableCell>
                 <TableCell className="font-medium">{item.article}</TableCell>
                 <TableCell>{item.name}</TableCell>
                 <TableCell className="text-right tabular-nums">
