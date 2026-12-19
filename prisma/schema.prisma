@@ -5268,6 +5268,9 @@ model InvoiceReportLine {
   /// Kept in the report but left off the sheet — a document that turned out not to be an invoice.
   excluded    Boolean @default(false)
 
+  /// Removed from the report by hand. SOFT, because `refresh` would otherwise walk the line straight back in off the same attachment — the row is the record of that decision.
+  deletedAt DateTime? @db.Timestamptz(3)
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 

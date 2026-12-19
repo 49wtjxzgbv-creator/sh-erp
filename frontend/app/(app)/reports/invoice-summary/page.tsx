@@ -295,6 +295,7 @@ function ReportEditor({ reportId }: { reportId: string }) {
                   <TableHead className="w-40 text-right">{t('invoiceAmount')}</TableHead>
                   <TableHead>{t('invoiceNote')}</TableHead>
                   <TableHead className="w-24">{t('onTheSheet')}</TableHead>
+                  <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -379,6 +380,24 @@ function LineRow({ line, onSave }: { line: InvoiceReportLine; onSave: (patch: Re
           aria-label={t('onTheSheet')}
         />
       </TableCell>
+      <TableCell>
+        {/*
+          Distinct from the checkbox beside it, and the difference
+          matters: unticking keeps the line in the report and off the
+          sheet, deleting takes it out of the report altogether. A line
+          removed here does NOT come back on «Оновити з документів» —
+          the removal is remembered.
+        */}
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t('deleteLine')}
+          title={t('deleteLineHint')}
+          onClick={() => onSave({ delete: true })}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </TableCell>
     </TableRow>
   );
 }
@@ -405,7 +424,7 @@ function AddLineRow({ onAdd }: { onAdd: (input: { invoiceNumber: string; amount:
           className="h-8 text-right tabular-nums"
         />
       </TableCell>
-      <TableCell colSpan={2}>
+      <TableCell colSpan={3}>
         <Button
           size="sm"
           variant="outline"

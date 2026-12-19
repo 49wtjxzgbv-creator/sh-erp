@@ -1564,7 +1564,9 @@
     "polandTag": "Polen",
     "manualTag": "manuell eingetragen",
     "unreadableTag": "nicht lesbar",
-    "pickAtLeastOneOrder": "Wählen Sie mindestens einen Auftrag."
+    "pickAtLeastOneOrder": "Wählen Sie mindestens einen Auftrag.",
+    "deleteLine": "Zeile löschen",
+    "deleteLineHint": "Endgültig aus dem Bericht entfernen. Ein erneutes Einlesen holt sie nicht zurück."
   },
   "ai": {
     "title": "KI-Assistent",

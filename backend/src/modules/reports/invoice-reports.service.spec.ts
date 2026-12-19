@@ -160,6 +160,35 @@ describe('InvoiceReportsService', () => {
     await expect(service.create(user, { name: 'Звіт', orderIds: [] })).rejects.toThrow(/хоча б одне/);
   });
 
+  describe('deleting a line', () => {
+    it('marks it deleted rather than removing the row', async () => {
+      await service.update(user, 'rep1', { lines: [{ id: 'l1', delete: true }] });
+
+      expect(prisma.tenant.invoiceReportLine.delete).not.toHaveBeenCalled();
+      expect(prisma.tenant.invoiceReportLine.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'l1' }, data: { deletedAt: expect.any(Date) } }),
+      );
+    });
+
+    /*
+     * The reason the delete is soft. A hard one would work exactly once:
+     * the attachment is still on the order, so the next re-read would
+     * find the invoice again and walk it straight back in.
+     */
+    it('stays deleted when the documents are re-read', async () => {
+      prisma.tenant.invoiceReportOrder.findMany.mockResolvedValue([{ customerOrderId: 'o1', position: 0 }]);
+      prisma.tenant.invoiceReportLine.findMany.mockResolvedValue([
+        { customerOrderId: 'o1', invoiceNumber: '500858', deletedAt: new Date() },
+      ]);
+      attach([{ id: 'f1', entityId: 'o1', originalName: '500858.pdf', text: INVOICE_PDF }]);
+
+      const result = await service.refresh(user, 'rep1');
+
+      expect(result.added).toBe(0);
+      expect(created).toHaveLength(0);
+    });
+  });
+
   describe('refresh', () => {
     it('adds an invoice that was attached since, and touches nothing that exists', async () => {
       prisma.tenant.invoiceReportOrder.findMany.mockResolvedValue([{ customerOrderId: 'o1', position: 0 }]);

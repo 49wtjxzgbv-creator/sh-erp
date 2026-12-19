@@ -1564,7 +1564,9 @@
     "polandTag": "Poland",
     "manualTag": "entered by hand",
     "unreadableTag": "could not be read",
-    "pickAtLeastOneOrder": "Pick at least one order."
+    "pickAtLeastOneOrder": "Pick at least one order.",
+    "deleteLine": "Delete line",
+    "deleteLineHint": "Remove it from the report for good. Re-reading the documents will not bring it back."
   },
   "ai": {
     "title": "AI Assistant",

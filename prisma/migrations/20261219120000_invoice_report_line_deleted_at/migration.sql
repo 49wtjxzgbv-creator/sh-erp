@@ -1,0 +1,11 @@
+-- Deleting a line from the report editor (2026-12-19 — "додай можливість
+-- не тільки додавати інвойси а й видаляти в редакторі").
+--
+-- SOFT, and that is the whole point. A hard delete would work exactly
+-- once: `refresh` re-reads the attachments and adds every invoice it
+-- does not already know about, so a deleted line would walk back in on
+-- the next «Оновити з документів» with no way to tell it apart from a
+-- genuinely new one. The row stays as the record of that decision — and
+-- the unique index on (report, order, invoice number) keeps holding,
+-- which a hard delete would also have given up.
+ALTER TABLE "invoice_report_lines" ADD COLUMN "deletedAt" TIMESTAMPTZ(3);

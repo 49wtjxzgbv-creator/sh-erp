@@ -1564,7 +1564,9 @@
     "polandTag": "Polska",
     "manualTag": "wpisane ręcznie",
     "unreadableTag": "nie udało się odczytać",
-    "pickAtLeastOneOrder": "Wybierz co najmniej jedno zamówienie."
+    "pickAtLeastOneOrder": "Wybierz co najmniej jedno zamówienie.",
+    "deleteLine": "Usuń wiersz",
+    "deleteLineHint": "Usuń z raportu na stałe. Ponowny odczyt dokumentów go nie przywróci."
   },
   "ai": {
     "title": "Asystent AI",

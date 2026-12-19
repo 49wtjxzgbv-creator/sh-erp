@@ -54,7 +54,7 @@ export class InvoiceReportsService {
       orderBy: { updatedAt: 'desc' },
       include: {
         orders: { include: { customerOrder: { select: { orderNumber: true } } }, orderBy: { position: 'asc' } },
-        lines: { select: { amount: true, excluded: true } },
+        lines: { where: { deletedAt: null }, select: { amount: true, excluded: true } },
       },
     });
 
@@ -77,7 +77,7 @@ export class InvoiceReportsService {
           orderBy: { position: 'asc' },
           include: { customerOrder: { select: { id: true, orderNumber: true, clientName: true } } },
         },
-        lines: { orderBy: [{ customerOrderId: 'asc' }, { invoiceNumber: 'asc' }] },
+        lines: { where: { deletedAt: null }, orderBy: [{ customerOrderId: 'asc' }, { invoiceNumber: 'asc' }] },
       },
     });
     if (!report) throw new CodedNotFoundException('INVOICE_REPORT_NOT_FOUND', 'Звіт не знайдено.');
@@ -152,7 +152,15 @@ export class InvoiceReportsService {
     }
     for (const line of dto.lines ?? []) {
       if (line.delete) {
-        await this.prisma.tenant.invoiceReportLine.delete({ where: { id: line.id } });
+        /*
+         * Soft. `refresh` keeps every line it has ever seen in its
+         * "known" set, so a deleted invoice stays deleted instead of
+         * reappearing off the same attachment on the next re-read.
+         */
+        await this.prisma.tenant.invoiceReportLine.update({
+          where: { id: line.id },
+          data: { deletedAt: new Date() },
+        });
         continue;
       }
       await this.prisma.tenant.invoiceReportLine.update({
@@ -205,6 +213,9 @@ export class InvoiceReportsService {
    * attachment that was typed in from the order card.
    */
   async refresh(user: RequestUser, id: string) {
+    // Deliberately NOT filtered by deletedAt: a line somebody removed is
+    // still known, and knowing it is what stops the re-read from
+    // resurrecting it.
     const existing = await this.prisma.tenant.invoiceReportLine.findMany({ where: { reportId: id } });
     const orders = await this.prisma.tenant.invoiceReportOrder.findMany({
       where: { reportId: id },
