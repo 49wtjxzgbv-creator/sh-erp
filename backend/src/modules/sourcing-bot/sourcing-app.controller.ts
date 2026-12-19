@@ -43,7 +43,19 @@ export class SourcingAppController {
   @Get('me')
   @ApiOperation({ summary: 'The paired identity for the current Telegram user — name shown in the Mini App header.' })
   async me(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity) {
-    return { fullName: identity.fullName, isAdmin: identity.isAdmin };
+    return {
+      fullName: identity.fullName,
+      isAdmin: identity.isAdmin,
+      // Drives whether the «Склад» segment appears at all — what the
+      // stock is worth is not something every paired user may see.
+      canSeeStockCost: identity.permissions.has('reports:valuation'),
+    };
+  }
+
+  @Get('stock-cost')
+  @ApiOperation({ summary: 'The warehouse at cost, grouped — «reports:valuation» only.' })
+  async stockCost(@CurrentSourcingIdentity() identity: ResolvedSourcingIdentity) {
+    return this.sourcingAppService.getStockCost(identity);
   }
 
   @Get('categories')

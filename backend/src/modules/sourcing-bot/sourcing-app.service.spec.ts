@@ -27,6 +27,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
   const identity = { userId: 'u1', companyId: 'c1', fullName: 'Іван', isAdmin: false, permissions: new Set<string>() } as any;
   /** The orders screens are the only endpoints here behind a permission — everything else is catalogue data, open to any paired user. */
   const orderReader = { ...identity, permissions: new Set(['customer-orders:read']) } as any;
+  const valuationReader = { ...identity, permissions: new Set(['reports:valuation']) } as any;
 
   beforeEach(async () => {
     tx = {
@@ -224,6 +225,61 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
       const result: any = await service.getOrders(orderReader);
 
       expect(result.orders[0].percentComplete).toBeNull();
+    });
+  });
+
+  /*
+   * "Додай також можливість відображати у вебдодатку телеграм
+   * собівартість складу з списком" (2026-12-19). What the stock is
+   * worth is not something every paired user may see, so the permission
+   * is the first thing this covers.
+   */
+  describe('getStockCost', () => {
+    const withStock = [
+      {
+        id: 'p1',
+        article: 'A1',
+        name: 'U-Blech',
+        nameUk: null,
+        qty: '10',
+        sellPriceEur: '5',
+        stockGroup: { id: 'g1', name: 'Короба', position: 0 },
+        unit: { name: 'шт' },
+      },
+      {
+        id: 'p2',
+        article: 'A2',
+        name: 'Schraube',
+        nameUk: null,
+        qty: '3',
+        sellPriceEur: null,
+        stockGroup: null,
+        unit: { name: 'шт' },
+      },
+    ];
+
+    it('refuses a user without reports:valuation', async () => {
+      await expect(service.getStockCost(identity)).rejects.toThrow(/доступу/);
+    });
+
+    it('groups by stock group and totals each one', async () => {
+      tx.product.findMany.mockResolvedValue(withStock);
+
+      const result: any = await service.getStockCost(valuationReader);
+
+      expect(result.totalCost).toBe(50);
+      const boxes = result.groups.find((g: any) => g.name === 'Короба');
+      expect(boxes).toMatchObject({ itemCount: 1, totalCost: 50 });
+    });
+
+    it('lists a product with no price and flags it rather than hiding it', async () => {
+      tx.product.findMany.mockResolvedValue(withStock);
+
+      const result: any = await service.getStockCost(valuationReader);
+      const ungrouped = result.groups.find((g: any) => g.name === 'Без групи');
+
+      expect(ungrouped).toMatchObject({ missingPriceCount: 1, totalCost: 0 });
+      expect(ungrouped.items[0]).toMatchObject({ article: 'A2', missingPrice: true });
     });
   });
 

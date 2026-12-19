@@ -21,6 +21,7 @@ import {
   type ProductRow,
   type SourcingOrderRow,
   type SourcingOrderDetail,
+  type StockCostResponse,
 } from './sourcing-app-client';
 
 /** The Mini App's own "not paired yet" screen checks for this specific code (TelegramWebAppAuthGuard) rather than a generic error state. */
@@ -32,7 +33,8 @@ export function isNotPairedError(err: unknown): boolean {
 export function useMe(enabled: boolean) {
   return useQuery({
     queryKey: ['sourcing-app', 'me'],
-    queryFn: () => sourcingAppClient.get<{ fullName: string; isAdmin: boolean }>('me'),
+    queryFn: () =>
+      sourcingAppClient.get<{ fullName: string; isAdmin: boolean; canSeeStockCost: boolean }>('me'),
     enabled,
     retry: false,
     staleTime: 10 * 60 * 1000,
@@ -361,5 +363,18 @@ export function useSourcingOrder(orderId: string) {
     queryKey: ['sourcing-app', 'orders', orderId],
     queryFn: () => sourcingAppClient.get<SourcingOrderDetail>(`orders/${orderId}`),
     enabled: orderId.length > 0,
+  });
+}
+
+/**
+ * The warehouse at cost (2026-12-19). Only asked for when `me` says the
+ * person may see it — a 403 behind a segment nobody can open is noise
+ * in the log and a spinner on screen.
+ */
+export function useStockCost(enabled: boolean) {
+  return useQuery({
+    queryKey: ['sourcing-app', 'stock-cost'],
+    queryFn: () => sourcingAppClient.get<StockCostResponse>('stock-cost'),
+    enabled,
   });
 }

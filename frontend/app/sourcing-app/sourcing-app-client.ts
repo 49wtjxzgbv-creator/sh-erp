@@ -335,3 +335,34 @@ export interface SourcingOrderItem {
   photoUrl: string | null;
   componentCount: number;
 }
+
+// ---------------------------------------------------------------------
+// Stock at cost (2026-12-19) — "собівартість складу з списком".
+// ---------------------------------------------------------------------
+
+export interface StockCostItem {
+  productId: string;
+  article: string;
+  name: string;
+  unit: string | null;
+  photoUrl: string | null;
+  qty: number;
+  unitCost: number;
+  cost: number;
+  /** No price on the product — listed and flagged, never counted as free. */
+  missingPrice: boolean;
+}
+
+export interface StockCostGroup {
+  key: string;
+  name: string;
+  itemCount: number;
+  missingPriceCount: number;
+  totalCost: number;
+  items: StockCostItem[];
+}
+
+export interface StockCostResponse {
+  groups: StockCostGroup[];
+  totalCost: number;
+}

@@ -1503,6 +1503,81 @@ export class SourcingAppService {
     };
   }
 
+  /**
+   * The warehouse at cost, grouped, for the Mini App (2026-12-19 —
+   * "додай також можливість відображати у вебдодатку телеграм
+   * собівартість складу з списком").
+   *
+   * Reimplemented here rather than imported from `StockCostService`:
+   * this runs in the standalone sourcing-bot process, whose module tree
+   * deliberately excludes the main ERP's services (see
+   * `SourcingBotModule`). What must not drift is the RULE, so it is
+   * spelled out — cost is `sellPriceEur`, the one basis every valuation
+   * in this app uses, and a product with no price is listed and flagged
+   * rather than silently counted as free.
+   */
+  async getStockCost(identity: ResolvedSourcingIdentity) {
+    if (!identity.permissions.has('reports:valuation')) {
+      throw new CodedForbiddenException('SOURCING_STOCK_COST_FORBIDDEN', 'Немає доступу до собівартості складу.');
+    }
+
+    return this.prisma.runInTenantTransaction(tenantCtx(identity), async (tx) => {
+      const products = await tx.product.findMany({
+        where: { deletedAt: null, qty: { gt: 0 } },
+        select: {
+          id: true,
+          article: true,
+          name: true,
+          nameUk: true,
+          qty: true,
+          sellPriceEur: true,
+          stockGroup: { select: { id: true, name: true, position: true } },
+          unit: { select: { name: true } },
+        },
+      });
+
+      const photoUrlByProductId = await this.photoUrlsByProductId(tx, identity, products.map((p) => p.id));
+
+      const buckets = new Map<string, { key: string; name: string; position: number; items: Array<Record<string, unknown>> }>();
+      for (const p of products) {
+        const unitCost = Number(p.sellPriceEur ?? 0);
+        const qty = Number(p.qty);
+        const key = p.stockGroup?.id ?? 'none';
+        const bucket = buckets.get(key) ?? {
+          key,
+          name: p.stockGroup?.name ?? 'Без групи',
+          position: p.stockGroup?.position ?? 9999,
+          items: [],
+        };
+        bucket.items.push({
+          productId: p.id,
+          article: p.article,
+          name: p.nameUk ?? p.name,
+          unit: p.unit?.name ?? null,
+          photoUrl: photoUrlByProductId.get(p.id) ?? null,
+          qty,
+          unitCost,
+          cost: qty * unitCost,
+          missingPrice: unitCost === 0,
+        });
+        buckets.set(key, bucket);
+      }
+
+      const groups = [...buckets.values()]
+        .map((b) => ({
+          key: b.key,
+          name: b.name,
+          itemCount: b.items.length,
+          missingPriceCount: b.items.filter((i) => i.missingPrice).length,
+          totalCost: round2(b.items.reduce((sum, i) => sum + (i.cost as number), 0)),
+          items: b.items.sort((a, z) => (z.cost as number) - (a.cost as number)),
+        }))
+        .sort((a, z) => z.totalCost - a.totalCost);
+
+      return { groups, totalCost: round2(groups.reduce((sum, g) => sum + g.totalCost, 0)) };
+    });
+  }
+
   private assertCanReadOrders(identity: ResolvedSourcingIdentity): void {
     if (!identity.permissions.has('customer-orders:read')) {
       throw new CodedForbiddenException('SOURCING_ORDERS_FORBIDDEN', 'Немає доступу до замовлень клієнтів.');
@@ -1568,4 +1643,9 @@ export class SourcingAppService {
       }),
     );
   }
+}
+
+/** Money is compared and printed to the cent; floating point addition is not. */
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
 }

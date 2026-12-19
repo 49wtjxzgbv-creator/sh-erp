@@ -2,7 +2,8 @@
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCategories, useAssemblies } from '../use-sourcing-app';
+import { useCategories, useAssemblies, useMe } from '../use-sourcing-app';
+import { StockCostPanel } from '../stock-cost-panel';
 import { CategoryCard } from '../category-card';
 import { AssemblyCard } from '../assembly-card';
 import { SegmentButton, SegmentTrack } from '../pill-controls';
@@ -11,7 +12,7 @@ import { EmptyState } from '../empty-state';
 import { ICON_STROKE, CategoriesIcon, AssemblyIcon } from '../icons';
 import { ALL_CATEGORIES_ID } from '../sourcing-app-client';
 
-type Mode = 'categories' | 'assemblies';
+type Mode = 'categories' | 'assemblies' | 'stock';
 
 export default function SourcingAppHomePage() {
   const router = useRouter();
@@ -25,7 +26,17 @@ export default function SourcingAppHomePage() {
   // the default one. "коли відкриваємо застосунок... пошук виробами на
   // початку" (2026-11-25) — виробами is now the default (no `mode` param),
   // категорії is the one that needs an explicit `?mode=categories`.
-  const mode: Mode = searchParams.get('mode') === 'categories' ? 'categories' : 'assemblies';
+  const modeParam = searchParams.get('mode');
+  const mode: Mode = modeParam === 'categories' ? 'categories' : modeParam === 'stock' ? 'stock' : 'assemblies';
+  /*
+   * «Склад» is money, and not every paired user may see it — the
+   * segment is absent rather than disabled for the rest. `me` carries
+   * the one flag, so the decision lives on the server where the
+   * endpoint enforces it too.
+   */
+  // The shell has already gated on SDK readiness by the time this
+  // screen renders, so the query is simply on.
+  const { data: me } = useMe(true);
   const { data: categories, isLoading: loadingCategories } = useCategories();
   const { data: assemblies, isLoading: loadingAssemblies } = useAssemblies();
 
@@ -44,6 +55,12 @@ export default function SourcingAppHomePage() {
             <AssemblyIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
             Вироби
           </SegmentButton>
+          {me?.canSeeStockCost ? (
+            <SegmentButton active={mode === 'stock'} onClick={() => setMode('stock')}>
+              <CategoriesIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
+              Склад
+            </SegmentButton>
+          ) : null}
           <SegmentButton active={mode === 'categories'} onClick={() => setMode('categories')}>
             <CategoriesIcon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden />
             Категорії
@@ -51,7 +68,9 @@ export default function SourcingAppHomePage() {
         </SegmentTrack>
       </div>
 
-      {mode === 'categories' ? (
+      {mode === 'stock' ? (
+        <StockCostPanel />
+      ) : mode === 'categories' ? (
         loadingCategories ? (
           <ListSkeleton />
         ) : !categories || categories.length === 0 ? (
