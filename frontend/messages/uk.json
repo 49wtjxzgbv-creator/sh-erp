@@ -1685,7 +1685,10 @@
     "deleteGroup": "Видалити групу",
     "deleteGroupHint": "Товари не зникнуть — вони перейдуть у «Без групи».",
     "moveToGroup": "Перемістити в групу",
-    "ungrouped": "Без групи"
+    "ungrouped": "Без групи",
+    "printAll": "Друк / PDF",
+    "printSelected": "Друк вибраного ({count})",
+    "resetSelection": "Скинути вибір — друкувати весь склад"
   },
   "ai": {
     "title": "AI-асистент",

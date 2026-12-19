@@ -6,7 +6,7 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { MonthlyProductionRollupQueryDto, ReorderSuggestionsQueryDto } from './dto/report-queries.dto';
 import { ReportsService } from './reports.service';
 import { CreateInvoiceReportDto, UpdateInvoiceReportDto } from './dto/invoice-report.dto';
-import { AssignStockGroupDto, CreateStockGroupDto } from './dto/stock-group.dto';
+import { AssignStockGroupDto, CreateStockGroupDto, StockCostPdfDto } from './dto/stock-group.dto';
 import { InvoiceReportsService } from './invoice-reports.service';
 import { StockCostService } from './stock-cost.service';
 
@@ -165,5 +165,23 @@ export class ReportsController {
   @ApiOperation({ summary: 'Move products into a group, or out of every group with a null id.' })
   async assignStockGroup(@CurrentUser() user: RequestUser, @Body() dto: AssignStockGroupDto) {
     return this.stockCost.assignProducts(user, dto.productIds, dto.stockGroupId ?? null);
+  }
+
+  /**
+   * POST and not GET: the selection can be a few hundred product ids,
+   * which a query string carries badly.
+   */
+  @Post('stock-cost/pdf')
+  @RequirePermissions('reports:valuation')
+  @ApiOperation({ summary: 'The stock cost sheet as a PDF, narrowed to the chosen groups and products.' })
+  async stockCostPdf(@CurrentUser() user: RequestUser, @Body() dto: StockCostPdfDto, @Res() res: Response) {
+    const { pdf, filename } = await this.stockCost.renderPdf(user, {
+      groupBy: dto.groupBy === 'supplier' ? 'supplier' : 'group',
+      groupKeys: dto.groupKeys,
+      productIds: dto.productIds,
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.send(pdf);
   }
 }

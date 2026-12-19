@@ -1,5 +1,9 @@
 import { StockCostService } from './stock-cost.service';
 
+jest.mock('../../common/pdf/html-to-pdf', () => ({
+  renderHtmlToPdf: jest.fn(async (html: string) => Buffer.from(html, 'utf8')),
+}));
+
 const user = { userId: 'u1', companyId: 'c1', email: 'a@b.com', roleId: 'r1' } as any;
 
 const product = (over: Partial<Record<string, unknown>> = {}) => ({
@@ -193,6 +197,68 @@ describe('StockCostService', () => {
       expect(prisma.tenant.stockGroup.create).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ name: 'Короба' }) }),
       );
+    });
+  });
+
+  /*
+   * "З можливістю обирати категорії і товари які потраплять у цей звіт"
+   * (2026-12-19). The filtering runs over the already-built valuation
+   * rather than inside the query, so a printed total is the same
+   * arithmetic the screen showed.
+   */
+  describe('the printable sheet', () => {
+    beforeEach(() => {
+      prisma.tenant.product.findMany.mockResolvedValue([
+        product({ id: 'keep', article: 'K1', qty: '2', sellPriceEur: '10' }),
+        product({ id: 'drop', article: 'D1', qty: '5', sellPriceEur: '100' }),
+      ]);
+    });
+
+    /*
+     * Matched inside a CELL, not anywhere in the file: the brand logo is
+     * an inline base64 data URI and a bare `toContain('D1')` finds it
+     * there by chance — which is exactly how the first version of this
+     * test passed while asserting nothing.
+     */
+    const cell = (text: string) => `>${text}</td>`;
+
+    it('prints everything when nothing is chosen', async () => {
+      const { pdf } = await service.renderPdf(user, { groupBy: 'group' });
+      const html = pdf.toString('utf8');
+
+      expect(html).toContain(cell('K1'));
+      expect(html).toContain(cell('D1'));
+      // Not a subset, so it must not claim to be one.
+      expect(html).not.toContain('вибрана частина');
+    });
+
+    it('keeps only the chosen products and re-totals around them', async () => {
+      const { pdf } = await service.renderPdf(user, { groupBy: 'group', productIds: ['keep'] });
+      const html = pdf.toString('utf8');
+
+      expect(html).toContain(cell('K1'));
+      expect(html).not.toContain(cell('D1'));
+      // The grand total is 2 × 10, not the 520 the whole group is worth.
+      expect(html).toContain('<b>20,00 €</b>');
+      expect(html).not.toContain('<b>520,00 €</b>');
+    });
+
+    it('says on the sheet that it is only a part of the stock', async () => {
+      const { pdf } = await service.renderPdf(user, { groupBy: 'group', productIds: ['keep'] });
+
+      expect(pdf.toString('utf8')).toContain('вибрана частина');
+    });
+
+    it('leaves out a group the item filter emptied, rather than printing a zero heading', async () => {
+      prisma.tenant.product.findMany.mockResolvedValue([
+        product({ id: 'keep', stockGroup: { id: 'g1', name: 'Короба', position: 0 } }),
+        product({ id: 'other', stockGroup: { id: 'g2', name: 'Метизи', position: 1 } }),
+      ]);
+
+      const html = (await service.renderPdf(user, { groupBy: 'group', productIds: ['keep'] })).pdf.toString('utf8');
+
+      expect(html).toContain('<h2>Короба</h2>');
+      expect(html).not.toContain('<h2>Метизи</h2>');
     });
   });
 });

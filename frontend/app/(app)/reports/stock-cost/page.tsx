@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Loader2, Pencil, Plus, Printer, Trash2, TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -20,7 +20,7 @@ import {
   useStockGroups,
 } from '@/lib/hooks/use-reports';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
-import type { StockCostGroup } from '@/lib/api-client/reports';
+import { getStockCostPdf, type StockCostGroup } from '@/lib/api-client/reports';
 
 /** Moving a product out of every group — a real destination, not an absence. */
 const UNGROUPED = 'none';
@@ -39,6 +39,15 @@ export default function StockCostPage() {
   const t = useTranslations('reports');
   const [groupBy, setGroupBy] = useState<'group' | 'supplier'>('group');
   const [newGroup, setNewGroup] = useState('');
+  /*
+   * Which products go on the printed sheet. `null` means "everything",
+   * which is deliberately NOT the same as "all of them ticked": a report
+   * that defaults to the whole warehouse keeps working when stock
+   * arrives after the page was opened, where a pre-filled set of ids
+   * would quietly print yesterday's list.
+   */
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [printing, setPrinting] = useState(false);
   const { data, isLoading } = useStockCost(groupBy);
   const { data: stockGroups } = useStockGroups();
   const createGroup = useCreateStockGroup();
@@ -54,15 +63,66 @@ export default function StockCostPage() {
             <TabsTrigger value="supplier">{t('bySupplier')}</TabsTrigger>
           </TabsList>
         </Tabs>
-        <div className="text-right">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('stockAtCost')}</div>
-          <div className="text-2xl font-semibold tabular-nums">{eur(data?.totalCost ?? 0)}</div>
+        <div className="flex items-center gap-4">
+          <Button
+            variant="outline"
+            disabled={printing || selected?.size === 0}
+            onClick={async () => {
+              setPrinting(true);
+              try {
+                const blob = await getStockCostPdf({
+                  groupBy,
+                  productIds: selected ? [...selected] : undefined,
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Собівартість-складу.pdf';
+                a.click();
+                URL.revokeObjectURL(url);
+              } finally {
+                setPrinting(false);
+              }
+            }}
+          >
+            {printing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
+            {selected ? t('printSelected', { count: selected.size }) : t('printAll')}
+          </Button>
+          <div className="text-right">
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">{t('stockAtCost')}</div>
+            <div className="text-2xl font-semibold tabular-nums">{eur(data?.totalCost ?? 0)}</div>
+          </div>
         </div>
       </div>
 
       <Card className="divide-y">
         {(data?.groups ?? []).map((group) => (
-          <GroupRow key={group.key} group={group} editable={groupBy === 'group'} groups={stockGroups ?? []} />
+          <GroupRow
+            key={group.key}
+            group={group}
+            editable={groupBy === 'group'}
+            groups={stockGroups ?? []}
+            selected={selected}
+            onToggleItem={(productId) =>
+              setSelected((prev) => {
+                // First tick starts from everything already on the sheet,
+                // so ticking one box does not silently drop the rest.
+                const base = prev ?? new Set((data?.groups ?? []).flatMap((g) => g.items.map((i) => i.productId)));
+                const next = new Set(base);
+                if (next.has(productId)) next.delete(productId);
+                else next.add(productId);
+                return next;
+              })
+            }
+            onToggleGroup={(groupItems, include) =>
+              setSelected((prev) => {
+                const base = prev ?? new Set((data?.groups ?? []).flatMap((g) => g.items.map((i) => i.productId)));
+                const next = new Set(base);
+                for (const id of groupItems) (include ? next.add(id) : next.delete(id));
+                return next;
+              })
+            }
+          />
         ))}
       </Card>
 
@@ -120,6 +180,12 @@ export default function StockCostPage() {
           </Table>
         </Card>
       ) : null}
+
+      {selected ? (
+        <button type="button" className="text-xs text-muted-foreground underline" onClick={() => setSelected(null)}>
+          {t('resetSelection')}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -128,8 +194,15 @@ function GroupRow({
   group,
   editable,
   groups,
+  selected,
+  onToggleItem,
+  onToggleGroup,
 }: {
   group: StockCostGroup;
+  /** `null` = the whole warehouse is on the sheet; a set = exactly these products. */
+  selected: Set<string> | null;
+  onToggleItem: (productId: string) => void;
+  onToggleGroup: (productIds: string[], include: boolean) => void;
   /** Only the group view can be edited — «by supplier» is a lens over the same products, not a thing you can rename. */
   editable: boolean;
   groups: Array<{ id: string; name: string }>;
@@ -154,6 +227,8 @@ function GroupRow({
   const remove = useDeleteStockGroup();
   const assign = useAssignStockGroup();
   const isRealGroup = editable && group.key !== UNGROUPED;
+  const ids = group.items.map((i) => i.productId);
+  const chosen = ids.filter((id) => !selected || selected.has(id)).length;
 
   return (
     <div>
@@ -163,6 +238,21 @@ function GroupRow({
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted"
       >
+        {/* Whole group in or out of the printed sheet in one click. */}
+        <input
+          type="checkbox"
+          className="shrink-0"
+          checked={chosen === ids.length}
+          ref={(el) => {
+            // Partly chosen is its own state, not "off" — otherwise a
+            // group with one item excluded looks exactly like one left
+            // out entirely.
+            if (el) el.indeterminate = chosen > 0 && chosen < ids.length;
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => onToggleGroup(ids, e.target.checked)}
+          aria-label={group.name}
+        />
         {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
         {renaming ? (
           <span className="flex flex-1 items-center gap-2" onClick={(e) => e.stopPropagation()}>
@@ -215,6 +305,7 @@ function GroupRow({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10" />
               <TableHead className="w-16" />
               <TableHead className="w-32">{t('article')}</TableHead>
               <TableHead>{t('productName')}</TableHead>
@@ -227,6 +318,14 @@ function GroupRow({
           <TableBody>
             {group.items.map((item) => (
               <TableRow key={item.productId}>
+                <TableCell>
+                  <input
+                    type="checkbox"
+                    checked={!selected || selected.has(item.productId)}
+                    onChange={() => onToggleItem(item.productId)}
+                    aria-label={item.article}
+                  />
+                </TableCell>
                 <TableCell>
                   <Avatar src={photosByProduct?.[item.productId]?.[0]?.downloadUrl} size="lg" alt={item.name} />
                 </TableCell>

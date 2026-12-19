@@ -1584,7 +1584,10 @@
     "deleteGroup": "Gruppe löschen",
     "deleteGroupHint": "Die Artikel gehen nicht verloren — sie landen in «Ohne Gruppe».",
     "moveToGroup": "In Gruppe verschieben",
-    "ungrouped": "Ohne Gruppe"
+    "ungrouped": "Ohne Gruppe",
+    "printAll": "Drucken / PDF",
+    "printSelected": "Auswahl drucken ({count})",
+    "resetSelection": "Auswahl aufheben — das ganze Lager drucken"
   },
   "ai": {
     "title": "KI-Assistent",

@@ -258,3 +258,16 @@ export function deleteStockGroup(id: string): Promise<{ deleted: boolean }> {
 export function assignStockGroup(productIds: string[], stockGroupId: string | null): Promise<{ moved: number }> {
   return apiClient.post<{ moved: number }>('reports/stock-groups/assign', { productIds, stockGroupId });
 }
+
+export interface StockCostPdfInput {
+  groupBy: 'group' | 'supplier';
+  /** Empty means every group. */
+  groupKeys?: string[];
+  /** Empty means every product in those groups. */
+  productIds?: string[];
+}
+
+/** POST, not GET: the selection can be a few hundred ids, which a query string carries badly. */
+export function getStockCostPdf(input: StockCostPdfInput): Promise<Blob> {
+  return apiClient.postBlob('reports/stock-cost/pdf', input);
+}

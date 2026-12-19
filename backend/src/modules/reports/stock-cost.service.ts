@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { CodedNotFoundException } from '../../common/api-exceptions';
 import { RequestUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { renderHtmlToPdf } from '../../common/pdf/html-to-pdf';
+import { renderStockCostHtml } from './stock-cost-renderer';
 
 /**
  * What the warehouse is worth at cost, and what makes it up (2026-12-19
@@ -81,6 +83,49 @@ export class StockCostService {
       totalCost: round2(groups.reduce((s, g) => s + g.totalCost, 0)),
       finishedGoods: await this.finishedGoodsInStock(),
     };
+  }
+
+  /**
+   * The same report as a printable sheet, narrowed to a chosen subset
+   * (2026-12-19 — "з можливістю обирати категорії і товари які
+   * потраплять у цей звіт").
+   *
+   * Filtering happens AFTER the valuation is built, not inside the
+   * query: the totals a reader checks against the screen have to be the
+   * same arithmetic, and a second code path computing them would be a
+   * second chance to disagree.
+   */
+  async renderPdf(
+    user: RequestUser,
+    input: { groupBy: 'group' | 'supplier'; groupKeys?: string[]; productIds?: string[] },
+  ): Promise<{ pdf: Buffer; filename: string }> {
+    const full = await this.getStockCost(user, input.groupBy);
+
+    const wantedGroups = input.groupKeys?.length ? new Set(input.groupKeys) : null;
+    const wantedProducts = input.productIds?.length ? new Set(input.productIds) : null;
+
+    const groups = full.groups
+      .filter((g) => !wantedGroups || wantedGroups.has(g.key))
+      .map((g) => {
+        const items = g.items.filter((i) => !wantedProducts || wantedProducts.has(i.productId));
+        return { name: g.name, items, totalCost: round2(items.reduce((s, i) => s + i.cost, 0)) };
+      })
+      // A group left with nothing after the item filter is not printed —
+      // an empty heading reads as "this group is worth zero".
+      .filter((g) => g.items.length > 0);
+
+    const totalCost = round2(groups.reduce((s, g) => s + g.totalCost, 0));
+    const pdf = await renderHtmlToPdf(
+      renderStockCostHtml({
+        lens: input.groupBy === 'supplier' ? 'За постачальниками' : 'За групами',
+        groups,
+        totalCost,
+        // Says so on the sheet, so a smaller figure is never mistaken
+        // for the whole warehouse.
+        partial: Boolean(wantedGroups || wantedProducts),
+      }),
+    );
+    return { pdf, filename: `Собівартість-складу-${new Date().toISOString().slice(0, 10)}.pdf` };
   }
 
   // -------------------------------------------------------------------

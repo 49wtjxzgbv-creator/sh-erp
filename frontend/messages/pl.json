@@ -1584,7 +1584,10 @@
     "deleteGroup": "Usuń grupę",
     "deleteGroupHint": "Pozycje nie znikną — trafią do «Bez grupy».",
     "moveToGroup": "Przenieś do grupy",
-    "ungrouped": "Bez grupy"
+    "ungrouped": "Bez grupy",
+    "printAll": "Drukuj / PDF",
+    "printSelected": "Drukuj wybrane ({count})",
+    "resetSelection": "Wyczyść wybór — drukuj cały magazyn"
   },
   "ai": {
     "title": "Asystent AI",

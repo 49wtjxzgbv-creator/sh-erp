@@ -1584,7 +1584,10 @@
     "deleteGroup": "Delete group",
     "deleteGroupHint": "The products are not lost — they move to «Без групи».",
     "moveToGroup": "Move to group",
-    "ungrouped": "Ungrouped"
+    "ungrouped": "Ungrouped",
+    "printAll": "Print / PDF",
+    "printSelected": "Print selected ({count})",
+    "resetSelection": "Clear the selection — print the whole warehouse"
   },
   "ai": {
     "title": "AI Assistant",
