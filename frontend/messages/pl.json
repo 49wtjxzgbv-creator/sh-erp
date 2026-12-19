@@ -1577,7 +1577,14 @@
     "positions": "{count} poz.",
     "unitCost": "Koszt za szt.",
     "lineCost": "Suma",
-    "noPrice": "brak ceny"
+    "noPrice": "brak ceny",
+    "newGroupPlaceholder": "Nazwa nowej grupy",
+    "addGroup": "Dodaj grupę",
+    "renameGroup": "Zmień nazwę",
+    "deleteGroup": "Usuń grupę",
+    "deleteGroupHint": "Pozycje nie znikną — trafią do «Bez grupy».",
+    "moveToGroup": "Przenieś do grupy",
+    "ungrouped": "Bez grupy"
   },
   "ai": {
     "title": "Asystent AI",

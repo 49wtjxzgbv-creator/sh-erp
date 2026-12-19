@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CodedNotFoundException } from '../../common/api-exceptions';
 import { RequestUser } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -80,6 +81,60 @@ export class StockCostService {
       totalCost: round2(groups.reduce((s, g) => s + g.totalCost, 0)),
       finishedGoods: await this.finishedGoodsInStock(),
     };
+  }
+
+  // -------------------------------------------------------------------
+  // Managing the groups themselves (2026-12-19 — "додай можливість
+  // редагувати і переміщати по групах").
+  //
+  // The script that first sorted the warehouse used a regex over German
+  // part names. It got most of it right and it will never get all of it
+  // right — «Інше» exists precisely because some parts do not announce
+  // what they are — so the classification has to be correctable from the
+  // screen that reveals the mistake.
+  // -------------------------------------------------------------------
+
+  async listGroups(_user: RequestUser) {
+    return this.prisma.tenant.stockGroup.findMany({
+      orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      select: { id: true, name: true, position: true, _count: { select: { products: true } } },
+    });
+  }
+
+  async createGroup(user: RequestUser, name: string) {
+    const position = await this.prisma.tenant.stockGroup.count();
+    return this.prisma.tenant.stockGroup.create({
+      data: { companyId: user.companyId, name: name.trim(), position },
+    });
+  }
+
+  async renameGroup(_user: RequestUser, id: string, name: string) {
+    return this.prisma.tenant.stockGroup.update({ where: { id }, data: { name: name.trim() } });
+  }
+
+  /**
+   * Deleting a group does NOT touch its products — the FK is ON DELETE
+   * SET NULL, so they fall back into «Без групи» and stay visible.
+   * Losing sight of stock because a label was removed would be the
+   * worst possible reading of "delete a group".
+   */
+  async deleteGroup(_user: RequestUser, id: string) {
+    await this.prisma.tenant.stockGroup.delete({ where: { id } });
+    return { deleted: true };
+  }
+
+  /** Moves products between groups; `stockGroupId: null` drops them into «Без групи». */
+  async assignProducts(_user: RequestUser, productIds: string[], stockGroupId: string | null) {
+    if (stockGroupId) {
+      // Scoped by the tenant client, so this also proves the group is ours.
+      const group = await this.prisma.tenant.stockGroup.findUnique({ where: { id: stockGroupId } });
+      if (!group) throw new CodedNotFoundException('STOCK_GROUP_NOT_FOUND', 'Групу не знайдено.');
+    }
+    const { count } = await this.prisma.tenant.product.updateMany({
+      where: { id: { in: productIds } },
+      data: { stockGroupId },
+    });
+    return { moved: count };
   }
 
   /**

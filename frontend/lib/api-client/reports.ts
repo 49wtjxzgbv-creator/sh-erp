@@ -229,3 +229,32 @@ export interface StockCost {
 export function getStockCost(groupBy: 'group' | 'supplier'): Promise<StockCost> {
   return apiClient.get<StockCost>('reports/stock-cost', { query: { groupBy } });
 }
+
+export interface StockGroupSummary {
+  id: string;
+  name: string;
+  position: number;
+  _count: { products: number };
+}
+
+export function listStockGroups(): Promise<StockGroupSummary[]> {
+  return apiClient.get<StockGroupSummary[]>('reports/stock-groups');
+}
+
+export function createStockGroup(name: string): Promise<StockGroupSummary> {
+  return apiClient.post<StockGroupSummary>('reports/stock-groups', { name });
+}
+
+export function renameStockGroup(id: string, name: string): Promise<StockGroupSummary> {
+  return apiClient.patch<StockGroupSummary>(`reports/stock-groups/${id}`, { name });
+}
+
+/** Its products are not deleted — they fall back into «Без групи». */
+export function deleteStockGroup(id: string): Promise<{ deleted: boolean }> {
+  return apiClient.delete<{ deleted: boolean }>(`reports/stock-groups/${id}`);
+}
+
+/** `stockGroupId: null` moves the products out of every group. */
+export function assignStockGroup(productIds: string[], stockGroupId: string | null): Promise<{ moved: number }> {
+  return apiClient.post<{ moved: number }>('reports/stock-groups/assign', { productIds, stockGroupId });
+}

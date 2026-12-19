@@ -1577,7 +1577,14 @@
     "positions": "{count} items",
     "unitCost": "Cost per unit",
     "lineCost": "Total",
-    "noPrice": "no price"
+    "noPrice": "no price",
+    "newGroupPlaceholder": "New group name",
+    "addGroup": "Add group",
+    "renameGroup": "Rename",
+    "deleteGroup": "Delete group",
+    "deleteGroupHint": "The products are not lost — they move to «Без групи».",
+    "moveToGroup": "Move to group",
+    "ungrouped": "Ungrouped"
   },
   "ai": {
     "title": "AI Assistant",

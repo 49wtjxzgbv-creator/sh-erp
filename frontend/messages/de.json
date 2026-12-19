@@ -1577,7 +1577,14 @@
     "positions": "{count} Pos.",
     "unitCost": "Kosten je Stück",
     "lineCost": "Summe",
-    "noPrice": "kein Preis"
+    "noPrice": "kein Preis",
+    "newGroupPlaceholder": "Name der neuen Gruppe",
+    "addGroup": "Gruppe hinzufügen",
+    "renameGroup": "Umbenennen",
+    "deleteGroup": "Gruppe löschen",
+    "deleteGroupHint": "Die Artikel gehen nicht verloren — sie landen in «Ohne Gruppe».",
+    "moveToGroup": "In Gruppe verschieben",
+    "ungrouped": "Ohne Gruppe"
   },
   "ai": {
     "title": "KI-Assistent",

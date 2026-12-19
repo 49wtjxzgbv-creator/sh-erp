@@ -2,13 +2,26 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, ChevronRight, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { LoadingBlock } from '@/components/ui/loading-block';
-import { useStockCost } from '@/lib/hooks/use-reports';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  useAssignStockGroup,
+  useCreateStockGroup,
+  useDeleteStockGroup,
+  useRenameStockGroup,
+  useStockCost,
+  useStockGroups,
+} from '@/lib/hooks/use-reports';
 import type { StockCostGroup } from '@/lib/api-client/reports';
+
+/** Moving a product out of every group — a real destination, not an absence. */
+const UNGROUPED = 'none';
 
 /**
  * What the warehouse is worth at cost, and what makes it up (2026-12-19
@@ -23,7 +36,10 @@ import type { StockCostGroup } from '@/lib/api-client/reports';
 export default function StockCostPage() {
   const t = useTranslations('reports');
   const [groupBy, setGroupBy] = useState<'group' | 'supplier'>('group');
+  const [newGroup, setNewGroup] = useState('');
   const { data, isLoading } = useStockCost(groupBy);
+  const { data: stockGroups } = useStockGroups();
+  const createGroup = useCreateStockGroup();
 
   if (isLoading) return <LoadingBlock />;
 
@@ -44,9 +60,36 @@ export default function StockCostPage() {
 
       <Card className="divide-y">
         {(data?.groups ?? []).map((group) => (
-          <GroupRow key={group.key} group={group} />
+          <GroupRow key={group.key} group={group} editable={groupBy === 'group'} groups={stockGroups ?? []} />
         ))}
       </Card>
+
+      {/*
+        Creating a group lives on this page and not in settings: the
+        moment you need a new one is the moment you are looking at a
+        product sitting in the wrong place.
+      */}
+      {groupBy === 'group' ? (
+        <div className="flex items-end gap-2">
+          <Input
+            value={newGroup}
+            onChange={(e) => setNewGroup(e.target.value)}
+            placeholder={t('newGroupPlaceholder')}
+            className="max-w-64"
+          />
+          <Button
+            variant="outline"
+            disabled={newGroup.trim() === '' || createGroup.isPending}
+            onClick={async () => {
+              await createGroup.mutateAsync(newGroup.trim());
+              setNewGroup('');
+            }}
+          >
+            <Plus className="mr-1 h-4 w-4" />
+            {t('addGroup')}
+          </Button>
+        </div>
+      ) : null}
 
       {data && data.finishedGoods.units > 0 ? (
         <Card className="space-y-2 p-4">
@@ -79,9 +122,24 @@ export default function StockCostPage() {
   );
 }
 
-function GroupRow({ group }: { group: StockCostGroup }) {
+function GroupRow({
+  group,
+  editable,
+  groups,
+}: {
+  group: StockCostGroup;
+  /** Only the group view can be edited — «by supplier» is a lens over the same products, not a thing you can rename. */
+  editable: boolean;
+  groups: Array<{ id: string; name: string }>;
+}) {
   const t = useTranslations('reports');
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(group.name);
+  const rename = useRenameStockGroup();
+  const remove = useDeleteStockGroup();
+  const assign = useAssignStockGroup();
+  const isRealGroup = editable && group.key !== UNGROUPED;
 
   return (
     <div>
@@ -92,7 +150,23 @@ function GroupRow({ group }: { group: StockCostGroup }) {
         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted"
       >
         {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
-        <span className="flex-1 font-medium">{group.name}</span>
+        {renaming ? (
+          <span className="flex flex-1 items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8 max-w-64" autoFocus />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                await rename.mutateAsync({ id: group.key, name });
+                setRenaming(false);
+              }}
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+          </span>
+        ) : (
+          <span className="flex-1 font-medium">{group.name}</span>
+        )}
         {/* A group whose total rests on incomplete prices says so before it is believed. */}
         {group.missingPriceCount > 0 ? (
           <span className="flex items-center gap-1 text-xs text-amber-600">
@@ -104,6 +178,23 @@ function GroupRow({ group }: { group: StockCostGroup }) {
           {t('positions', { count: group.itemCount })}
         </span>
         <span className="w-36 text-right font-semibold tabular-nums">{eur(group.totalCost)}</span>
+        {isRealGroup && !renaming ? (
+          <span className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+            <Button size="sm" variant="ghost" aria-label={t('renameGroup')} onClick={() => setRenaming(true)}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            {/* Its products are not deleted — they fall back into «Без групи». */}
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t('deleteGroup')}
+              title={t('deleteGroupHint')}
+              onClick={() => remove.mutateAsync(group.key)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </span>
+        ) : null}
       </button>
 
       {open ? (
@@ -115,6 +206,7 @@ function GroupRow({ group }: { group: StockCostGroup }) {
               <TableHead className="w-28 text-right">{t('qty')}</TableHead>
               <TableHead className="w-32 text-right">{t('unitCost')}</TableHead>
               <TableHead className="w-36 text-right">{t('lineCost')}</TableHead>
+              {editable ? <TableHead className="w-52">{t('moveToGroup')}</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -129,6 +221,32 @@ function GroupRow({ group }: { group: StockCostGroup }) {
                   {item.missingPrice ? <span className="text-amber-600">{t('noPrice')}</span> : eur(item.unitCost)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{eur(item.cost)}</TableCell>
+                {editable ? (
+                  <TableCell>
+                    {/* Moving one product is one action — no select-then-apply, because correcting a single misfiled part is the common case. */}
+                    <Select
+                      value={group.key}
+                      onValueChange={(value) =>
+                        assign.mutateAsync({
+                          productIds: [item.productId],
+                          stockGroupId: value === UNGROUPED ? null : value,
+                        })
+                      }
+                    >
+                      <SelectTrigger className="h-8">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {groups.map((g) => (
+                          <SelectItem key={g.id} value={g.id}>
+                            {g.name}
+                          </SelectItem>
+                        ))}
+                        <SelectItem value={UNGROUPED}>{t('ungrouped')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>

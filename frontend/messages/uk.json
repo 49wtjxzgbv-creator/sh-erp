@@ -1678,7 +1678,14 @@
     "positions": "{count} поз.",
     "unitCost": "Собівартість за од.",
     "lineCost": "Сума",
-    "noPrice": "немає ціни"
+    "noPrice": "немає ціни",
+    "newGroupPlaceholder": "Назва нової групи",
+    "addGroup": "Додати групу",
+    "renameGroup": "Перейменувати",
+    "deleteGroup": "Видалити групу",
+    "deleteGroupHint": "Товари не зникнуть — вони перейдуть у «Без групи».",
+    "moveToGroup": "Перемістити в групу",
+    "ungrouped": "Без групи"
   },
   "ai": {
     "title": "AI-асистент",

@@ -16,6 +16,11 @@ import {
   type CreateInvoiceReportInput,
   type UpdateInvoiceReportInput,
   getStockCost,
+  listStockGroups,
+  createStockGroup,
+  renameStockGroup,
+  deleteStockGroup,
+  assignStockGroup,
 } from '@/lib/api-client/reports';
 
 /** All three reports are read-only — no mutations, so no useMutation hooks in this file. */
@@ -83,4 +88,38 @@ export function useDeleteInvoiceReport() {
 
 export function useStockCost(groupBy: 'group' | 'supplier') {
   return useQuery({ queryKey: ['reports', 'stock-cost', groupBy], queryFn: () => getStockCost(groupBy) });
+}
+
+export function useStockGroups() {
+  return useQuery({ queryKey: ['reports', 'stock-groups'], queryFn: () => listStockGroups() });
+}
+
+/** Every stock-group mutation invalidates the same two things: the group list and the valuation it feeds. */
+function useStockGroupMutation<T>(fn: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reports', 'stock-groups'] });
+      queryClient.invalidateQueries({ queryKey: ['reports', 'stock-cost'] });
+    },
+  });
+}
+
+export function useCreateStockGroup() {
+  return useStockGroupMutation((name: string) => createStockGroup(name));
+}
+
+export function useRenameStockGroup() {
+  return useStockGroupMutation((input: { id: string; name: string }) => renameStockGroup(input.id, input.name));
+}
+
+export function useDeleteStockGroup() {
+  return useStockGroupMutation((id: string) => deleteStockGroup(id));
+}
+
+export function useAssignStockGroup() {
+  return useStockGroupMutation((input: { productIds: string[]; stockGroupId: string | null }) =>
+    assignStockGroup(input.productIds, input.stockGroupId),
+  );
 }

@@ -22,8 +22,16 @@ describe('StockCostService', () => {
   beforeEach(() => {
     prisma = {
       tenant: {
-        product: { findMany: jest.fn().mockResolvedValue([]) },
+        product: { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
         finishedGood: { findMany: jest.fn().mockResolvedValue([]) },
+        stockGroup: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findUnique: jest.fn().mockResolvedValue({ id: 'g1', name: 'Короба' }),
+          create: jest.fn((a: any) => Promise.resolve(a.data)),
+          update: jest.fn((a: any) => Promise.resolve(a.data)),
+          delete: jest.fn(),
+          count: jest.fn().mockResolvedValue(3),
+        },
       },
     };
     service = new StockCostService(prisma);
@@ -131,5 +139,60 @@ describe('StockCostService', () => {
 
     expect(finishedGoods).toMatchObject({ units: 2, totalCost: 244.48 });
     expect(finishedGoods.items[0]).toMatchObject({ article: '452024', units: 2 });
+  });
+
+  /*
+   * The script that first sorted the warehouse used a regex over German
+   * part names. It got most of it right and never will get all of it
+   * right, so the classification has to be correctable from the screen
+   * that shows the mistake (2026-12-19).
+   */
+  describe('managing the groups', () => {
+    it('moves products into a group', async () => {
+      const result = await service.assignProducts(user, ['p1', 'p2'], 'g1');
+
+      expect(result).toEqual({ moved: 2 });
+      expect(prisma.tenant.product.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['p1', 'p2'] } },
+        data: { stockGroupId: 'g1' },
+      });
+    });
+
+    it('moves products out of every group with a null id', async () => {
+      await service.assignProducts(user, ['p1'], null);
+
+      expect(prisma.tenant.product.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { stockGroupId: null } }),
+      );
+      // No group to look up, so none is fetched.
+      expect(prisma.tenant.stockGroup.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('refuses to move products into a group that does not exist', async () => {
+      prisma.tenant.stockGroup.findUnique.mockResolvedValue(null);
+
+      await expect(service.assignProducts(user, ['p1'], 'nope')).rejects.toThrow(/не знайдено/);
+      expect(prisma.tenant.product.updateMany).not.toHaveBeenCalled();
+    });
+
+    /*
+     * The FK is ON DELETE SET NULL, so the products survive and show up
+     * under «Без групи». Losing sight of stock because a label was
+     * removed would be the worst possible reading of "delete a group".
+     */
+    it('deletes a group without touching its products', async () => {
+      await service.deleteGroup(user, 'g1');
+
+      expect(prisma.tenant.stockGroup.delete).toHaveBeenCalledWith({ where: { id: 'g1' } });
+      expect(prisma.tenant.product.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('trims a name so two groups cannot differ by a space alone', async () => {
+      await service.createGroup(user, '  Короба  ');
+
+      expect(prisma.tenant.stockGroup.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ name: 'Короба' }) }),
+      );
+    });
   });
 });

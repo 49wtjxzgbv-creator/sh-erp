@@ -6,6 +6,7 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { MonthlyProductionRollupQueryDto, ReorderSuggestionsQueryDto } from './dto/report-queries.dto';
 import { ReportsService } from './reports.service';
 import { CreateInvoiceReportDto, UpdateInvoiceReportDto } from './dto/invoice-report.dto';
+import { AssignStockGroupDto, CreateStockGroupDto } from './dto/stock-group.dto';
 import { InvoiceReportsService } from './invoice-reports.service';
 import { StockCostService } from './stock-cost.service';
 
@@ -119,5 +120,50 @@ export class ReportsController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
     res.send(pdf);
+  }
+
+  // ---------------------------------------------------------------------
+  // Stock groups (2026-12-19) — reading is part of the valuation, but
+  // changing which group a product sits in edits the product itself, so
+  // the writes carry `products:write` as well.
+  // ---------------------------------------------------------------------
+
+  @Get('stock-groups')
+  @RequirePermissions('reports:valuation')
+  @ApiOperation({ summary: 'The warehouse groups, with how many products each holds.' })
+  async listStockGroups(@CurrentUser() user: RequestUser) {
+    return this.stockCost.listGroups(user);
+  }
+
+  @Post('stock-groups')
+  @RequirePermissions('reports:valuation', 'products:write')
+  @ApiOperation({ summary: 'Create a group.' })
+  async createStockGroup(@CurrentUser() user: RequestUser, @Body() dto: CreateStockGroupDto) {
+    return this.stockCost.createGroup(user, dto.name);
+  }
+
+  @Patch('stock-groups/:id')
+  @RequirePermissions('reports:valuation', 'products:write')
+  @ApiOperation({ summary: 'Rename a group.' })
+  async renameStockGroup(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateStockGroupDto,
+  ) {
+    return this.stockCost.renameGroup(user, id, dto.name);
+  }
+
+  @Delete('stock-groups/:id')
+  @RequirePermissions('reports:valuation', 'products:write')
+  @ApiOperation({ summary: "Delete a group — its products drop into «Без групи», none are hidden." })
+  async deleteStockGroup(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.stockCost.deleteGroup(user, id);
+  }
+
+  @Post('stock-groups/assign')
+  @RequirePermissions('reports:valuation', 'products:write')
+  @ApiOperation({ summary: 'Move products into a group, or out of every group with a null id.' })
+  async assignStockGroup(@CurrentUser() user: RequestUser, @Body() dto: AssignStockGroupDto) {
+    return this.stockCost.assignProducts(user, dto.productIds, dto.stockGroupId ?? null);
   }
 }
