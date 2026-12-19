@@ -41,6 +41,7 @@ CREATE TABLE "invoice_report_lines" (
   "currency"        TEXT NOT NULL DEFAULT 'EUR',
   "documentDate"    DATE,
   "note"            TEXT,
+  "alsoInPln"       BOOLEAN NOT NULL DEFAULT false,
   "source"          "InvoiceReportLineSource" NOT NULL DEFAULT 'PARSED',
   "fileAssetId"     UUID,
   "unreadable"      BOOLEAN NOT NULL DEFAULT false,

@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { FinanceModule } from '../finance/finance.module';
+import { FilesModule } from '../files/files.module';
 import { ReportsController } from './reports.controller';
 import { ReportsService } from './reports.service';
+import { InvoiceReportsService } from './invoice-reports.service';
 
 @Module({
-  imports: [FinanceModule], // ExchangeRatesService — getWarehouseValuation converts each product's own-currency sellPriceEur to EUR before summing (2026-10-29 multi-currency)
+  imports: [FinanceModule, FilesModule], // FilesService — the invoice report reads the orders' own PDF attachments out of R2 // ExchangeRatesService — getWarehouseValuation converts each product's own-currency sellPriceEur to EUR before summing (2026-10-29 multi-currency)
   controllers: [ReportsController],
-  providers: [ReportsService],
-  exports: [ReportsService],
+  providers: [ReportsService, InvoiceReportsService],
+  exports: [ReportsService, InvoiceReportsService],
 })
 export class ReportsModule {}

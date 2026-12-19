@@ -5255,8 +5255,10 @@ model InvoiceReportLine {
   amount        Decimal?  @db.Decimal(14, 2)
   currency      String    @default("EUR")
   documentDate  DateTime? @db.Date
-  /// Printed under the number — «Польща», «поз. 10–400». Free text, it is the author's own words.
+  /// Printed under the number — «поз. 10–400». Free text: it is the author's own words and is never generated.
   note          String?
+  /// The invoice also states a zloty total, i.e. it is from the Polish entity. A FLAG and not the word «Польща» in `note`, so the tag follows the language the sheet is printed in rather than the one it was built in.
+  alsoInPln     Boolean @default(false)
 
   source InvoiceReportLineSource @default(PARSED)
   /// The attachment this was read from, when there is one. Not a relation: a file can be deleted and the line must survive it as a record of what was counted.

@@ -1,14 +1,20 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Patch, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { MonthlyProductionRollupQueryDto, ReorderSuggestionsQueryDto } from './dto/report-queries.dto';
 import { ReportsService } from './reports.service';
+import { CreateInvoiceReportDto, UpdateInvoiceReportDto } from './dto/invoice-report.dto';
+import { InvoiceReportsService } from './invoice-reports.service';
 
 @ApiTags('reports')
 @Controller({ path: 'reports', version: '1' })
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(
+    private readonly reportsService: ReportsService,
+    private readonly invoiceReports: InvoiceReportsService,
+  ) {}
 
   @Get('reorder-suggestions')
   @RequirePermissions('reports:read')
@@ -29,5 +35,74 @@ export class ReportsController {
   @ApiOperation({ summary: 'Completed production orders grouped by assembly over a date range (defaults to the current month).' })
   async monthlyProductionRollup(@CurrentUser() user: RequestUser, @Query() query: MonthlyProductionRollupQueryDto) {
     return this.reportsService.getMonthlyProductionRollup(user, query);
+  }
+
+  // ---------------------------------------------------------------------
+  // Invoice reports (2026-12-19) — "обирати замовлення для яких він
+  // потрібен і мати можливість редагувати цей звіт".
+  //
+  // `customer-orders:read` alongside `reports:read` on every route: the
+  // sheet is built out of the orders' own attachments, so seeing it is
+  // seeing their documents.
+  // ---------------------------------------------------------------------
+
+  @Get('invoice-reports')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'Saved invoice reports, most recently touched first.' })
+  async listInvoiceReports(@CurrentUser() user: RequestUser) {
+    return this.invoiceReports.list(user);
+  }
+
+  @Get('invoice-reports/:id')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'One report with its orders and every extracted line.' })
+  async getInvoiceReport(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoiceReports.get(user, id);
+  }
+
+  @Post('invoice-reports')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'Create a report: reads the chosen orders\' PDF attachments and extracts the Stuertz invoices.' })
+  async createInvoiceReport(@CurrentUser() user: RequestUser, @Body() dto: CreateInvoiceReportDto) {
+    return this.invoiceReports.create(user, dto);
+  }
+
+  @Patch('invoice-reports/:id')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'Edit the report — its name, language, order sequence and lines.' })
+  async updateInvoiceReport(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateInvoiceReportDto,
+  ) {
+    return this.invoiceReports.update(user, id, dto);
+  }
+
+  @Post('invoice-reports/:id/refresh')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'Re-read the attachments and fold in anything new, keeping every manual edit.' })
+  async refreshInvoiceReport(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoiceReports.refresh(user, id);
+  }
+
+  @Delete('invoice-reports/:id')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'Delete a saved report.' })
+  async deleteInvoiceReport(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoiceReports.remove(user, id);
+  }
+
+  @Get('invoice-reports/:id/pdf')
+  @RequirePermissions('reports:read', 'customer-orders:read')
+  @ApiOperation({ summary: 'The printable sheet, in the report\'s own language.' })
+  async invoiceReportPdf(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const { pdf, filename } = await this.invoiceReports.renderPdf(user, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
+    res.send(pdf);
   }
 }
