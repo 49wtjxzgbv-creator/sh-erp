@@ -174,6 +174,9 @@ model Company {
   purchaseOrderPayments          PurchaseOrderPayment[]
   purchaseOrderExpenses          PurchaseOrderExpense[]
   customerOrderDocuments         CustomerOrderDocument[]
+  invoiceReports                 InvoiceReport[]
+  invoiceReportOrders            InvoiceReportOrder[]
+  invoiceReportLines             InvoiceReportLine[]
   customerOrderPayments          CustomerOrderPayment[]
   customerOrderExpenses          CustomerOrderExpense[]
   exchangeRateOverrides          ExchangeRateOverride[]
@@ -2786,6 +2789,8 @@ model CustomerOrder {
   stockReservations       StockReservation[]
   materialRequirements    OrderMaterialRequirement[]
   materialIssueRequests   MaterialIssueRequest[] // Заявки на видачу в цех (2026-12-12) — see MaterialIssueRequest's own comment
+  invoiceReportOrders     InvoiceReportOrder[] // Invoice reports (2026-12-19) — which saved reports cover this order
+  invoiceReportLines      InvoiceReportLine[]
   financeDocuments        CustomerOrderDocument[] // Finance module (2026-08-24) — direct cost documents on this order, alongside the automatic rollup of linked purchaseOrders' own Finance data
   financeExpenses         CustomerOrderExpense[] // Finance module (2026-08-24)
   subAssemblyReservations SubAssemblyReservation[] // "Зі складу" claims from the "Підвироби" dialog (2026-08-27) — see SubAssemblyReservation's own comment
@@ -5180,4 +5185,103 @@ enum IncomingDocumentStatus {
   NEW
   /// За ним уже оприбуткували (або його просто закрили як опрацьований).
   PROCESSED
+}
+
+// ============================================================================
+// SECTION: INVOICE REPORTS  (module: ReportsModule)
+//
+// "Можна це автоматизувати щоб робити такі звіти в програмі автоматично,
+// обирати замовлення для яких він потрібен і мати можливість редагувати
+// цей звіт" (2026-12-19), after the same report had been produced three
+// times by hand from a script.
+//
+// The report is SAVED rather than generated and thrown away, because the
+// manual corrections are the expensive part and they do not survive a
+// regeneration otherwise: one invoice covering two orders and split at a
+// line item, invoices that exist only as a photograph, invoices recorded
+// with no attachment at all. Re-running the extraction must keep all of
+// that — see InvoiceReportsService#refresh.
+// ============================================================================
+
+model InvoiceReport {
+  id        String @id @default(uuid()) @db.Uuid
+  companyId String @db.Uuid
+  name      String
+  /// Which language the PDF prints in — 'uk' | 'de'. Plain String, same convention as Company.locale.
+  language  String @default("uk")
+
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  orders  InvoiceReportOrder[]
+  lines   InvoiceReportLine[]
+
+  @@unique([companyId, id])
+  @@index([companyId])
+  @@map("invoice_reports")
+}
+
+/// Which orders the report covers, and in which order they are printed —
+/// "441639 поміняй це з цим 440172 місцями" (2026-12-17) is a property of
+/// the report, not of the orders. A selected order stays here even when it
+/// turns out to have no invoices attached, so it is visibly covered and
+/// empty rather than silently absent.
+model InvoiceReportOrder {
+  id              String @id @default(uuid()) @db.Uuid
+  companyId       String @db.Uuid
+  reportId        String @db.Uuid
+  customerOrderId String @db.Uuid
+  position        Int
+
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  report        InvoiceReport @relation(fields: [companyId, reportId], references: [companyId, id], onDelete: Cascade)
+  customerOrder CustomerOrder @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Restrict)
+
+  @@unique([reportId, customerOrderId])
+  @@index([companyId, reportId])
+  @@map("invoice_report_orders")
+}
+
+model InvoiceReportLine {
+  id              String @id @default(uuid()) @db.Uuid
+  companyId       String @db.Uuid
+  reportId        String @db.Uuid
+  customerOrderId String @db.Uuid
+
+  invoiceNumber String
+  /// Null only while an unreadable scan is waiting for somebody to type its figure in.
+  amount        Decimal?  @db.Decimal(14, 2)
+  currency      String    @default("EUR")
+  documentDate  DateTime? @db.Date
+  /// Printed under the number — «Польща», «поз. 10–400». Free text, it is the author's own words.
+  note          String?
+
+  source InvoiceReportLineSource @default(PARSED)
+  /// The attachment this was read from, when there is one. Not a relation: a file can be deleted and the line must survive it as a record of what was counted.
+  fileAssetId String? @db.Uuid
+  /// The document exists but has no text layer (a scan, a photograph), so the amount cannot be parsed and has to be entered.
+  unreadable  Boolean @default(false)
+  /// Kept in the report but left off the sheet — a document that turned out not to be an invoice.
+  excluded    Boolean @default(false)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  report        InvoiceReport @relation(fields: [companyId, reportId], references: [companyId, id], onDelete: Cascade)
+  customerOrder CustomerOrder @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Restrict)
+
+  /// One line per invoice number per ORDER, not per report: 500857 legitimately appears under two orders, split between them.
+  @@unique([reportId, customerOrderId, invoiceNumber])
+  @@index([companyId, reportId])
+  @@map("invoice_report_lines")
+}
+
+enum InvoiceReportLineSource {
+  /// Read out of a document attached to the order.
+  PARSED
+  /// Typed in by a person — an invoice with no attachment anywhere.
+  MANUAL
 }

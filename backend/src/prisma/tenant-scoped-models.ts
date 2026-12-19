@@ -6,6 +6,10 @@
 // depending on Prisma's runtime metadata shape. Cross-check against this
 // list whenever a new model is added in a later Phase 5 module.
 export const TENANT_SCOPED_MODELS = new Set<string>([
+  // Invoice reports (2026-12-19) — the report, the orders it covers and its lines.
+  'InvoiceReport',
+  'InvoiceReportOrder',
+  'InvoiceReportLine',
   'Product',
   'CompanyUnit',
   'Supplier',
