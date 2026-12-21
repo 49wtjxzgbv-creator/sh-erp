@@ -953,6 +953,7 @@
     "selectItemPlaceholder": "Оберіть позицію замовлення",
     "removeTagAction": "Прибрати",
     "percentComplete": "% виконано",
+    "subAssemblyProgress": "деталі: {ready} з {planned}",
     "scheduleByOrders": "Графік по замовленнях",
     "inProgressTab": "В роботі",
     "readyTab": "Що зроблено",
@@ -2660,8 +2661,7 @@
     "CUTTING_SHEET_NEEDS_WIDTH": "Для листового матеріалу потрібно вказати ширину листа."
   },
   "productionPlan": {
-    "title": "План виробництва",
-    "subAssemblyProgress": "деталі: {ready} з {planned}"
+    "title": "План виробництва"
   },
   "planner": {
     "title": "План-графік",

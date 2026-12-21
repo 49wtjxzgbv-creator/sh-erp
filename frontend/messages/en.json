@@ -950,6 +950,7 @@
     "selectItemPlaceholder": "Select an order item",
     "removeTagAction": "Remove",
     "percentComplete": "% complete",
+    "subAssemblyProgress": "parts: {ready} of {planned}",
     "scheduleByOrders": "Schedule by orders",
     "inProgressTab": "In progress",
     "readyTab": "Completed",
@@ -2559,8 +2560,7 @@
     "QUOTATION_PDF_TIMEOUT": "Generating the quotation PDF timed out."
   },
   "productionPlan": {
-    "title": "Production Plan",
-    "subAssemblyProgress": "parts: {ready} of {planned}"
+    "title": "Production Plan"
   },
   "planner": {
     "title": "Schedule",

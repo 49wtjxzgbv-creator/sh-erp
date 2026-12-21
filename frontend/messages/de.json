@@ -950,6 +950,7 @@
     "selectItemPlaceholder": "Auftragsposition auswählen",
     "removeTagAction": "Entfernen",
     "percentComplete": "% fertig",
+    "subAssemblyProgress": "Teile: {ready} von {planned}",
     "scheduleByOrders": "Zeitplan nach Aufträgen",
     "inProgressTab": "In Arbeit",
     "readyTab": "Fertiggestellt",
@@ -2559,8 +2560,7 @@
     "QUOTATION_PDF_TIMEOUT": "Zeitüberschreitung beim Erzeugen des Angebots-PDF."
   },
   "productionPlan": {
-    "title": "Produktionsplan",
-    "subAssemblyProgress": "Teile: {ready} von {planned}"
+    "title": "Produktionsplan"
   },
   "planner": {
     "title": "Terminplan",

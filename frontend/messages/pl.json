@@ -950,6 +950,7 @@
     "selectItemPlaceholder": "Wybierz pozycję zamówienia",
     "removeTagAction": "Usuń",
     "percentComplete": "% ukończenia",
+    "subAssemblyProgress": "części: {ready} z {planned}",
     "scheduleByOrders": "Harmonogram według zamówień",
     "inProgressTab": "W trakcie",
     "readyTab": "Wykonano",
@@ -2559,8 +2560,7 @@
     "QUOTATION_PDF_TIMEOUT": "Przekroczono czas generowania PDF oferty handlowej."
   },
   "productionPlan": {
-    "title": "Plan produkcji",
-    "subAssemblyProgress": "części: {ready} z {planned}"
+    "title": "Plan produkcji"
   },
   "planner": {
     "title": "Harmonogram",

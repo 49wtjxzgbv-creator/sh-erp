@@ -152,11 +152,12 @@ export function ProductionPlanOrdersList({ basePath, title }: { basePath: string
         accessorKey: 'percentComplete',
         header: tp('percentComplete'),
         cell: ({ row, getValue }) => {
+          const percent = getValue() as number | null | undefined;
           const ready = (row.original as { subAssemblyReady?: number }).subAssemblyReady ?? 0;
           const planned = (row.original as { subAssemblyPlanned?: number }).subAssemblyPlanned ?? 0;
           return (
             <div className="space-y-0.5">
-              <ProgressCell value={getValue() as number | null | undefined} />
+              <ProgressCell value={percent} />
               {/*
                 Parts, under the percentage and never inside it
                 (2026-12-21 — "ми розпочали замовлення 442324 а у плані
@@ -166,8 +167,13 @@ export function ProductionPlanOrdersList({ basePath, title }: { basePath: string
                 a page showing real work. The percentage still means
                 "ready to ship"; this line says whether anything is
                 moving underneath it.
+
+                Hidden once the order itself reaches 100 %: by then the
+                parts are implied by the finished goods, and leaving it on
+                put the line on every COMPLETED row while the open order
+                it was built for showed nothing.
               */}
-              {planned > 0 ? (
+              {planned > 0 && (percent ?? 0) < 100 ? (
                 <div className="text-xs text-muted-foreground tabular-nums">
                   {tp('subAssemblyProgress', { ready, planned })}
                 </div>
