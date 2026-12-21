@@ -842,6 +842,38 @@ describe('CustomerOrdersService', () => {
       expect(items[0].percentComplete).toBe(30); // 3 confirmed on po1 / 10 ordered = 30%, po-sub's unit excluded
     });
 
+    /*
+     * Real order 442324 (2026-12-21 — "ми розпочали замовлення 442324 а
+     * у плані виробництва % виконання на 0"). 72 sub-assembly units were
+     * confirmed and paid while every end product was still at zero, so
+     * the plan showed real work beside a 0 %. The percentage stays what
+     * it was — it means "ready to ship" — and the parts get their own
+     * number instead of being weighted into it.
+     */
+    it('counts sub-assembly units separately, leaving the percentage alone', async () => {
+      prisma.tenant.customerOrder.findMany.mockResolvedValue([
+        { id: 'o1', items: [{ id: 'i1', assemblyId: 'a1', qty: 30 }] },
+      ]);
+      // Dispatched on the WHERE, not on call order: `query()` reaches for
+      // productionOrder more than twice, so a mockResolvedValueOnce chain
+      // lands on the wrong calls and silently returns nothing.
+      prisma.tenant.productionOrder.findMany.mockImplementation((args: any) =>
+        Promise.resolve(
+          args?.where?.subAssemblyForItemId
+            ? [{ id: 'po-sub', subAssemblyForItemId: 'i1', unitsPlanned: 30 }]
+            : [],
+        ),
+      );
+      prisma.tenant.finishedGood.findMany.mockResolvedValue(
+        Array.from({ length: 30 }, () => ({ productionOrderId: 'po-sub' })),
+      );
+
+      const { items } = await service.query(user, {});
+
+      expect(items[0].percentComplete).toBe(0);
+      expect(items[0]).toMatchObject({ subAssemblyReady: 30, subAssemblyPlanned: 30 });
+    });
+
     it('is null (not 0) when nothing is ordered yet, and caps at 100 rather than overshooting', async () => {
       prisma.tenant.customerOrder.findMany.mockResolvedValueOnce([{ id: 'co-empty', items: [] }]);
       prisma.tenant.customerOrder.count.mockResolvedValueOnce(1);

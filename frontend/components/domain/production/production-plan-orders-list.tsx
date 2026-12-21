@@ -151,7 +151,30 @@ export function ProductionPlanOrdersList({ basePath, title }: { basePath: string
       {
         accessorKey: 'percentComplete',
         header: tp('percentComplete'),
-        cell: ({ getValue }) => <ProgressCell value={getValue() as number | null | undefined} />,
+        cell: ({ row, getValue }) => {
+          const ready = (row.original as { subAssemblyReady?: number }).subAssemblyReady ?? 0;
+          const planned = (row.original as { subAssemblyPlanned?: number }).subAssemblyPlanned ?? 0;
+          return (
+            <div className="space-y-0.5">
+              <ProgressCell value={getValue() as number | null | undefined} />
+              {/*
+                Parts, under the percentage and never inside it
+                (2026-12-21 — "ми розпочали замовлення 442324 а у плані
+                виробництва % виконання на 0"). On that order 72
+                sub-assembly units were confirmed and paid while every
+                end product was still at zero, so the bar read 0 % beside
+                a page showing real work. The percentage still means
+                "ready to ship"; this line says whether anything is
+                moving underneath it.
+              */}
+              {planned > 0 ? (
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {tp('subAssemblyProgress', { ready, planned })}
+                </div>
+              ) : null}
+            </div>
+          );
+        },
       },
     ],
     [ts, tp],

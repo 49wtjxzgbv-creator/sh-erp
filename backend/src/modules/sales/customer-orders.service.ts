@@ -312,7 +312,7 @@ export class CustomerOrdersService {
   private async withProductionProgress<T extends Record<string, any>>(
     orders: T[],
     originalWithItems: Array<{ id: string; items: { id: string; qty: Prisma.Decimal }[] }>,
-  ): Promise<Array<T & { percentComplete: number | null }>> {
+  ): Promise<Array<T & { percentComplete: number | null; subAssemblyReady: number; subAssemblyPlanned: number }>> {
     const itemsByOrderId = new Map(originalWithItems.map((o) => [o.id, o.items]));
     const allItems = originalWithItems.flatMap((o) => o.items);
     const itemIds = allItems.map((i) => i.id);
@@ -323,6 +323,27 @@ export class CustomerOrdersService {
           select: { id: true, customerOrderItemId: true },
         })
       : [];
+
+    /*
+     * Sub-assembly batches, counted SEPARATELY and never folded into the
+     * percentage (2026-12-21 — "ми розпочали замовлення 442324 а у плані
+     * виробництва % виконання на 0").
+     *
+     * On that order the headline was arithmetically right and badly
+     * misleading: 72 sub-assembly units were confirmed and paid for while
+     * every end product was still at zero, so the plan showed real work
+     * next to a 0 %. Weighting parts into the percentage was the obvious
+     * fix and the wrong one — a part's share of a finished machine is
+     * arbitrary, and the number would stop meaning "ready to ship".
+     * So it stays «% of end products» and the parts get their own figure
+     * beside it.
+     */
+    const subBatches = itemIds.length
+      ? await this.prisma.tenant.productionOrder.findMany({
+          where: { subAssemblyForItemId: { in: itemIds } },
+          select: { id: true, subAssemblyForItemId: true, unitsPlanned: true },
+        })
+      : [];
     const batchIdsByItem = new Map<string, string[]>();
     for (const b of batches as any[]) {
       if (!b.customerOrderItemId) continue;
@@ -331,7 +352,18 @@ export class CustomerOrdersService {
       batchIdsByItem.set(b.customerOrderItemId, arr);
     }
 
-    const allBatchIds = (batches as any[]).map((b) => b.id);
+    const subBatchIdsByItem = new Map<string, string[]>();
+    const subPlannedByItem = new Map<string, number>();
+    for (const b of subBatches as any[]) {
+      if (!b.subAssemblyForItemId) continue;
+      subBatchIdsByItem.set(b.subAssemblyForItemId, [...(subBatchIdsByItem.get(b.subAssemblyForItemId) ?? []), b.id]);
+      subPlannedByItem.set(b.subAssemblyForItemId, (subPlannedByItem.get(b.subAssemblyForItemId) ?? 0) + Number(b.unitsPlanned));
+    }
+
+    // Deduplicated: the two queries are disjoint in production, but an
+    // `IN` list that repeats an id is noise either way — and the spec
+    // caught it, which is what the spec is for.
+    const allBatchIds = [...new Set([...(batches as any[]).map((b) => b.id), ...(subBatches as any[]).map((b) => b.id)])];
     const readyGoods = allBatchIds.length
       ? await this.prisma.tenant.finishedGood.findMany({
           where: {
@@ -356,8 +388,17 @@ export class CustomerOrdersService {
           ready += readyCountByBatch.get(batchId) ?? 0;
         }
       }
+      let subAssemblyReady = 0;
+      let subAssemblyPlanned = 0;
+      for (const item of items) {
+        subAssemblyPlanned += subPlannedByItem.get(item.id) ?? 0;
+        for (const batchId of subBatchIdsByItem.get(item.id) ?? []) {
+          subAssemblyReady += readyCountByBatch.get(batchId) ?? 0;
+        }
+      }
+
       const percentComplete = ordered > 0 ? Math.min(100, Math.round((ready / ordered) * 100)) : null;
-      return { ...order, percentComplete };
+      return { ...order, percentComplete, subAssemblyReady, subAssemblyPlanned };
     });
   }
 

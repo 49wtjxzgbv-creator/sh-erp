@@ -2559,7 +2559,8 @@
     "QUOTATION_PDF_TIMEOUT": "Zeitüberschreitung beim Erzeugen des Angebots-PDF."
   },
   "productionPlan": {
-    "title": "Produktionsplan"
+    "title": "Produktionsplan",
+    "subAssemblyProgress": "Teile: {ready} von {planned}"
   },
   "planner": {
     "title": "Terminplan",

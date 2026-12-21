@@ -2559,7 +2559,8 @@
     "QUOTATION_PDF_TIMEOUT": "Generating the quotation PDF timed out."
   },
   "productionPlan": {
-    "title": "Production Plan"
+    "title": "Production Plan",
+    "subAssemblyProgress": "parts: {ready} of {planned}"
   },
   "planner": {
     "title": "Schedule",

@@ -2660,7 +2660,8 @@
     "CUTTING_SHEET_NEEDS_WIDTH": "Для листового матеріалу потрібно вказати ширину листа."
   },
   "productionPlan": {
-    "title": "План виробництва"
+    "title": "План виробництва",
+    "subAssemblyProgress": "деталі: {ready} з {planned}"
   },
   "planner": {
     "title": "План-графік",

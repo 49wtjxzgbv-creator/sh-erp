@@ -2559,7 +2559,8 @@
     "QUOTATION_PDF_TIMEOUT": "Przekroczono czas generowania PDF oferty handlowej."
   },
   "productionPlan": {
-    "title": "Plan produkcji"
+    "title": "Plan produkcji",
+    "subAssemblyProgress": "części: {ready} z {planned}"
   },
   "planner": {
     "title": "Harmonogram",
