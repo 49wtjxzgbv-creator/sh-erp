@@ -13,6 +13,7 @@ describe('AssistantBusinessToolsService', () => {
   let service: AssistantBusinessToolsService;
 
   const identityWith = (...permissions: string[]): ResolvedSourcingIdentity => ({
+    chatId: '424242',
     userId: 'u1',
     companyId: 'c1',
     fullName: 'Іван Петренко',

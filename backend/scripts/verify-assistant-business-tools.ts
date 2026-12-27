@@ -58,6 +58,9 @@ async function main() {
   const identity: ResolvedSourcingIdentity = {
     userId: process.env.VERIFY_USER_ID ?? '00000000-0000-0000-0000-000000000000',
     companyId,
+    // Never used by these tools — the identity only carries it so Mini
+    // App features that send a FILE have somewhere to send it.
+    chatId: '0',
     fullName: 'verify-script',
     isAdmin: true,
     permissions: new Set(ALL_PERMISSIONS),

@@ -17,9 +17,9 @@ describe('SourcingIdentityService (2026-11-10 — shared by the chat bot and the
     service = new SourcingIdentityService(pairingPrisma);
   });
 
-  it('resolves a paired, member-of-the-right-company chat to {userId, companyId, fullName, isAdmin, permissions}', async () => {
+  it('resolves a paired, member-of-the-right-company chat to {userId, companyId, chatId, fullName, isAdmin, permissions}', async () => {
     const identity = await service.resolveByChatId(chatId);
-    expect(identity).toEqual({ userId: 'u1', companyId: 'c1', fullName: 'Іван Петренко', isAdmin: false, permissions: new Set() });
+    expect(identity).toEqual({ userId: 'u1', companyId: 'c1', chatId, fullName: 'Іван Петренко', isAdmin: false, permissions: new Set() });
   });
 
   /*

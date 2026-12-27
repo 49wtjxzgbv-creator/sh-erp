@@ -14,6 +14,7 @@ import { SendOutreachLetterDto } from './dto/send-outreach-letter.dto';
 import { GenerateOutreachLetterDto } from './dto/generate-outreach-letter.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { ModelPartNamesDto } from './dto/model-part-names.dto';
+import { StockCostPdfDto } from './dto/stock-cost-pdf.dto';
 import { SourcingAssistantService } from './sourcing-assistant.service';
 
 /**
@@ -59,6 +60,21 @@ export class SourcingAppController {
     @Query('groupBy') groupBy?: string,
   ) {
     return this.sourcingAppService.getStockCost(identity, groupBy === 'supplier' ? 'supplier' : 'group');
+  }
+
+  @Post('stock-cost/pdf')
+  @ApiOperation({
+    summary:
+      'Друк оцінки складу: рендерить той самий аркуш, що й веб-звіт, і надсилає його документом у чат користувача з ботом. Потребує reports:valuation.',
+  })
+  async stockCostPdf(
+    @CurrentSourcingIdentity() identity: ResolvedSourcingIdentity,
+    @Body() dto: StockCostPdfDto,
+  ) {
+    return this.sourcingAppService.sendStockCostPdf(identity, {
+      groupBy: dto.groupBy === 'supplier' ? 'supplier' : 'group',
+      productIds: dto.productIds,
+    });
   }
 
   @Get('categories')

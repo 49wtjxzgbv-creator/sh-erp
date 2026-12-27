@@ -56,6 +56,6 @@ import { AssistantFileToolsService } from './assistant-file-tools.service';
   // `AssistantBusinessToolsService` is exported alongside the identity
   // service because `SourcingAppModule` — which owns the assistant the
   // Mini App talks to — is where these tools are actually called from.
-  exports: [SourcingIdentityService, AssistantBusinessToolsService, AssistantFileToolsService],
+  exports: [SourcingIdentityService, SourcingBotApiClient, AssistantBusinessToolsService, AssistantFileToolsService],
 })
 export class SourcingBotModule {}

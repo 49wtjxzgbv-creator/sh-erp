@@ -24,6 +24,18 @@ function getTargetCompanyId(): string {
 export interface ResolvedSourcingIdentity {
   userId: string;
   companyId: string;
+  /**
+   * The Telegram chat this identity was resolved from — which for a 1:1
+   * bot chat is also the Telegram user id.
+   *
+   * Carried on the identity (2026-12-27 — "зроби можливість друкувати
+   * пдф оцінку складу в додатку телеграм") because a Mini App request
+   * may need to send the person a FILE, and Telegram has no way to
+   * deliver one into the Mini App itself — it goes to the chat. The
+   * guard already resolves by this value, so passing it along costs
+   * nothing and saves every such feature a second lookup.
+   */
+  chatId: string;
   fullName: string;
   isAdmin: boolean;
   /**
@@ -83,7 +95,7 @@ export class SourcingIdentityService {
     const permissions = new Set((role?.permissions ?? []).map((rp) => rp.permission.key));
     const isAdmin = permissions.has(ADMIN_PERMISSION_KEY);
 
-    const identity: ResolvedSourcingIdentity = { userId: user.id, companyId, fullName: user.fullName, isAdmin, permissions };
+    const identity: ResolvedSourcingIdentity = { userId: user.id, companyId, chatId, fullName: user.fullName, isAdmin, permissions };
     this.cache.set(chatId, identity);
     return identity;
   }

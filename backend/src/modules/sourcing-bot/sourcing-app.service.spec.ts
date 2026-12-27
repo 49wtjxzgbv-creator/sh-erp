@@ -21,6 +21,7 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
   let deepSeekAdapter: any;
   let claudeAdapter: any;
   let emailService: any;
+  let botApi: any;
   let tx: any;
   let service: SourcingAppService;
 
@@ -69,7 +70,8 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
     claudeAdapter = { generateContent: jest.fn().mockResolvedValue({ message: { role: 'model', parts: [{ text: 'Перекладена назва (Claude)' }] } }) };
     emailService = { send: jest.fn().mockResolvedValue({ sent: true }) };
     mockRenderHtmlToPdf.mockReset().mockResolvedValue(await makeMinimalPdf());
-    service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, claudeAdapter, emailService, new OutreachLetterRendererService());
+    botApi = { sendDocument: jest.fn().mockResolvedValue(true) };
+    service = new SourcingAppService(prisma, filesService, aiSettingsService, geminiAdapter, deepSeekAdapter, claudeAdapter, emailService, new OutreachLetterRendererService(), botApi);
   });
 
   /**
@@ -291,6 +293,84 @@ describe('SourcingAppService (2026-11-10 — Mini App API)', () => {
 
       expect(ungrouped).toMatchObject({ missingPriceCount: 1, totalCost: 0 });
       expect(ungrouped.items[0]).toMatchObject({ article: 'A2', missingPrice: true });
+    });
+  });
+
+  /*
+   * "Зроби можливість друкувати пдф оцінку складу в додатку телеграм"
+   * (2026-12-27). The sheet goes to the CHAT, not down the response —
+   * see `sendStockCostPdf`'s own comment — so what these cover is: the
+   * permission still bites, the selection actually narrows the sheet,
+   * and a Telegram failure is not reported as a success.
+   */
+  describe('sendStockCostPdf', () => {
+    const withStock = [
+      {
+        id: 'p1',
+        article: 'A1',
+        name: 'U-Blech',
+        nameUk: null,
+        qty: '10',
+        sellPriceEur: '5',
+        stockGroup: { id: 'g1', name: 'Короба', position: 0 },
+        unit: { name: 'шт' },
+        suppliers: [{ price: '4', isDefault: false, supplier: { id: 's1', name: 'Stuertz' } }],
+      },
+      {
+        id: 'p2',
+        article: 'A2',
+        name: 'Schraube',
+        nameUk: null,
+        qty: '3',
+        sellPriceEur: '2',
+        stockGroup: { id: 'g2', name: 'Метизи', position: 1 },
+        unit: { name: 'шт' },
+        suppliers: [],
+      },
+    ];
+
+    beforeEach(() => {
+      tx.product.findMany.mockResolvedValue(withStock);
+    });
+
+    it('refuses a user without reports:valuation', async () => {
+      await expect(service.sendStockCostPdf(identity, { groupBy: 'group' })).rejects.toThrow(/доступу/);
+      expect(botApi.sendDocument).not.toHaveBeenCalled();
+    });
+
+    it('sends the whole warehouse to the caller\'s own chat', async () => {
+      const result = await service.sendStockCostPdf(valuationReader, { groupBy: 'group' });
+
+      expect(result).toMatchObject({ sent: true, groupCount: 2, itemCount: 2, totalCost: 56 });
+      const [chatId, buffer, filename] = botApi.sendDocument.mock.calls[0];
+      expect(chatId).toBe(valuationReader.chatId);
+      expect(Buffer.isBuffer(buffer)).toBe(true);
+      expect(filename).toMatch(/^Собівартість-складу-\d{4}-\d{2}-\d{2}\.pdf$/);
+    });
+
+    it('prints only the chosen products, and says on the sheet that it is partial', async () => {
+      const result = await service.sendStockCostPdf(valuationReader, { groupBy: 'group', productIds: ['p2'] });
+
+      // One group left, holding one product worth 3 x 2.
+      expect(result).toMatchObject({ groupCount: 1, itemCount: 1, totalCost: 6 });
+      const view = (mockRenderHtmlToPdf as unknown as jest.Mock).mock.calls.length;
+      expect(view).toBeGreaterThan(0);
+      // The caption has to admit it is a subset — a smaller total next to
+      // no such note reads as the whole warehouse having shrunk.
+      expect(botApi.sendDocument.mock.calls[0][3]).toContain('обрані позиції');
+    });
+
+    it('rejects a selection that matches nothing rather than sending an empty sheet', async () => {
+      await expect(
+        service.sendStockCostPdf(valuationReader, { groupBy: 'group', productIds: ['nope'] }),
+      ).rejects.toThrow(/Нічого друкувати/);
+      expect(botApi.sendDocument).not.toHaveBeenCalled();
+    });
+
+    it('reports a Telegram failure instead of claiming the file was sent', async () => {
+      botApi.sendDocument.mockResolvedValue(false);
+
+      await expect(service.sendStockCostPdf(valuationReader, { groupBy: 'group' })).rejects.toThrow(/чат/);
     });
   });
 

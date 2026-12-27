@@ -362,6 +362,15 @@ export interface StockCostGroup {
   items: StockCostItem[];
 }
 
+/** What came back after the printed sheet was handed to Telegram. */
+export interface StockCostPdfResult {
+  sent: boolean;
+  filename: string;
+  groupCount: number;
+  itemCount: number;
+  totalCost: number;
+}
+
 export interface StockCostResponse {
   groups: StockCostGroup[];
   totalCost: number;

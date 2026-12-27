@@ -22,6 +22,7 @@ import {
   type SourcingOrderRow,
   type SourcingOrderDetail,
   type StockCostResponse,
+  type StockCostPdfResult,
 } from './sourcing-app-client';
 
 /** The Mini App's own "not paired yet" screen checks for this specific code (TelegramWebAppAuthGuard) rather than a generic error state. */
@@ -371,6 +372,25 @@ export function useSourcingOrder(orderId: string) {
  * person may see it — a 403 behind a segment nobody can open is noise
  * in the log and a spinner on screen.
  */
+/**
+ * Prints the warehouse at cost (2026-12-27 — "зроби можливість друкувати
+ * пдф оцінку складу в додатку телеграм").
+ *
+ * The file does not come back through here: the backend hands it to
+ * Telegram, which delivers it into the chat with the bot — a Mini App
+ * webview has neither a download manager nor a print dialog (see
+ * `sendStockCostPdf`'s own comment). So this is a mutation with nothing
+ * to cache; what it returns is a receipt.
+ *
+ * `productIds` omitted means the whole warehouse.
+ */
+export function useSendStockCostPdf() {
+  return useMutation({
+    mutationFn: ({ groupBy, productIds }: { groupBy: 'group' | 'supplier'; productIds?: string[] }) =>
+      sourcingAppClient.post<StockCostPdfResult>('stock-cost/pdf', { groupBy, productIds }),
+  });
+}
+
 export function useStockCost(enabled: boolean, groupBy: 'group' | 'supplier' = 'group') {
   return useQuery({
     // The lens is part of the key — two different answers must not share one cache entry.

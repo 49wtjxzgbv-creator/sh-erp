@@ -18,6 +18,8 @@ import { flattenAssemblyProductQty } from './flatten-assembly';
 import { UpdateOutreachDto } from './dto/update-outreach.dto';
 import { CreateCandidateDto } from './dto/create-candidate.dto';
 import { OutreachLetterRendererService } from './outreach-letter-renderer.service';
+import { SourcingBotApiClient } from './sourcing-bot-api.client';
+import { renderStockCostHtml } from '../reports/stock-cost-renderer';
 
 const APP_PAGE_SIZE = 30;
 
@@ -96,6 +98,7 @@ export class SourcingAppService {
     private readonly claudeAdapter: ClaudeAdapter,
     private readonly emailService: EmailService,
     private readonly outreachLetterRenderer: OutreachLetterRendererService,
+    private readonly botApi: SourcingBotApiClient,
   ) {}
 
   async getCategories(identity: ResolvedSourcingIdentity) {
@@ -1589,6 +1592,104 @@ export class SourcingAppService {
     });
   }
 
+  /**
+   * The same printed sheet the web report produces, delivered somewhere a
+   * phone can actually use it (2026-12-27 — "зроби можливість друкувати
+   * пдф оцінку складу в додатку телеграм").
+   *
+   * Sent as a Telegram DOCUMENT into the person's own chat with the bot,
+   * NOT returned down this request. A Mini App runs inside Telegram's
+   * webview, which has no download manager and no print dialog — a blob
+   * URL there leads nowhere on iOS, which is the platform this is opened
+   * on. A document in the chat is a real file: it previews on tap, and
+   * from there the system share sheet offers Print, Save to Files and
+   * Forward. It is also how this bot already delivers every other PDF it
+   * produces.
+   *
+   * `renderStockCostHtml` is IMPORTED rather than reimplemented. Unlike
+   * the valuation above — a service this standalone process deliberately
+   * cannot reach — the template is a pure function with no DI, and the
+   * one thing that must never drift between the web sheet and this one
+   * is what the paper looks like.
+   */
+  async sendStockCostPdf(
+    identity: ResolvedSourcingIdentity,
+    input: { groupBy: 'group' | 'supplier'; productIds?: string[] },
+  ): Promise<{ sent: boolean; filename: string; groupCount: number; itemCount: number; totalCost: number }> {
+    // No permission check here on purpose: `getStockCost` below is the
+    // thing that discloses the valuation and it already enforces
+    // `reports:valuation`, so there is exactly one gate to keep right.
+    const full = await this.getStockCost(identity, input.groupBy);
+
+    /*
+     * Selection by PRODUCT id, the same model the web report uses — a
+     * group checkbox there just toggles its products. `undefined` means
+     * the whole warehouse, so the plain "print everything" case sends no
+     * list at all rather than enumerating 251 ids over mobile data.
+     */
+    const wanted = input.productIds?.length ? new Set(input.productIds) : null;
+    const groups = full.groups
+      .map((g) => {
+        const items = (g.items as unknown as StockCostPrintItemRow[]).filter((i) => !wanted || wanted.has(i.productId));
+        return {
+          name: g.name,
+          items: items.map((i) => ({
+            article: i.article,
+            name: i.name,
+            unit: i.unit,
+            qty: i.qty,
+            unitCost: i.unitCost,
+            cost: i.cost,
+            missingPrice: i.missingPrice,
+          })),
+          totalCost: round2(items.reduce((sum, i) => sum + i.cost, 0)),
+        };
+      })
+      // A group emptied by the filter is not printed — an empty heading
+      // reads as "this group is worth nothing".
+      .filter((g) => g.items.length > 0);
+
+    if (groups.length === 0) {
+      throw new CodedBadRequestException(
+        'SOURCING_STOCK_COST_PDF_EMPTY',
+        'Нічого друкувати — не обрано жодної позиції.',
+      );
+    }
+
+    const totalCost = round2(groups.reduce((sum, g) => sum + g.totalCost, 0));
+    const pdf = await renderHtmlToPdf(
+      renderStockCostHtml({
+        lens: input.groupBy === 'supplier' ? 'За постачальниками' : 'За групами',
+        groups,
+        totalCost,
+        // Says so on the sheet, so a smaller figure is never taken for
+        // the whole warehouse.
+        partial: wanted !== null,
+      }),
+      180_000,
+    );
+
+    const filename = `Собівартість-складу-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const itemCount = groups.reduce((sum, g) => sum + g.items.length, 0);
+    const sent = await this.botApi.sendDocument(
+      identity.chatId,
+      pdf,
+      filename,
+      `Склад за собівартістю — ${eurAmount(totalCost)}${wanted ? ' (обрані позиції)' : ''}`,
+    );
+    if (!sent) {
+      // `sendDocument` logs and returns false rather than throwing, so
+      // without this the Mini App would show a cheerful "надіслано" for
+      // a file that never arrived.
+      throw new CodedBadRequestException(
+        'SOURCING_STOCK_COST_PDF_SEND_FAILED',
+        'Не вдалося надіслати файл у чат. Відкрийте чат із ботом і спробуйте ще раз.',
+      );
+    }
+    this.logger.log(`Stock-cost PDF sent to chat ${identity.chatId}: ${groups.length} group(s), ${itemCount} item(s), ${totalCost} EUR.`);
+    return { sent: true, filename, groupCount: groups.length, itemCount, totalCost };
+  }
+
   private assertCanReadOrders(identity: ResolvedSourcingIdentity): void {
     if (!identity.permissions.has('customer-orders:read')) {
       throw new CodedForbiddenException('SOURCING_ORDERS_FORBIDDEN', 'Немає доступу до замовлень клієнтів.');
@@ -1659,4 +1760,26 @@ export class SourcingAppService {
 /** Money is compared and printed to the cent; floating point addition is not. */
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * What one row of `getStockCost`'s output actually carries. That method
+ * builds its buckets as `Record<string, unknown>`, so the print filter
+ * needs the shape spelled out — `productId` in particular, which the
+ * printed sheet does not show but the selection filters on.
+ */
+interface StockCostPrintItemRow {
+  productId: string;
+  article: string;
+  name: string;
+  unit: string | null;
+  qty: number;
+  unitCost: number;
+  cost: number;
+  missingPrice: boolean;
+}
+
+/** For the Telegram caption only — the sheet itself formats its own money. */
+function eurAmount(n: number): string {
+  return `${new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} €`;
 }
