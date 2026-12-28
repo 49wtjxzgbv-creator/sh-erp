@@ -6,7 +6,6 @@ import { AuditModule } from '../audit/audit.module';
 import { SourcingBotApiClient } from './sourcing-bot-api.client';
 import { SourcingBotService } from './sourcing-bot.service';
 import { SourcingIdentityService } from './sourcing-identity.service';
-import { StaleOutreachReminderService } from './stale-outreach-reminder.service';
 import { MorningAuditService } from './morning-audit.service';
 import { AssistantBusinessToolsService } from './assistant-business-tools.service';
 import { AssistantFileToolsService } from './assistant-file-tools.service';
@@ -48,7 +47,6 @@ import { AssistantFileToolsService } from './assistant-file-tools.service';
     SourcingBotApiClient,
     SourcingBotPrismaService,
     SourcingIdentityService,
-    StaleOutreachReminderService,
     MorningAuditService,
     AssistantBusinessToolsService,
     AssistantFileToolsService,

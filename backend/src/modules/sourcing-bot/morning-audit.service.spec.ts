@@ -234,14 +234,34 @@ describe('MorningAuditService', () => {
       expect(result.bomGaps.assembliesWithoutComponents).toEqual([{ article: 'ASM-1', name: 'Порожній виріб' }]);
     });
 
-    it('counts components with no price and no supplier', async () => {
-      tx.assemblyComponent.findMany.mockResolvedValue([{ productId: 'p1' }, { productId: 'p2' }]);
-      tx.product.count.mockResolvedValueOnce(40).mockResolvedValueOnce(66);
+    /*
+     * NAMES them, and only for parts the open orders need (2026-12-28 —
+     * "яких компонентів без ціни, без постачальника не зрозуміло що то і
+     * до чого"). The old version counted over the whole catalogue, which
+     * was both unnamed and mostly irrelevant.
+     */
+    it('names the needed components that have no price and no supplier', async () => {
+      // An open order is a precondition, not decoration: the gap is only
+      // reported for parts the open orders need, so with no orders the
+      // answer is legitimately empty.
+      tx.customerOrder.findMany.mockResolvedValue([
+        { orderNumber: '441639', clientName: 'STURTZ', deadline: new Date('2027-06-01T00:00:00Z'), items: [{ assemblyId: 'a1', qty: 1, qtyInProduction: 0 }] },
+      ]);
+      tx.assemblyComponent.findMany.mockResolvedValue([
+        { assemblyId: 'a1', componentType: 'PRODUCT', productId: 'p1', qtyPerUnit: 1 },
+      ]);
+      tx.product.findMany
+        // the shortage lookup inside orderRisks comes first
+        .mockResolvedValueOnce([{ id: 'p1', article: '263853', name: 'Roller', nameUk: 'Ролик', qty: 99 }])
+        // then duplicateArticles, then the two gap queries
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ article: '263853', name: 'Roller', nameUk: 'Ролик' }])
+        .mockResolvedValueOnce([{ article: '255128', name: 'Guide', nameUk: null }]);
 
       const result = await service.analyse(COMPANY);
 
-      expect(result.bomGaps.componentsWithoutPrice).toBe(40);
-      expect(result.bomGaps.componentsWithoutSupplier).toBe(66);
+      expect(result.bomGaps.componentsWithoutPrice).toEqual([{ article: '263853', name: 'Ролик' }]);
+      expect(result.bomGaps.componentsWithoutSupplier).toEqual([{ article: '255128', name: 'Guide' }]);
     });
   });
 
@@ -253,7 +273,7 @@ describe('MorningAuditService', () => {
       orders: [],
       blockers: [],
       duplicates: [],
-      bomGaps: { assembliesWithoutComponents: [], componentsWithoutPrice: 0, componentsWithoutSupplier: 0 },
+      bomGaps: { assembliesWithoutComponents: [], componentsWithoutPrice: [], componentsWithoutSupplier: [] },
     };
 
     /** Silence is indistinguishable from a broken job. */
@@ -272,6 +292,7 @@ describe('MorningAuditService', () => {
         ...empty,
         orders: [
           {
+            orderNumber: '441639',
             clientName: 'STURTZ',
             deadline: new Date('2026-12-30T00:00:00Z'),
             daysLeft: 16,
@@ -294,6 +315,7 @@ describe('MorningAuditService', () => {
         ...empty,
         orders: [
           {
+            orderNumber: '<b>440172</b>',
             clientName: '<b>Злий</b> клієнт',
             deadline: new Date('2026-12-02T00:00:00Z'),
             daysLeft: -12,
@@ -315,6 +337,7 @@ describe('MorningAuditService', () => {
      */
     it('gives a block only to what needs deciding today, and one quiet line to the rest', () => {
       const far = (verdict: 'at-risk') => ({
+        orderNumber: '442581',
         clientName: 'STURTZ',
         deadline: new Date('2027-03-26T00:00:00Z'),
         daysLeft: 101,
@@ -327,7 +350,9 @@ describe('MorningAuditService', () => {
       const text = service.render({ ...empty, medianProductionDays: 5.3, orders: [far('at-risk'), far('at-risk')] });
 
       expect(text).not.toContain('26.03');
-      expect(text).toContain('Ще 2 замовл.');
+      // The quiet line now NAMES them rather than counting them — a
+      // number alone sent the reader hunting for which orders it meant.
+      expect(text).toContain('час поки є: 442581, 442581');
     });
 
     /** Ordering ONE part can unblock four deadlines — that is the message, not the repetition. */
@@ -337,7 +362,7 @@ describe('MorningAuditService', () => {
         blockers: [{ article: '263853', name: 'Напрямна', orderCount: 4, totalNeeded: 5184, inStock: 0 }],
       });
 
-      expect(text).toContain('тримає 4 замовл.');
+      expect(text).toContain('тримає 4 замовлення');
       expect(text).toContain('5184');
     });
 
@@ -350,20 +375,49 @@ describe('MorningAuditService', () => {
             { article: '456925', name: 'B' },
             { article: '401117', name: 'C' },
           ],
-          componentsWithoutPrice: 0,
-          componentsWithoutSupplier: 0,
+          componentsWithoutPrice: [],
+          componentsWithoutSupplier: [],
         },
       });
 
-      expect(text).toContain('однаковий артикул у двох виробів: 401117');
+      expect(text).toContain('один артикул на два різні вироби: 401117');
       // listed once in the main line, not twice
       expect(text.match(/401117/g)).toHaveLength(2);
     });
 
-    it('states how the production figure was derived, so nobody reads it as a promise', () => {
+    /*
+     * 2026-12-28 — "що таке медіана на парті. і що за виміри із історіїх".
+     * The figure is still measured and still decides which orders count
+     * as urgent; it is no longer PRINTED, because a line of statistics
+     * explained nothing to the person reading this over coffee.
+     */
+    it('keeps the production statistics out of the message', () => {
       const text = service.render({ ...empty, medianProductionDays: 2, productionSamples: 61 });
-      expect(text).toContain('медіана 2 дн');
-      expect(text).toContain('61');
+      expect(text).not.toContain('медіана');
+      expect(text).not.toContain('вимір');
+    });
+
+    /** The complaint that started this: four lines of «STURTZ» identified nothing. */
+    it('leads an order with its number, not with the client name', () => {
+      const text = service.render({
+        ...empty,
+        orders: [
+          {
+            orderNumber: '441639',
+            clientName: 'STURTZ',
+            deadline: new Date('2026-12-02T00:00:00Z'),
+            daysLeft: -26,
+            unitsRemaining: 35,
+            worstShortage: { article: '263853', name: 'Ролик', needed: 630, inStock: 0 },
+            incomingDate: null,
+            verdict: 'overdue',
+          },
+        ],
+      });
+
+      expect(text.indexOf('441639')).toBeLessThan(text.indexOf('STURTZ'));
+      expect(text).toContain('відвантаження 02.12');
+      expect(text).toContain('не замовлено');
     });
   });
 

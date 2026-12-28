@@ -29,7 +29,7 @@ import { SourcingBotApiClient } from './sourcing-bot-api.client';
  * secret or an env change for no gain.
  */
 
-/** Same "who is procurement staff" proxy StaleOutreachReminderService uses — one rule, not two. */
+/** Who counts as procurement staff — the same permission the Mini App gates purchasing on. */
 const ADMIN_PERMISSION_KEY = 'purchase-orders:manage';
 const SYSTEM_ACTOR = 'sourcing-bot-morning-audit';
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -71,6 +71,14 @@ function fmtQty(value: number): string {
 }
 
 export interface OrderRisk {
+  /**
+   * The number people actually say out loud — «441835» (2026-12-28 —
+   * "не зрозуміло на що дедлайни просто назва клієнта а не замовлення
+   * номер"). Every open order in this shop is for the same client, so a
+   * report keyed on the client name said «STURTZ» four times and
+   * identified nothing.
+   */
+  orderNumber: string;
   clientName: string;
   deadline: Date;
   daysLeft: number;
@@ -99,8 +107,18 @@ export interface MorningAuditResult {
   duplicates: Array<{ name: string; entries: Array<{ article: string; qty: number }> }>;
   bomGaps: {
     assembliesWithoutComponents: Array<{ article: string | null; name: string }>;
-    componentsWithoutPrice: number;
-    componentsWithoutSupplier: number;
+    /**
+     * Named, and only for parts the OPEN orders actually need
+     * (2026-12-28 — "яких компонентів без ціни, без постачальника не
+     * зрозуміло що то і до чого").
+     *
+     * The previous version printed «компонентів без ціни: 60» — a count
+     * over every component in the catalogue, including parts of
+     * assemblies nobody has ordered for a year. Unactionable twice over:
+     * it named nothing, and most of it did not matter.
+     */
+    componentsWithoutPrice: Array<{ article: string; name: string }>;
+    componentsWithoutSupplier: Array<{ article: string; name: string }>;
   };
 }
 
@@ -164,9 +182,10 @@ export class MorningAuditService {
   async analyse(companyId: string): Promise<MorningAuditResult> {
     return this.prisma.runInTenantTransaction({ companyId, userId: SYSTEM_ACTOR }, async (tx) => {
       const [medianProductionDays, productionSamples] = await this.productionLeadTime(tx);
-      const orders = await this.orderRisks(tx, medianProductionDays);
+      const { risks: orders, neededProductIds } = await this.orderRisks(tx, medianProductionDays);
       const duplicates = await this.duplicateArticles(tx);
-      const bomGaps = await this.bomGaps(tx);
+      // Scoped to what the open orders need — see `bomGaps`' own comment.
+      const bomGaps = await this.bomGaps(tx, neededProductIds);
 
       const blockers = this.summariseBlockers(orders);
       return { generatedAt: new Date(), medianProductionDays, productionSamples, orders, blockers, duplicates, bomGaps };
@@ -204,7 +223,10 @@ export class MorningAuditService {
     return [Math.round(median * 10) / 10, spans.length];
   }
 
-  private async orderRisks(tx: any, medianProductionDays: number | null): Promise<OrderRisk[]> {
+  private async orderRisks(
+    tx: any,
+    medianProductionDays: number | null,
+  ): Promise<{ risks: OrderRisk[]; neededProductIds: Set<string> }> {
     const orders = await tx.customerOrder.findMany({
       where: { status: { notIn: ['COMPLETED', 'CANCELLED'] }, deadline: { not: null } },
       include: { items: true },
@@ -212,6 +234,13 @@ export class MorningAuditService {
     });
 
     const risks: OrderRisk[] = [];
+    /*
+     * Every part the open orders need, accumulated while the shortages
+     * are being worked out rather than by walking the BOMs a second time.
+     * This is what makes «без ціни / без постачальника» mean "on work we
+     * have actually taken on".
+     */
+    const neededProductIds = new Set<string>();
     for (const order of orders) {
       const daysLeft = Math.floor((order.deadline.getTime() - Date.now()) / MS_PER_DAY);
       const unitsRemaining = order.items.reduce(
@@ -219,7 +248,7 @@ export class MorningAuditService {
         0,
       );
 
-      const worstShortage = await this.worstShortageForOrder(tx, order.items);
+      const worstShortage = await this.worstShortageForOrder(tx, order.items, neededProductIds);
       const incomingDate = worstShortage ? await this.earliestIncoming(tx, worstShortage.productId) : null;
 
       /*
@@ -257,6 +286,7 @@ export class MorningAuditService {
       else if (worstShortage && !covered) verdict = daysLeft <= horizon ? 'blocked' : 'at-risk';
 
       risks.push({
+        orderNumber: (order.orderNumber ?? '').trim() || '(без номера)',
         clientName: order.clientName,
         deadline: order.deadline,
         daysLeft,
@@ -268,7 +298,7 @@ export class MorningAuditService {
         verdict,
       });
     }
-    return risks;
+    return { risks, neededProductIds };
   }
 
   /**
@@ -280,6 +310,8 @@ export class MorningAuditService {
   private async worstShortageForOrder(
     tx: any,
     items: Array<{ assemblyId: string; qty: unknown }>,
+    /** Filled as a side effect: every part this order needs, for the BOM-gap section. */
+    collectNeeded?: Set<string>,
   ): Promise<{ productId: string; article: string; name: string; needed: number; inStock: number } | null> {
     const needByProductId = new Map<string, number>();
 
@@ -287,6 +319,7 @@ export class MorningAuditService {
       const perUnit = await flattenAssemblyProductQty(tx, item.assemblyId);
       for (const [productId, qtyPerUnit] of perUnit) {
         needByProductId.set(productId, (needByProductId.get(productId) ?? 0) + qtyPerUnit * Number(item.qty));
+        collectNeeded?.add(productId);
       }
     }
     if (needByProductId.size === 0) return null;
@@ -367,31 +400,45 @@ export class MorningAuditService {
       }));
   }
 
-  private async bomGaps(tx: any): Promise<MorningAuditResult['bomGaps']> {
+  /**
+   * Gaps that will bite, named.
+   *
+   * `neededProductIds` is the whole point (2026-12-28): the gap is only
+   * reported for parts the OPEN orders need. Over the full catalogue the
+   * same query said «60 без ціни, 88 без постачальника» — true, and
+   * useless: most of those sit in assemblies nobody has ordered, and the
+   * message named none of them, so there was nothing to go and fix.
+   */
+  private async bomGaps(tx: any, neededProductIds: Set<string>): Promise<MorningAuditResult['bomGaps']> {
     const assemblies = await tx.assembly.findMany({
       where: { deletedAt: null },
       select: { article: true, name: true, _count: { select: { components: true } } },
     });
 
-    const componentProductIds = new Set<string>(
-      (await tx.assemblyComponent.findMany({ where: { componentType: 'PRODUCT' }, select: { productId: true } }))
-        .map((c: any) => c.productId)
-        .filter(Boolean),
-    );
-
-    const [withoutPrice, withoutSupplier] = componentProductIds.size
+    const ids = [...neededProductIds];
+    const [withoutPrice, withoutSupplier] = ids.length
       ? await Promise.all([
-          tx.product.count({ where: { id: { in: [...componentProductIds] }, sellPriceEur: null } }),
-          tx.product.count({ where: { id: { in: [...componentProductIds] }, suppliers: { none: {} } } }),
+          tx.product.findMany({
+            where: { id: { in: ids }, sellPriceEur: null },
+            select: { article: true, name: true, nameUk: true },
+            orderBy: { article: 'asc' },
+          }),
+          tx.product.findMany({
+            where: { id: { in: ids }, suppliers: { none: {} } },
+            select: { article: true, name: true, nameUk: true },
+            orderBy: { article: 'asc' },
+          }),
         ])
-      : [0, 0];
+      : [[], []];
+
+    const label = (p: any) => ({ article: p.article as string, name: (p.nameUk as string | null) ?? (p.name as string) });
 
     return {
       assembliesWithoutComponents: assemblies
         .filter((a: any) => a._count.components === 0)
         .map((a: any) => ({ article: a.article, name: a.name })),
-      componentsWithoutPrice: withoutPrice,
-      componentsWithoutSupplier: withoutSupplier,
+      componentsWithoutPrice: withoutPrice.map(label),
+      componentsWithoutSupplier: withoutSupplier.map(label),
     };
   }
 
@@ -413,49 +460,76 @@ export class MorningAuditService {
     const later = result.orders.filter((o) => o.verdict === 'at-risk');
     if (urgent.length > 0) {
       const lines = urgent.map((order) => {
+        /*
+         * NUMBER first, client second (2026-12-28 — "просто назва клієнта
+         * а не замовлення номер"), and the deadline says what it is a
+         * deadline FOR. Every open order here is STURTZ, so the client
+         * name alone identified nothing — four lines of «STURTZ» is why
+         * this section read as noise.
+         */
+        const who = `<b>${escapeHtml(order.orderNumber)}</b> · ${escapeHtml(order.clientName)}`;
         const head =
           order.verdict === 'overdue'
-            ? `🔴 <b>${escapeHtml(order.clientName)}</b> — дедлайн ${fmtDate(order.deadline)} минув ${Math.abs(order.daysLeft)} дн. тому`
-            : order.verdict === 'blocked'
-              ? `🔴 <b>${escapeHtml(order.clientName)}</b> — ${fmtDate(order.deadline)}, через ${order.daysLeft} дн.`
-              : `🟡 <b>${escapeHtml(order.clientName)}</b> — ${fmtDate(order.deadline)}, через ${order.daysLeft} дн.`;
+            ? `🔴 ${who}\n   відвантаження ${fmtDate(order.deadline)} — прострочено на ${Math.abs(order.daysLeft)} дн.`
+            : `🔴 ${who}\n   відвантаження ${fmtDate(order.deadline)} — лишилось ${order.daysLeft} дн.`;
 
         const detail: string[] = [];
-        if (order.unitsRemaining > 0) detail.push(`   не передано у виробництво: ${fmtQty(order.unitsRemaining)} од.`);
+        if (order.unitsRemaining > 0) detail.push(`   ще не в роботі: ${fmtQty(order.unitsRemaining)} од.`);
         if (order.worstShortage) {
           const s = order.worstShortage;
-          detail.push(`   блокує ${escapeHtml(s.article)} — треба ${fmtQty(s.needed)}, є ${fmtQty(s.inStock)}`);
-          detail.push(order.incomingDate ? `   приїде ${fmtDate(order.incomingDate)}` : '   нічого не замовлено');
+          detail.push(
+            `   бракує ${escapeHtml(s.article)} ${escapeHtml(s.name)}: треба ${fmtQty(s.needed)}, на складі ${fmtQty(s.inStock)}`,
+          );
+          detail.push(
+            order.incomingDate
+              ? `   замовлено, очікується ${fmtDate(order.incomingDate)}`
+              : '   ❗ постачальнику не замовлено',
+          );
         }
         return [head, ...detail].join('\n');
       });
-      blocks.push(`<b>Строки</b>\n${lines.join('\n')}`);
+      blocks.push(`<b>Горить</b>\n${lines.join('\n\n')}`);
     }
 
     if (later.length > 0) {
+      /*
+       * Plain words, not «21+4.7 дн.» (2026-12-28 — "що таке медіана на
+       * парті"). The horizon is still computed from measured data; what
+       * changed is that the arithmetic stays inside the service instead
+       * of being shown to somebody drinking their morning coffee.
+       */
+      const numbers = later.map((o) => escapeHtml(o.orderNumber)).join(', ');
       blocks.push(
-        `<i>Ще ${later.length} замовл. з дефіцитом, але дедлайни далі ніж ${URGENT_HORIZON_DAYS}+${result.medianProductionDays ?? 0} дн. — поки не горить.</i>`,
+        `<i>Ще з дефіцитом, але час поки є: ${numbers}. Встигаємо замовити й виготовити до дедлайну.</i>`,
       );
     }
 
     if (result.blockers.length > 0) {
       const lines = result.blockers.map(
         (b) =>
-          `• <b>${escapeHtml(b.article)}</b> ${escapeHtml(b.name)} — тримає ${b.orderCount} замовл., разом треба ${fmtQty(b.totalNeeded)}, є ${fmtQty(b.inStock)}`,
+          `• <b>${escapeHtml(b.article)}</b> ${escapeHtml(b.name)}\n   тримає ${b.orderCount} замовлення, разом треба ${fmtQty(b.totalNeeded)}, на складі ${fmtQty(b.inStock)}`,
       );
-      blocks.push(`<b>Одна деталь — кілька замовлень</b>\n${lines.join('\n')}`);
+      blocks.push(`<b>Замовити в першу чергу</b>\n<i>Ці деталі блокують кілька замовлень одразу — одне замовлення постачальнику розблокує кілька дедлайнів.</i>\n${lines.join('\n')}`);
     }
 
     if (result.duplicates.length > 0) {
+      /*
+       * Spelled out (2026-12-28 — "дублікати артикулів взагалі не
+       * зрозуміло що то і що мається на увазі"). The old heading named
+       * the symptom and left the reader to guess both the problem and
+       * what to do about it.
+       */
       const lines = result.duplicates.map(
         (d) =>
-          `• ${escapeHtml(d.name)}\n   ${d.entries.map((e) => `${escapeHtml(e.article)} (${fmtQty(e.qty)} шт)`).join('  +  ')}`,
+          `• ${escapeHtml(d.name)}\n   ${d.entries.map((e) => `<b>${escapeHtml(e.article)}</b> (на складі ${fmtQty(e.qty)})`).join(' і ')}`,
       );
-      blocks.push(`<b>Дублікати артикулів</b>\n${lines.join('\n')}`);
+      blocks.push(
+        `<b>Схоже на один товар під двома артикулами</b>\n<i>Однакова назва, різні артикули. Якщо це справді та сама деталь — лишіть один артикул, інакше залишки й потреба рахуються окремо по кожному.</i>\n${lines.join('\n')}`,
+      );
     }
 
     const gaps = result.bomGaps;
-    const gapLines: string[] = [];
+
     if (gaps.assembliesWithoutComponents.length > 0) {
       /*
        * De-duplicated because the first live run printed "401117, 456925,
@@ -466,24 +540,46 @@ export class MorningAuditService {
       const labels = gaps.assembliesWithoutComponents.map((a) => a.article ?? a.name);
       const unique = [...new Set(labels)];
       const repeated = unique.filter((label) => labels.filter((l) => l === label).length > 1);
-      gapLines.push(
-        `• без жодного компонента: ${gaps.assembliesWithoutComponents.length} — ${unique.slice(0, 6).map(escapeHtml).join(', ')}`,
-      );
+      const lines = [
+        `<i>Порожня специфікація — по цих виробах неможливо порахувати ні потребу в деталях, ні собівартість.</i>`,
+        `• ${unique.slice(0, 8).map(escapeHtml).join(', ')}${unique.length > 8 ? ` і ще ${unique.length - 8}` : ''}`,
+      ];
       if (repeated.length > 0) {
-        gapLines.push(`• ⚠ однаковий артикул у двох виробів: ${repeated.map(escapeHtml).join(', ')}`);
+        lines.push(`• ⚠ один артикул на два різні вироби: ${repeated.map(escapeHtml).join(', ')} — перевірте, котрий із них правильний`);
       }
+      blocks.push(`<b>Вироби без специфікації</b>\n${lines.join('\n')}`);
     }
-    if (gaps.componentsWithoutPrice > 0) gapLines.push(`• компонентів без ціни: ${gaps.componentsWithoutPrice}`);
-    if (gaps.componentsWithoutSupplier > 0) gapLines.push(`• компонентів без постачальника: ${gaps.componentsWithoutSupplier}`);
-    if (gapLines.length > 0) blocks.push(`<b>Специфікації</b>\n${gapLines.join('\n')}`);
 
-    if (blocks.length === 1) blocks.push('✅ Усе чисто — прострочень, дублікатів і дірок у специфікаціях немає.');
-
-    if (result.medianProductionDays !== null) {
+    /*
+     * Named and scoped (2026-12-28 — "яких компонентів без ціни, без
+     * постачальника не зрозуміло що то і до чого"). Only parts the open
+     * orders need, each with its article, and each section says what the
+     * gap actually costs.
+     */
+    if (gaps.componentsWithoutSupplier.length > 0) {
       blocks.push(
-        `<i>Виробництво: медіана ${result.medianProductionDays} дн. на партію (${result.productionSamples} вимірів із історії).</i>`,
+        `<b>Нема в кого замовити</b>\n<i>Ці деталі потрібні відкритим замовленням, але в них не вказано жодного постачальника.</i>\n${this.listParts(gaps.componentsWithoutSupplier)}`,
       );
     }
+    if (gaps.componentsWithoutPrice.length > 0) {
+      blocks.push(
+        `<b>Нема ціни</b>\n<i>Потрібні відкритим замовленням, але без ціни — собівартість цих замовлень порахована не повністю.</i>\n${this.listParts(gaps.componentsWithoutPrice)}`,
+      );
+    }
+
+    if (blocks.length === 1) blocks.push('✅ Усе чисто — прострочень, дефіциту під дедлайни й дірок у специфікаціях немає.');
+
     return blocks.join('\n\n');
+  }
+
+  /**
+   * At most eight articles, then a count. A Telegram message is read on a
+   * phone: eight lines is a glance, forty is a wall nobody scrolls — and
+   * the full list already has a screen in the ERP.
+   */
+  private listParts(parts: Array<{ article: string; name: string }>): string {
+    const shown = parts.slice(0, 8).map((p) => `• <b>${escapeHtml(p.article)}</b> ${escapeHtml(p.name)}`);
+    if (parts.length > 8) shown.push(`• …і ще ${parts.length - 8}`);
+    return shown.join('\n');
   }
 }

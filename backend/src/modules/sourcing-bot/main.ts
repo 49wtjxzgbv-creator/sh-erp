@@ -23,7 +23,7 @@ import { SourcingHealthController } from './sourcing-health.controller';
  */
 // ScheduleModule.forRoot() is registered in the MAIN backend's own
 // app.module.ts already, but this is a fully separate process (see this
-// file's own header comment) — @Cron decorators (StaleOutreachReminderService)
+// file's own header comment) — @Cron decorators (MorningAuditService)
 // do nothing unless this process registers its own scheduler too.
 @Module({ imports: [PrismaModule, ScheduleModule.forRoot(), SourcingBotModule, SourcingAppModule], controllers: [SourcingHealthController] })
 class SourcingBotAppModule {}
