@@ -66,6 +66,18 @@ function fmtDate(date: Date): string {
   return date.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit' });
 }
 
+/**
+ * «444689 фарбування рамки», not «444689 444689 фарбування рамки»
+ * (2026-12-28, caught on the first rewritten run). A fair number of
+ * imported names carry their own article as a prefix — 272320, 430335,
+ * 435881 and others — so printing article + name blindly stutters.
+ */
+function partLabel(article: string, name: string): string {
+  const trimmed = name.trim();
+  if (trimmed.toLowerCase().startsWith(article.toLowerCase())) return escapeHtml(trimmed);
+  return `${escapeHtml(article)} ${escapeHtml(trimmed)}`;
+}
+
 function fmtQty(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
@@ -478,7 +490,7 @@ export class MorningAuditService {
         if (order.worstShortage) {
           const s = order.worstShortage;
           detail.push(
-            `   бракує ${escapeHtml(s.article)} ${escapeHtml(s.name)}: треба ${fmtQty(s.needed)}, на складі ${fmtQty(s.inStock)}`,
+            `   бракує ${partLabel(s.article, s.name)}: треба ${fmtQty(s.needed)}, на складі ${fmtQty(s.inStock)}`,
           );
           detail.push(
             order.incomingDate
@@ -507,7 +519,7 @@ export class MorningAuditService {
     if (result.blockers.length > 0) {
       const lines = result.blockers.map(
         (b) =>
-          `• <b>${escapeHtml(b.article)}</b> ${escapeHtml(b.name)}\n   тримає ${b.orderCount} замовлення, разом треба ${fmtQty(b.totalNeeded)}, на складі ${fmtQty(b.inStock)}`,
+          `• ${partLabel(b.article, b.name)}\n   тримає ${b.orderCount} замовлення, разом треба ${fmtQty(b.totalNeeded)}, на складі ${fmtQty(b.inStock)}`,
       );
       blocks.push(`<b>Замовити в першу чергу</b>\n<i>Ці деталі блокують кілька замовлень одразу — одне замовлення постачальнику розблокує кілька дедлайнів.</i>\n${lines.join('\n')}`);
     }
@@ -578,7 +590,7 @@ export class MorningAuditService {
    * the full list already has a screen in the ERP.
    */
   private listParts(parts: Array<{ article: string; name: string }>): string {
-    const shown = parts.slice(0, 8).map((p) => `• <b>${escapeHtml(p.article)}</b> ${escapeHtml(p.name)}`);
+    const shown = parts.slice(0, 8).map((p) => `• ${partLabel(p.article, p.name)}`);
     if (parts.length > 8) shown.push(`• …і ще ${parts.length - 8}`);
     return shown.join('\n');
   }

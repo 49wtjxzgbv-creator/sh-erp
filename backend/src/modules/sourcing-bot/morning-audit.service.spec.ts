@@ -397,6 +397,21 @@ describe('MorningAuditService', () => {
       expect(text).not.toContain('вимір');
     });
 
+    /** Caught on the first rewritten run against live data. */
+    it('does not stutter the article when the name already starts with it', () => {
+      const text = service.render({
+        ...empty,
+        bomGaps: {
+          assembliesWithoutComponents: [],
+          componentsWithoutPrice: [{ article: '444689', name: '444689 фарбування рамки' }],
+          componentsWithoutSupplier: [],
+        },
+      });
+
+      expect(text).toContain('444689 фарбування рамки');
+      expect(text).not.toContain('444689 444689');
+    });
+
     /** The complaint that started this: four lines of «STURTZ» identified nothing. */
     it('leads an order with its number, not with the client name', () => {
       const text = service.render({
