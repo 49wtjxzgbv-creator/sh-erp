@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, RequestUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { MaterialIssueRequestsService } from './material-issue-requests.service';
-import { AddIssueLineDto, CreateAdHocIssueRequestDto, CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto } from './dto/material-issue-request.dto';
+import { AddIssueLineDto, CreateAdHocIssueRequestDto, CreateMaterialIssueRequestDto, IssueMaterialDto, SavePickedDto, CloseIssueRequestDto } from './dto/material-issue-request.dto';
 
 /**
  * Заявка на видачу в цех (2026-12-12). Two audiences, two permissions:
@@ -127,6 +127,23 @@ export class MaterialIssueRequestsController {
   })
   async issue(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: IssueMaterialDto) {
     return this.service.issue(user, id, dto);
+  }
+
+  @Post(':id/close')
+  @RequirePermissions('stock:adjust')
+  @ApiOperation({
+    summary:
+      'Закрити заявку: видано стільки, скільки видано, більше видач не буде. Недовидане НЕ втрачається — наступна заявка по цьому ж замовленню попросить його знову. Знімає заявку з лічильника комірника.',
+  })
+  async close(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() dto: CloseIssueRequestDto) {
+    return this.service.close(user, id, dto.reason);
+  }
+
+  @Post(':id/reopen')
+  @RequirePermissions('stock:adjust')
+  @ApiOperation({ summary: 'Повернути закриту заявку в роботу — статус перераховується з рядків.' })
+  async reopen(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.service.reopen(user, id);
   }
 
   @Post(':id/cancel')

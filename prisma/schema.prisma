@@ -333,6 +333,7 @@ model User {
   productPriceChanges          ProductPriceChange[]   @relation("ProductPriceChangeAuthor")
   incomingDocumentsProcessed   IncomingDocument[]     @relation("IncomingDocumentProcessedBy")
   materialIssueRequestsIssued  MaterialIssueRequest[] @relation("MaterialIssueRequestIssuedBy")
+  materialIssueRequestsClosed  MaterialIssueRequest[] @relation("MaterialIssueRequestClosedBy")
 
   @@map("users")
 }
@@ -1631,6 +1632,13 @@ model MaterialIssueRequest {
   /// When the request became fully issued; null while anything is still outstanding.
   issuedAt    DateTime? @db.Timestamptz(3)
 
+  /// Who decided nothing more will be handed over, and when (2026-12-28).
+  closedById  String?   @db.Uuid
+  closedAt    DateTime? @db.Timestamptz(3)
+  /// Optional note — «немає на складі», «цех забрав менше». Free text on
+  /// purpose: the reasons are the shop's, not a list we can enumerate.
+  closeReason String?
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
@@ -1638,6 +1646,7 @@ model MaterialIssueRequest {
   customerOrder CustomerOrder?             @relation(fields: [companyId, customerOrderId], references: [companyId, id], onDelete: Cascade) // composite; optional since 2026-12-13 — see customerOrderId
   createdBy     User                       @relation("MaterialIssueRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   issuedBy      User?                      @relation("MaterialIssueRequestIssuedBy", fields: [issuedById], references: [id], onDelete: Restrict)
+  closedBy      User?                      @relation("MaterialIssueRequestClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
   lines         MaterialIssueRequestLine[]
 
   @@unique([companyId, number])
@@ -1700,6 +1709,18 @@ enum MaterialIssueRequestStatus {
   ISSUED
   /// Called off. Already-issued quantities stay issued; this only stops further picking.
   CANCELLED
+  /// Issued as far as it is going to be issued (2026-12-28 — "він видав
+  /// частково а не все що в запиті, якщо більше нічого не планується
+  /// видаватись ... фактично видачі більше не буде").
+  ///
+  /// SEPARATE from CANCELLED, not a relabel of it: on a closed request
+  /// material really did go to the shop, and a history reading
+  /// «Скасовано» over 18 issued lines would be false. Both stop further
+  /// picking; only this one says the handover happened and is finished.
+  /// Whatever stayed unissued is NOT locked away — a later заявка for the
+  /// same order asks for it again, since `buildOrderLines` subtracts
+  /// `issuedQty` only.
+  CLOSED
 }
 
 // Structured, append-only stock ledger — the domain-specific counterpart to

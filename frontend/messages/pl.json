@@ -485,6 +485,7 @@
     "issueRequestStatus_PICKING": "Kompletowane",
     "issueRequestStatus_PARTIALLY_ISSUED": "Wydane częściowo",
     "issueRequestStatus_ISSUED": "Wydane",
+    "issueRequestStatus_CLOSED": "Zamknięta",
     "issueRequestStatus_CANCELLED": "Anulowane",
     "issueRequestLinesTitle": "Pozycje ({count})",
     "issueRequestArticle": "Indeks",
@@ -542,7 +543,15 @@
     "issueRequestPrintClosedLines": "Pozycje już wydane",
     "issueRequestPrintAlreadyIssued": "już wydano: {qty}",
     "issueRequestOverIssueHint": "Można wydać więcej, niż zamówiono — nie ma limitu: w kolumnie „Skompletowano” wpisz rzeczywistą ilość.",
-    "invoiceImportPrintLabels": "Drukuj etykiety ({count})"
+    "invoiceImportPrintLabels": "Drukuj etykiety ({count})",
+    "issueRequestClose": "Koniec wydawania",
+    "issueRequestCloseTitle": "Zamknąć zlecenie?",
+    "issueRequestCloseDescription": "Niewydane: {lines, plural, one {# pozycja} few {# pozycje} many {# pozycji} other {# pozycji}}. Tak już zostanie, a zlecenie zniknie z licznika. To, co wydano, pozostaje wydane. Jeśli reszta będzie potrzebna później, można utworzyć nowe zlecenie do tego samego zamówienia.",
+    "issueRequestCloseReason": "Powód (opcjonalnie)",
+    "issueRequestCloseReasonPlaceholder": "Na przykład: brak w magazynie, warsztat wziął mniej",
+    "issueRequestCloseConfirm": "Zamknij zlecenie",
+    "issueRequestClosedBy": "Zamknął(-ęła) {name}, {date}",
+    "issueRequestReopen": "Przywróć do pracy"
   },
   "bom": {
     "title": "Specyfikacje (BOM)",

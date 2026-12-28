@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsNumber, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsNumber, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from 'class-validator';
 
 export class CreateMaterialIssueRequestDto {
   @ApiPropertyOptional({ description: 'Вільний коментар комірнику — наприклад, куди нести або на коли.' })
@@ -128,4 +128,18 @@ export class CreateAdHocIssueRequestDto {
   @ValidateNested({ each: true })
   @Type(() => AddIssueLineDto)
   lines!: AddIssueLineDto[];
+}
+
+/**
+ * Closing a заявка that will not be issued in full (2026-12-28 — "якщо
+ * більше нічого не планується видаватись ... фактично видачі більше не
+ * буде").
+ */
+export class CloseIssueRequestDto {
+  /** Optional note — «немає на складі», «цех забрав менше». */
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }

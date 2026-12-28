@@ -14,7 +14,7 @@ import { apiClient } from './http';
  */
 
 /** DRAFT is invisible to the warehouse — the backend filters it out for anyone without `customer-orders:manage`. */
-export type MaterialIssueRequestStatus = 'DRAFT' | 'NEW' | 'PICKING' | 'PARTIALLY_ISSUED' | 'ISSUED' | 'CANCELLED';
+export type MaterialIssueRequestStatus = 'DRAFT' | 'NEW' | 'PICKING' | 'PARTIALLY_ISSUED' | 'ISSUED' | 'CLOSED' | 'CANCELLED';
 
 export interface MaterialIssueRequestListRow {
   id: string;
@@ -22,6 +22,8 @@ export interface MaterialIssueRequestListRow {
   status: MaterialIssueRequestStatus;
   createdAt: string;
   issuedAt: string | null;
+  /** When the storekeeper declared no more would be handed over (2026-12-28). */
+  closedAt: string | null;
   /** Null for a заявка raised on its own, with no order behind it. */
   customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null } | null;
   lineCount: number;
@@ -56,6 +58,10 @@ export interface MaterialIssueRequestDetail {
   customerOrder: { id: string; orderNumber: string; clientName: string | null; deadline: string | null } | null;
   createdBy: { id: string; fullName: string } | null;
   issuedBy: { id: string; fullName: string } | null;
+  /** Who decided nothing more goes out, when, and why — all null until it is closed. */
+  closedBy: { id: string; fullName: string } | null;
+  closedAt: string | null;
+  closeReason: string | null;
   lines: MaterialIssueRequestLine[];
 }
 
@@ -98,6 +104,20 @@ export async function issueMaterialIssueRequest(id: string, lines?: Array<{ line
 
 export async function cancelMaterialIssueRequest(id: string) {
   return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/cancel`, {});
+}
+
+/**
+ * «Більше не видаватиметься» (2026-12-28). Distinct from cancelling: the
+ * material that did go out stays recorded as issued, and whatever never
+ * went out is simply not promised any more — a later заявка for the same
+ * order asks for it again.
+ */
+export async function closeMaterialIssueRequest(id: string, reason?: string) {
+  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/close`, { reason });
+}
+
+export async function reopenMaterialIssueRequest(id: string) {
+  return apiClient.post<MaterialIssueRequestDetail>(`material-issue-requests/${id}/reopen`, {});
 }
 
 /** Hands the draft to the storekeeper. Until this, the document does not exist for them. */

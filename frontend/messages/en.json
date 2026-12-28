@@ -485,6 +485,7 @@
     "issueRequestStatus_PICKING": "Being gathered",
     "issueRequestStatus_PARTIALLY_ISSUED": "Partly issued",
     "issueRequestStatus_ISSUED": "Issued",
+    "issueRequestStatus_CLOSED": "Closed",
     "issueRequestStatus_CANCELLED": "Cancelled",
     "issueRequestLinesTitle": "Lines ({count})",
     "issueRequestArticle": "Article",
@@ -542,7 +543,15 @@
     "issueRequestPrintClosedLines": "Lines already issued",
     "issueRequestPrintAlreadyIssued": "already issued: {qty}",
     "issueRequestOverIssueHint": "You may hand over more than was asked for — there is no cap: put the real figure in «Picked».",
-    "invoiceImportPrintLabels": "Print labels ({count})"
+    "invoiceImportPrintLabels": "Print labels ({count})",
+    "issueRequestClose": "No more issuing",
+    "issueRequestCloseTitle": "Close this request?",
+    "issueRequestCloseDescription": "{lines, plural, one {# line is} other {# lines are}} still unissued — they stay that way, and the request leaves the counter. Whatever was issued stays issued. If the remainder is needed later, a new request can be raised for the same order.",
+    "issueRequestCloseReason": "Reason (optional)",
+    "issueRequestCloseReasonPlaceholder": "For example: out of stock, the shop took less",
+    "issueRequestCloseConfirm": "Close request",
+    "issueRequestClosedBy": "Closed by {name}, {date}",
+    "issueRequestReopen": "Reopen"
   },
   "bom": {
     "title": "Bill of Materials",

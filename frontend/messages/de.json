@@ -485,6 +485,7 @@
     "issueRequestStatus_PICKING": "Wird kommissioniert",
     "issueRequestStatus_PARTIALLY_ISSUED": "Teilweise ausgegeben",
     "issueRequestStatus_ISSUED": "Ausgegeben",
+    "issueRequestStatus_CLOSED": "Geschlossen",
     "issueRequestStatus_CANCELLED": "Storniert",
     "issueRequestLinesTitle": "Positionen ({count})",
     "issueRequestArticle": "Artikel",
@@ -542,7 +543,15 @@
     "issueRequestPrintClosedLines": "Bereits ausgegebene Positionen",
     "issueRequestPrintAlreadyIssued": "bereits ausgegeben: {qty}",
     "issueRequestOverIssueHint": "Es darf auch mehr ausgegeben werden als angefordert — es gibt keine Obergrenze: tragen Sie in «Kommissioniert» die tatsächliche Menge ein.",
-    "invoiceImportPrintLabels": "Etiketten drucken ({count})"
+    "invoiceImportPrintLabels": "Etiketten drucken ({count})",
+    "issueRequestClose": "Keine Ausgabe mehr",
+    "issueRequestCloseTitle": "Anforderung schließen?",
+    "issueRequestCloseDescription": "Noch nicht ausgegeben: {lines, plural, one {# Position} other {# Positionen}}. Das bleibt so, und die Anforderung verschwindet aus dem Zähler. Bereits Ausgegebenes bleibt ausgegeben. Wird der Rest später gebraucht, lässt sich zum selben Auftrag eine neue Anforderung anlegen.",
+    "issueRequestCloseReason": "Grund (optional)",
+    "issueRequestCloseReasonPlaceholder": "Zum Beispiel: nicht auf Lager, Werkstatt nahm weniger",
+    "issueRequestCloseConfirm": "Anforderung schließen",
+    "issueRequestClosedBy": "Geschlossen von {name}, {date}",
+    "issueRequestReopen": "Wieder öffnen"
   },
   "bom": {
     "title": "Stücklisten (BOM)",

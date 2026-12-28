@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Check, Plus, Save, Send, Trash2, X } from 'lucide-react';
+import { Ban, Check, Plus, RotateCcw, Save, Send, Trash2, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
@@ -25,6 +27,8 @@ import {
   useIssueMaterialIssueRequest,
   useMaterialIssueRequest,
   useSaveMaterialIssuePicked,
+  useCloseMaterialIssueRequest,
+  useReopenMaterialIssueRequest,
 } from '@/lib/hooks/use-material-issue-requests';
 
 /**
@@ -56,6 +60,8 @@ export default function MaterialIssueRequestPage() {
   const savePicked = useSaveMaterialIssuePicked(params.id);
   const issue = useIssueMaterialIssueRequest(params.id);
   const cancel = useCancelMaterialIssueRequest(params.id);
+  const close = useCloseMaterialIssueRequest(params.id);
+  const reopen = useReopenMaterialIssueRequest(params.id);
   const canIssue = useHasPermission('stock:adjust');
   const canCancel = useHasPermission('customer-orders:manage');
   const canReadOrders = useHasPermission('customer-orders:read');
@@ -91,13 +97,49 @@ export default function MaterialIssueRequestPage() {
   const productIds = useMemo(() => (request?.lines ?? []).map((line) => line.productId), [request]);
   const { data: photosByProduct } = useFilesForEntities('Product', productIds, 'PRODUCT_PHOTO');
 
-  const closed = request?.status === 'ISSUED' || request?.status === 'CANCELLED';
+  /*
+   * Finished, by any of the three routes: everything went out, the
+   * document was called off, or the storekeeper declared that no more
+   * will go out (2026-12-28). All three mean the same thing to this
+   * screen — no more saving, picking or confirming.
+   */
+  const closed = request?.status === 'ISSUED' || request?.status === 'CANCELLED' || request?.status === 'CLOSED';
+  const isClosed = request?.status === 'CLOSED';
   const isDraft = request?.status === 'DRAFT';
+
+  /*
+   * What closing would leave behind — stated in the confirmation rather
+   * than left to be counted off the table. This is the same test the
+   * server applies, so the dialog cannot promise a different outcome.
+   */
+  const outstandingLines = (request?.lines ?? []).filter((line) => line.issuedQty + 0.0005 < line.requiredQty).length;
+  const [closing, setClosing] = useState(false);
+  const [closeReason, setCloseReason] = useState('');
 
   const pickedTotal = useMemo(
     () => Object.values(picked).reduce((sum, value) => sum + (Number(value) || 0), 0),
     [picked],
   );
+
+  async function handleClose() {
+    setError(null);
+    try {
+      await close.mutateAsync(closeReason.trim() || undefined);
+      setClosing(false);
+      setCloseReason('');
+    } catch (err) {
+      setError(apiErrorMessage(err, tc('error')));
+    }
+  }
+
+  async function handleReopen() {
+    setError(null);
+    try {
+      await reopen.mutateAsync();
+    } catch (err) {
+      setError(apiErrorMessage(err, tc('error')));
+    }
+  }
 
   function changedLines() {
     if (!request) return [];
@@ -213,6 +255,16 @@ export default function MaterialIssueRequestPage() {
             )}
           </p>
           {request.comment && <p className="mt-1 text-sm">{request.comment}</p>}
+          {/* A closed document with no author is a decision nobody owns. */}
+          {isClosed && request.closedAt && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t('issueRequestClosedBy', {
+                name: request.closedBy?.fullName ?? '—',
+                date: new Date(request.closedAt).toLocaleDateString('uk-UA'),
+              })}
+              {request.closeReason ? ` · ${request.closeReason}` : ''}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -248,6 +300,28 @@ export default function MaterialIssueRequestPage() {
               {t('issueRequestConfirm')}
             </Button>
           )}
+          {/*
+            «Більше не видавати» (2026-12-28 — "якщо більше нічого не
+            планується видаватись але сповіщення збоку висить").
+
+            The storekeeper's button, not the office's: it is gated on
+            `stock:adjust` like saving and confirming, because the person
+            who knows nothing else is coming is the one at the shelf. It
+            only appears while something is actually outstanding — with
+            every line issued the document is ISSUED already.
+          */}
+          {canIssue && !closed && !isDraft && outstandingLines > 0 && (
+            <Button type="button" variant="ghost" onClick={() => setClosing(true)} disabled={close.isPending}>
+              <Ban className="mr-1.5 h-4 w-4" />
+              {t('issueRequestClose')}
+            </Button>
+          )}
+          {canIssue && isClosed && (
+            <Button type="button" variant="outline" onClick={handleReopen} disabled={reopen.isPending}>
+              <RotateCcw className="mr-1.5 h-4 w-4" />
+              {t('issueRequestReopen')}
+            </Button>
+          )}
           {canCancel && !closed && (
             <Button type="button" variant="ghost" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
               <X className="mr-1.5 h-4 w-4" />
@@ -258,6 +332,43 @@ export default function MaterialIssueRequestPage() {
       </div>
 
       {error && <p className="text-sm text-destructive print:hidden">{error}</p>}
+
+      {/*
+        Closing is reversible (there is a «Повернути в роботу» button) but
+        it is still a statement to the shop floor, so it is confirmed —
+        and the confirmation names the consequence instead of asking
+        «ви впевнені?»: how many lines stay unissued, and that the
+        remainder can still be asked for on a new заявка.
+      */}
+      <Dialog open={closing} onOpenChange={(open) => { setClosing(open); if (!open) setCloseReason(''); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('issueRequestCloseTitle')}</DialogTitle>
+            <DialogDescription>{t('issueRequestCloseDescription', { lines: outstandingLines })}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="close-reason">{t('issueRequestCloseReason')}</Label>
+            <Textarea
+              id="close-reason"
+              rows={2}
+              value={closeReason}
+              onChange={(event) => setCloseReason(event.target.value)}
+              placeholder={t('issueRequestCloseReasonPlaceholder')}
+              maxLength={500}
+            />
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                {tc('cancel')}
+              </Button>
+            </DialogClose>
+            <Button type="button" onClick={handleClose} disabled={close.isPending}>
+              {t('issueRequestCloseConfirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Stated plainly, because the whole design rests on it. */}
       {!closed && !isDraft && (

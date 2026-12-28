@@ -326,6 +326,7 @@ export class MaterialIssueRequestsService {
         status: request.status,
         createdAt: request.createdAt,
         issuedAt: request.issuedAt,
+        closedAt: request.closedAt,
         customerOrder: request.customerOrder,
         lineCount: lines.length,
         outstandingLineCount: outstanding,
@@ -341,7 +342,7 @@ export class MaterialIssueRequestsService {
    * PICKING and PARTIALLY_ISSUED count exactly like NEW: a half-gathered
    * sheet is still work in front of the storekeeper, and that is the
    * question the badge answers. DRAFT never counts — the warehouse
-   * cannot see those at all — and ISSUED/CANCELLED are done.
+   * cannot see those at all — and ISSUED/CLOSED/CANCELLED are done.
    *
    * A dedicated count rather than the list: this runs on every screen,
    * every minute, for every storekeeper, and it has no business pulling
@@ -361,6 +362,7 @@ export class MaterialIssueRequestsService {
         customerOrder: { select: { id: true, orderNumber: true, clientName: true, deadline: true } },
         createdBy: { select: { id: true, fullName: true } },
         issuedBy: { select: { id: true, fullName: true } },
+        closedBy: { select: { id: true, fullName: true } },
         lines: { orderBy: { articleSnapshot: 'asc' } },
       },
     });
@@ -394,6 +396,12 @@ export class MaterialIssueRequestsService {
       customerOrder: request.customerOrder,
       createdBy: request.createdBy,
       issuedBy: request.issuedBy,
+      // Who said "that is all of it", when, and why — shown next to the
+      // status, because a closed document with no author is a decision
+      // nobody owns.
+      closedBy: request.closedBy,
+      closedAt: request.closedAt,
+      closeReason: request.closeReason,
       lines: lines.map((line) => ({
         id: line.id as string,
         productId: line.productId,
@@ -512,6 +520,9 @@ export class MaterialIssueRequestsService {
     if (request.status === 'CANCELLED') {
       throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled.');
     }
+    if (request.status === 'CLOSED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CLOSED', 'This request is closed — reopen it to gather anything else.');
+    }
 
     const known = new Set((request.lines as Array<{ id: string }>).map((l) => l.id));
     for (const line of dto.lines) {
@@ -545,6 +556,9 @@ export class MaterialIssueRequestsService {
     if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
     if (request.status === 'CANCELLED') {
       throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled — nothing more can be issued against it.');
+    }
+    if (request.status === 'CLOSED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CLOSED', 'This request is closed — reopen it before issuing anything else.');
     }
 
     const lines = request.lines as Array<{ id: string; productId: string; requiredQty: unknown; pickedQty: unknown; issuedQty: unknown }>;
@@ -635,6 +649,14 @@ export class MaterialIssueRequestsService {
     // as a sent document, so without this a single edit would publish it
     // to the storekeeper behind the author's back.
     if (current?.status === 'DRAFT') return this.findOne(user, id);
+    /*
+     * A closed or cancelled document stays that way (2026-12-28). Both
+     * guards above already refuse the write paths that lead here, but
+     * this is the function that OWNS the header status, and leaving it
+     * able to recompute PARTIALLY_ISSUED over a closed request is how
+     * the badge would quietly come back.
+     */
+    if (current?.status === 'CLOSED' || current?.status === 'CANCELLED') return this.findOne(user, id);
     await this.prisma.tenant.materialIssueRequest.update({
       where: { id },
       data: {
@@ -646,6 +668,91 @@ export class MaterialIssueRequestsService {
       },
     });
     return this.findOne(user, id);
+  }
+
+  /**
+   * «Більше не видаватиметься» (2026-12-28 — "комірник ... видав частково
+   * а не все що в запиті, якщо більше нічого не планується видаватись але
+   * сповіщення збоку висить, але фактично видачі більше не буде").
+   *
+   * The заявка that prompted this, ВЦ-2026-0013, had 18 of its 58 lines
+   * issued in full, 6 part-issued and 34 untouched, and had been sitting
+   * in the storekeeper's badge since 21 December because nothing in the
+   * flow could say "that is all of it". The only terminal state on offer
+   * was «Скасовано», which over 18 genuinely issued lines would have been
+   * a false record.
+   *
+   * So this is its own status. What it does NOT do matters as much:
+   *  - nothing is written off or returned — the ledger already records
+   *    every handover, and closing is a statement about the FUTURE;
+   *  - the unissued remainder is not forfeited. `buildOrderLines`
+   *    subtracts `issuedQty` only, so a later заявка for the same order
+   *    asks for exactly what never went out.
+   */
+  async close(user: RequestUser, id: string, reason?: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({
+      where: { id },
+      include: { lines: { select: { requiredQty: true, issuedQty: true } } },
+    });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    // A draft was never handed to the warehouse, so there is nothing to
+    // declare finished — that one is deleted or sent, not closed.
+    if (request.status === 'DRAFT') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_DRAFT', 'A draft cannot be closed — send it or delete it.');
+    }
+    if (request.status === 'CLOSED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CLOSED', 'This request is already closed.');
+    }
+    if (request.status === 'CANCELLED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_CANCELLED', 'This request was cancelled.');
+    }
+    /*
+     * Fully issued means ISSUED, and that is already a finished state —
+     * closing it would replace a precise word with a vaguer one. The
+     * button is hidden there too; this is the server saying the same.
+     */
+    const lines = request.lines as Array<{ requiredQty: unknown; issuedQty: unknown }>;
+    if (lines.length > 0 && lines.every((l) => Number(l.issuedQty) + 0.0005 >= Number(l.requiredQty))) {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_FULLY_ISSUED', 'Everything on this request was issued — it is already finished.');
+    }
+
+    await this.prisma.tenant.materialIssueRequest.update({
+      where: { id },
+      data: {
+        status: 'CLOSED',
+        closedById: user.userId,
+        closedAt: new Date(),
+        closeReason: reason?.trim() || null,
+      },
+    });
+    const outstanding = lines.filter((l) => Number(l.issuedQty) + 0.0005 < Number(l.requiredQty)).length;
+    this.logger.log(`Material issue request ${request.number} closed by ${user.userId} with ${outstanding}/${lines.length} line(s) unissued.`);
+    return this.findOne(user, id);
+  }
+
+  /**
+   * Undo (2026-12-28). Closing is a judgement call made at a shelf, and
+   * the shop changing its mind the next morning must not require a new
+   * 58-line document — the picked quantities and notes on this one are
+   * still the state of play.
+   *
+   * Hands the status back to `refreshStatus`, which derives it from the
+   * lines, so a reopened request lands on exactly the state its lines
+   * describe rather than on whatever it was before it closed.
+   */
+  async reopen(user: RequestUser, id: string) {
+    const request = await this.prisma.tenant.materialIssueRequest.findUnique({ where: { id } });
+    if (!request) throw new CodedNotFoundException('MATERIAL_ISSUE_REQUEST_NOT_FOUND', 'Material issue request not found.');
+    if (request.status !== 'CLOSED') {
+      throw new CodedConflictException('MATERIAL_ISSUE_REQUEST_NOT_CLOSED', 'Only a closed request can be reopened.');
+    }
+    await this.prisma.tenant.materialIssueRequest.update({
+      where: { id },
+      // Cleared, not kept: a reopened document is open, and a stale
+      // «закрив такий-то» next to it reads as still closed.
+      data: { status: 'NEW', closedById: null, closedAt: null, closeReason: null },
+    });
+    return this.refreshStatus(user, id);
   }
 
   /** Calling the document off. Already-issued quantities stay issued — the material is physically in the shop, and pretending otherwise would be a lie to the ledger. */

@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelMaterialIssueRequest,
+  closeMaterialIssueRequest,
+  reopenMaterialIssueRequest,
   createMaterialIssueRequestForOrder,
   previewOrderIssueLines,
   createAdHocMaterialIssueRequest,
@@ -93,6 +95,27 @@ export function useCancelMaterialIssueRequest(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => cancelMaterialIssueRequest(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+/**
+ * Closing and un-closing (2026-12-28 — "фактично видачі більше не буде").
+ * Both invalidate the same root as everything else here, which is what
+ * takes the document out of (or back into) the sidebar badge.
+ */
+export function useCloseMaterialIssueRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason?: string) => closeMaterialIssueRequest(id, reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
+  });
+}
+
+export function useReopenMaterialIssueRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => reopenMaterialIssueRequest(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: [ROOT] }),
   });
 }

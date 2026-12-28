@@ -27,6 +27,9 @@ const STATUS_VARIANT: Record<MaterialIssueRequestStatus, 'default' | 'secondary'
   PICKING: 'secondary',
   PARTIALLY_ISSUED: 'secondary',
   ISSUED: 'outline',
+  // Closed short of the full quantity (2026-12-28) — finished, but not
+  // the same thing as cancelled, so it does not borrow the red chip.
+  CLOSED: 'outline',
   CANCELLED: 'destructive',
 };
 

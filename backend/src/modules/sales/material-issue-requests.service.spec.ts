@@ -372,6 +372,122 @@ describe('MaterialIssueRequestsService', () => {
   });
 
   /**
+   * «Більше не видаватиметься» (2026-12-28 — "комірник ... видав частково
+   * а не все що в запиті ... фактично видачі більше не буде").
+   *
+   * The thing these guard is the DIFFERENCE from cancel: nothing moves,
+   * the issued history stays, and — the part that caused the complaint —
+   * the document stops counting as work in front of the storekeeper.
+   */
+  describe('close', () => {
+    it('marks it closed with who/when, and touches neither the lines nor the ledger', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(
+        requestWithLines({
+          status: 'PARTIALLY_ISSUED',
+          lines: [
+            { id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 0, issuedQty: 4, articleSnapshot: '0013', nameSnapshot: 'Болт' },
+            { id: 'l2', productId: 'p2', requiredQty: 5, pickedQty: 0, issuedQty: 0, articleSnapshot: '0020', nameSnapshot: 'Гайка' },
+          ],
+        }),
+      );
+
+      await service.close(user, 'req1', '  немає на складі  ');
+
+      const data = prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data;
+      expect(data.status).toBe('CLOSED');
+      expect(data.closedById).toBe('u1');
+      expect(data.closedAt).toBeInstanceOf(Date);
+      // Trimmed, and an empty note stored as null rather than ''.
+      expect(data.closeReason).toBe('немає на складі');
+      expect(prisma.tenant.materialIssueRequestLine.update).not.toHaveBeenCalled();
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+    });
+
+    it('refuses a draft — that one is sent or deleted, not closed', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'DRAFT' }));
+
+      await expect(service.close(user, 'req1')).rejects.toThrow(/draft/i);
+      expect(prisma.tenant.materialIssueRequest.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a request whose every line is already issued in full', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(
+        requestWithLines({
+          status: 'ISSUED',
+          lines: [{ id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 0, issuedQty: 10, articleSnapshot: '0013', nameSnapshot: 'Болт' }],
+        }),
+      );
+
+      await expect(service.close(user, 'req1')).rejects.toThrow(/issued/i);
+      expect(prisma.tenant.materialIssueRequest.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses further picking and further issuing once closed', async () => {
+      prisma.tenant.materialIssueRequest.findUnique.mockResolvedValue(requestWithLines({ status: 'CLOSED' }));
+
+      await expect(service.savePicked(user, 'req1', { lines: [{ lineId: 'l1', qty: 1 }] } as any)).rejects.toThrow(/closed/i);
+      await expect(service.issue(user, 'req1', { lines: [{ lineId: 'l1', qty: 1 }] } as any)).rejects.toThrow(/closed/i);
+      expect(stockService.applyMovement).not.toHaveBeenCalled();
+    });
+
+    /*
+     * The badge is the whole point of the feature, so assert the query
+     * behind it rather than trusting that CLOSED "is not in the list".
+     */
+    it('is not counted as work in front of the storekeeper', async () => {
+      prisma.tenant.materialIssueRequest.count.mockResolvedValue(0);
+
+      await service.openCount(user);
+
+      const where = prisma.tenant.materialIssueRequest.count.mock.calls[0][0].where;
+      expect(where.status.in).toEqual(['NEW', 'PICKING', 'PARTIALLY_ISSUED']);
+      expect(where.status.in).not.toContain('CLOSED');
+    });
+
+    it('reopens back to the state its lines describe, clearing who closed it', async () => {
+      /*
+       * STATEFUL mock, because `reopen` writes NEW and then hands over to
+       * `refreshStatus`, which re-reads the row — and `refreshStatus`
+       * refuses to touch a document that is still CLOSED. A mock that
+       * answered "CLOSED" forever would make the second step look broken
+       * when the only thing missing is the write it depends on.
+       */
+      let status = 'CLOSED';
+      prisma.tenant.materialIssueRequest.findUnique.mockImplementation(({ select }: any) =>
+        Promise.resolve(
+          select
+            ? { issuedById: 'uFirst', status }
+            : requestWithLines({
+                status,
+                lines: [
+                  { id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 0, issuedQty: 4, articleSnapshot: '0013', nameSnapshot: 'Болт' },
+                ],
+              }),
+        ),
+      );
+      prisma.tenant.materialIssueRequest.update.mockImplementation(({ data }: any) => {
+        if (typeof data.status === 'string') status = data.status;
+        return Promise.resolve({ id: 'req1' });
+      });
+      // `refreshStatus` derives the status from the LINE table, not from
+      // the lines included on the header — 4 of 10 out is the case this
+      // test is about.
+      prisma.tenant.materialIssueRequestLine.findMany.mockResolvedValue([
+        { id: 'l1', productId: 'p1', requiredQty: 10, pickedQty: 0, issuedQty: 4 },
+      ]);
+
+      await service.reopen(user, 'req1');
+
+      const first = prisma.tenant.materialIssueRequest.update.mock.calls[0][0].data;
+      expect(first).toMatchObject({ status: 'NEW', closedById: null, closedAt: null, closeReason: null });
+      // ...and then refreshStatus derives the real one from the lines,
+      // rather than leaving a part-issued document sitting on NEW.
+      const second = prisma.tenant.materialIssueRequest.update.mock.calls[1][0].data;
+      expect(second.status).toBe('PARTIALLY_ISSUED');
+    });
+  });
+
+  /**
    * Чернетка (2026-12-13 — "так потрібен крок спочатку чернетка"). The
    * point of the whole status is that the warehouse cannot see the
    * document until somebody deliberately hands it over, and that nothing

@@ -485,6 +485,7 @@
     "issueRequestStatus_PICKING": "Збирається",
     "issueRequestStatus_PARTIALLY_ISSUED": "Видано частково",
     "issueRequestStatus_ISSUED": "Видано",
+    "issueRequestStatus_CLOSED": "Закрита",
     "issueRequestStatus_CANCELLED": "Скасована",
     "issueRequestLinesTitle": "Позиції ({count})",
     "issueRequestArticle": "Артикул",
@@ -542,7 +543,15 @@
     "issueRequestPrintClosedLines": "Позиції, що вже видані",
     "issueRequestPrintAlreadyIssued": "уже видано: {qty}",
     "issueRequestOverIssueHint": "Видати можна і більше, ніж просили — обмеження немає: у графі «Зібрано» вписуйте стільки, скільки реально віддаєте.",
-    "invoiceImportPrintLabels": "Друк етикеток ({count})"
+    "invoiceImportPrintLabels": "Друк етикеток ({count})",
+    "issueRequestClose": "Більше не видавати",
+    "issueRequestCloseTitle": "Закрити заявку?",
+    "issueRequestCloseDescription": "Невидано ще {lines, plural, one {# позиція} few {# позиції} many {# позицій} other {# позиції}} — вони лишаться невиданими, і заявка зникне з лічильника. Уже видане нікуди не дінеться. Якщо недовидане знадобиться пізніше, по цьому замовленню можна буде сформувати нову заявку.",
+    "issueRequestCloseReason": "Причина (необовʼязково)",
+    "issueRequestCloseReasonPlaceholder": "Наприклад: немає на складі, цех забрав менше",
+    "issueRequestCloseConfirm": "Закрити заявку",
+    "issueRequestClosedBy": "Закрив(ла) {name}, {date}",
+    "issueRequestReopen": "Повернути в роботу"
   },
   "bom": {
     "title": "Специфікації (BOM)",
