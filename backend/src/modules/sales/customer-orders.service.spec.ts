@@ -63,6 +63,7 @@ describe('CustomerOrdersService', () => {
         productionOrder: { findMany: jest.fn(), count: jest.fn().mockResolvedValue(0) },
         finishedGood: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn().mockResolvedValue([]) },
         payrollEntry: { findMany: jest.fn().mockResolvedValue([]) },
+        payrollPeriod: { findMany: jest.fn().mockResolvedValue([]) },
         workTaskItem: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
         workTask: { findMany: jest.fn().mockResolvedValue([]) },
         assembly: { findMany: jest.fn().mockResolvedValue([]) },
@@ -724,6 +725,40 @@ describe('CustomerOrdersService', () => {
       const result = await service.getOrderPayrollByEmployee(user, 'co1');
       expect(result).toEqual([]);
       expect(prisma.tenant.payrollEntry.findMany).not.toHaveBeenCalled();
+    });
+
+    /*
+     * "У деяких працівників відображається аванс але до цього замовлення
+     * він не має стосунку тим паче той період коли був аванс давно
+     * закритий" (2027-01-02). A closed payroll period IS the
+     * reconciliation — what sat inside one is settled and must not show
+     * up beside this order's earnings as if it were still to be deducted.
+     */
+    it('counts only advances outside a closed payroll period', async () => {
+      mockProductionOrdersFindMany([{ id: 'po1', customerOrderItemId: 'item1', subAssemblyForItemId: null, assemblyId: 'a1' }]);
+      prisma.tenant.payrollPeriod.findMany.mockResolvedValue([
+        { periodStart: new Date('2026-10-01T00:00:00Z'), periodEnd: new Date('2026-10-31T23:59:59Z') },
+      ]);
+      prisma.tenant.payrollEntry.findMany.mockImplementation(({ where }: any) => {
+        if (where?.type === 'ADVANCE') {
+          return Promise.resolve([
+            // Inside the closed October period — already reckoned up.
+            { employeeId: 'e1', amount: -10000, entryDate: new Date('2026-10-09T00:00:00Z') },
+            { employeeId: 'e1', amount: -200, entryDate: new Date('2026-10-14T00:00:00Z') },
+            // December, no period covers it — still live money.
+            { employeeId: 'e1', amount: -150, entryDate: new Date('2026-12-20T00:00:00Z') },
+          ]);
+        }
+        return Promise.resolve([{ employeeId: 'e1', type: 'PIECEWORK', amount: 100, unitsProduced: 1, productionOrderId: 'po1' }]);
+      });
+      prisma.tenant.employee.findMany.mockResolvedValue([{ id: 'e1', fullName: 'Іван Іванов' }]);
+      prisma.tenant.assembly.findMany.mockResolvedValue([{ id: 'a1', name: 'Widget', article: 'W-1' }]);
+
+      const result = await service.getOrderPayrollByEmployee(user, 'co1');
+
+      expect(result[0].outstandingAdvance).toBe(-150);
+      // ...and the earnings themselves are untouched by any of it.
+      expect(result[0].totalEarned).toBe(100);
     });
 
     it('returns [] when batches exist but nobody has been paid PIECEWORK yet', async () => {

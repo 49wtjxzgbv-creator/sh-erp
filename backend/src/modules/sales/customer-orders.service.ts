@@ -73,8 +73,10 @@ export interface PayrollByEmployeeLine {
   /**
    * "коли я хочу подати зарплату по цьому замовленню то там не вказано
    * аванс і відповідно не можу подати бо там сума без авансу" (2026-10-13):
-   * every ADVANCE entry (negative-signed, Phase 1 §3.5) ever recorded for
-   * this employee, summed with NO date range or order scoping — purely
+   * every ADVANCE entry (negative-signed, Phase 1 §3.5) recorded for this
+   * employee that is NOT inside a closed payroll period (2027-01-02 — a
+   * closed period is the reconciliation, so what sat in one is settled;
+   * see the query's own comment), summed with no order scoping — purely
    * informational, deliberately NOT folded into `totalEarned` above, same
    * "ADVANCE has no order association anywhere in the data model"
    * reasoning `getOrderPayrollByEmployee`'s own header comment already
@@ -1186,12 +1188,39 @@ export class CustomerOrdersService {
       articleLine.amount += amount;
     }
 
+    /*
+     * Only advances that are still OPEN business (2027-01-02 — "у деяких
+     * працівників відображається аванс але до цього замовлення він не має
+     * стосунку тим паче той період коли був аванс давно закритий").
+     *
+     * The first version summed every ADVANCE ever recorded, with no date
+     * filter at all. On production that meant Катана Сергій carried a
+     * −10 000 / +10 000 / −200 trio from 9–14 October, all of it inside a
+     * CLOSED payroll period — money that was reckoned up and settled two
+     * and a half months before this order's work. Shown beside "зароблено
+     * на цьому замовленні" it read as a deduction still to be made.
+     *
+     * A closed period IS the reconciliation: whatever sat inside it was
+     * accounted for when it closed. So an advance only counts here while
+     * its own date falls outside every closed period — which is exactly
+     * the set that can still affect what somebody is handed today. The
+     * figure stays informational and is still NOT folded into
+     * `totalEarned` (see the field's own comment).
+     */
+    const closedPeriods = await this.prisma.tenant.payrollPeriod.findMany({
+      where: { status: 'CLOSED' },
+      select: { periodStart: true, periodEnd: true },
+    });
+    const inClosedPeriod = (date: Date): boolean =>
+      (closedPeriods as any[]).some((p) => date >= p.periodStart && date <= p.periodEnd);
+
     const advanceEntries = await this.prisma.tenant.payrollEntry.findMany({
       where: { type: 'ADVANCE', employeeId: { in: Array.from(linesByEmployee.keys()) } },
-      select: { employeeId: true, amount: true },
+      select: { employeeId: true, amount: true, entryDate: true },
     });
     const advanceByEmployee = new Map<string, number>();
     for (const advance of advanceEntries as any[]) {
+      if (inClosedPeriod(advance.entryDate)) continue;
       advanceByEmployee.set(advance.employeeId, (advanceByEmployee.get(advance.employeeId) ?? 0) + Number(advance.amount));
     }
 

@@ -7,13 +7,15 @@ import { useOrderPayrollByEmployee } from '@/lib/hooks/use-sales';
 import { useFilesForEntities } from '@/lib/hooks/use-files';
 import { formatEur, formatQty } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { CollapsibleCard } from '@/components/domain/sales/collapsible-card';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { LoadingBlock } from '@/components/ui/loading-block';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { PrintArea, PrintDocumentHeader } from '@/components/domain/print/print-area';
 import { EmployeePayrollPrintBlock } from '@/components/domain/sales/employee-payroll-print-block';
+import { OrderPayrollPrint } from '@/components/domain/sales/order-payroll-print';
 
 /** Same inlined exclusivity toggle hr/payroll/summary/page.tsx's own per-employee print uses — see that file's own header comment for why this is a plain DOM toggle rather than usePrintOptions (no columns/photos dialog needed for a single "print now" click). */
 function activateOnlyPrintArea(id: string) {
@@ -66,9 +68,17 @@ export function OrderPayrollByEmployee({
   orderId,
   orderLabel,
   hideWhenEmpty = false,
+  defaultOpen = false,
 }: {
   orderId: string;
   orderLabel?: string;
+  /**
+   * Collapsed unless asked otherwise (2027-01-02 — "зроби щоб Зведення за
+   * співробітниками також була вкладка автоматично згорнута і розгорталась
+   * за потреби"). Matches the fund card directly above it, which has
+   * always opened on click.
+   */
+  defaultOpen?: boolean;
   /**
    * Render nothing at all when nobody has earned anything yet
    * (2027-01-02 — asked for on the Sales order page). HR's own lookup
@@ -128,11 +138,32 @@ export function OrderPayrollByEmployee({
   const printLine = lines.find((l) => l.employeeId === printEmployeeId) ?? null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{th('summaryByEmployee')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <CollapsibleCard
+      title={th('summaryByEmployee')}
+      defaultOpen={defaultOpen}
+      /*
+       * Друк УСЬОГО замовлення, у заголовку поруч із таблицею, яку він і
+       * друкує (2027-01-02 — "там є кнопка друку по кожному окремо а
+       * загально по замовленню друку немає"). It was previously mounted
+       * inside `PayrollFundWidget`, which is collapsed by default — so
+       * the per-row buttons were visible and the whole-order one was not.
+       *
+       * In the HEADER rather than the body on purpose: the header stays
+       * mounted while the card is shut, so its `<PrintArea>` exists even
+       * collapsed. That is the same bug the fund widget had to work
+       * around with `useIsPrintPreview` (2026-09-16, "білий екран"), and
+       * putting the button here means it cannot come back.
+       *
+       * `stopPropagation` because the whole header toggles the card —
+       * CollapsibleCard's own `headerExtra` contract.
+       */
+      headerExtra={
+        <span onClick={(event) => event.stopPropagation()}>
+          <OrderPayrollPrint orderId={orderId} orderLabel={orderLabel} />
+        </span>
+      }
+    >
+      <>
         <Table>
           <TableHeader>
             <TableRow>
@@ -216,14 +247,14 @@ export function OrderPayrollByEmployee({
             </TableRow>
           </TableBody>
         </Table>
-      </CardContent>
 
-      {printLine && (
-        <PrintArea printAreaId={employeePrintAreaId}>
-          <PrintDocumentHeader title={tp('orderPayrollTitle')} subtitle={orderLabel ? `${orderLabel} — ${printLine.employeeName}` : printLine.employeeName} />
-          <EmployeePayrollPrintBlock line={printLine} photosByAssembly={photosByAssembly} />
-        </PrintArea>
-      )}
-    </Card>
+        {printLine && (
+          <PrintArea printAreaId={employeePrintAreaId}>
+            <PrintDocumentHeader title={tp('orderPayrollTitle')} subtitle={orderLabel ? `${orderLabel} — ${printLine.employeeName}` : printLine.employeeName} />
+            <EmployeePayrollPrintBlock line={printLine} photosByAssembly={photosByAssembly} />
+          </PrintArea>
+        )}
+      </>
+    </CollapsibleCard>
   );
 }

@@ -7,7 +7,6 @@ import { formatEur } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 import { CollapsibleCard } from '@/components/domain/sales/collapsible-card';
-import { OrderPayrollPrint } from '@/components/domain/sales/order-payroll-print';
 import { useIsPrintPreview } from '@/components/domain/print/print-area';
 
 /**
@@ -39,19 +38,20 @@ import { useIsPrintPreview } from '@/components/domain/print/print-area';
  * order detail page can show it too — `defaultOpen` lets that standalone-
  * tab caller start expanded (the Sales page still starts collapsed).
  *
- * `OrderPayrollPrint` (2026-09-16 user request — "друкувати звіт по зарплаті
- * конкретного замовлення"): full-report print button up top, covering this
- * card's own `earnedActual` plus the per-employee breakdown in one
- * document. Embedded here (not a separate per-page addition) so every
- * existing caller of this widget (Sales order page, HR's "Зарплата по
- * замовленню" lookup, План виробництва's order detail) gets it for free.
+ * `OrderPayrollPrint` USED to live here and moved to
+ * `OrderPayrollByEmployee` (2027-01-02 — "там є кнопка друку по кожному
+ * окремо а загально по замовленню друку немає"). It was never missing:
+ * this card starts COLLAPSED on the Sales order page, so the one button
+ * that prints the whole order sat behind a click, under a card showing
+ * two summary figures, while the per-employee buttons it belongs next to
+ * were in plain sight one card below. All three callers of this widget
+ * render that one too, so nothing lost the button by the move.
  *
  * `useIsPrintPreview()` forces this card open on preview mode (2026-09-16
- * real bug found live — "коли натискаю переглянути... білий екран"): this
- * card starts collapsed on the Sales order page, so `OrderPayrollPrint`'s
- * `<PrintArea>` never mounts at all on a fresh preview-mode page load
- * unless something forces it open first — see useIsPrintPreview's own
- * header comment.
+ * real bug found live — "коли натискаю переглянути... білий екран"). Kept
+ * after the print moved out: this card is collapsed by default, and a
+ * preview page that renders it shut shows an empty box where the payroll
+ * section is expected.
  */
 export function PayrollFundWidget({ orderId, defaultOpen, orderLabel }: { orderId: string; defaultOpen?: boolean; orderLabel?: string }) {
   const t = useTranslations('sales');
@@ -63,8 +63,6 @@ export function PayrollFundWidget({ orderId, defaultOpen, orderLabel }: { orderI
 
   return (
     <CollapsibleCard title={t('payrollFund')} contentClassName="space-y-3" defaultOpen={defaultOpen || isPreview}>
-      <OrderPayrollPrint orderId={orderId} orderLabel={orderLabel} />
-
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         <div>
           <p className="text-xs text-muted-foreground">{t('payrollFundEstimated')}</p>
