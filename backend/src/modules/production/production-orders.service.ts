@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { RequestUser } from '../../common/decorators/current-user.decorator';
 import { CodedBadRequestException, CodedConflictException, CodedNotFoundException } from '../../common/api-exceptions';
@@ -47,6 +47,8 @@ interface ShortageLine {
  */
 @Injectable()
 export class ProductionOrdersService {
+  private readonly logger = new Logger(ProductionOrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -708,6 +710,113 @@ export class ProductionOrdersService {
   // ============================================================
   // Revert — undo a started (IN_PROGRESS) order back to PLANNED
   // ============================================================
+
+  /**
+   * Re-freeze this batch's labour fund at the assembly's CURRENT rate
+   * (2027-01-02 — "у замовленні 442324 змінилася оцінка праці на 437144, а
+   * я закрив людям по попередній ціні, зміни щоб було закрито по новій").
+   *
+   * `start()` freezes `laborCostEur` on purpose (Phase 1 §6.4) and that
+   * stays the rule: a batch must not silently re-price itself because
+   * somebody edited the assembly months later. But when the estimate was
+   * simply WRONG and is corrected the same day, the frozen figure is not
+   * history worth keeping — and until now the only way to re-freeze it was
+   * `revertStart`, which deletes and re-serialises every finished unit and
+   * un-consumes the material, for what is really a one-number correction.
+   *
+   * On 437144 the rate went 150 → 75 €/од. five minutes after three units
+   * were confirmed, so the fund said 450 € while the estimate said 225 €.
+   *
+   * REFUSES while a CONFIRMED execution is attached. Money already drawn
+   * against the old fund has to be voided first — adjusting the fund under
+   * a paid-out execution is exactly the desync this freeze exists to
+   * prevent, and doing it quietly here would hide a pay change from the
+   * person whose pay changed.
+   */
+  async refreshLaborCost(user: RequestUser, id: string) {
+    const order = await this.findOne(user, id);
+    if (order.laborCostEur === null || order.laborCostEur === undefined) {
+      throw new CodedBadRequestException(
+        'PRODUCTION_LABOR_NOT_FROZEN',
+        'This batch has not been started, so there is no frozen labour cost to refresh.',
+      );
+    }
+
+    const confirmed = await this.prisma.tenant.productionExecution.count({
+      where: { productionOrderId: id, status: 'CONFIRMED' },
+    });
+    if (confirmed > 0) {
+      throw new CodedConflictException(
+        'PRODUCTION_LABOR_HAS_CONFIRMED_EXECUTIONS',
+        `Cannot re-price labour: ${confirmed} confirmed execution(s) have already been paid against the current fund. Void them first, then refresh, then record the work again.`,
+      );
+    }
+
+    const assembly = await this.prisma.tenant.assembly.findUnique({ where: { id: order.assemblyId } });
+    if (!assembly) throw new CodedNotFoundException('ASSEMBLY_NOT_FOUND', 'Assembly not found.');
+
+    const unitsPlanned = Number(order.unitsPlanned);
+    const previous = Number(order.laborCostEur);
+    const next = Number(assembly.laborCostPerUnit) * unitsPlanned;
+    const delta = next - previous;
+
+    /*
+     * The totals carry labour inside them, so they move by the same delta
+     * — recomputing them from scratch would re-price the MATERIALS too,
+     * and those are genuinely frozen history (what the parts cost on the
+     * day they were consumed).
+     */
+    const updated = await this.prisma.tenant.productionOrder.update({
+      where: { id },
+      data: {
+        laborCostEur: next,
+        totalLocalCostEur: order.totalLocalCostEur === null ? null : Number(order.totalLocalCostEur) + delta,
+        totalGermanCostEur: order.totalGermanCostEur === null ? null : Number(order.totalGermanCostEur) + delta,
+        fullCostEur: order.fullCostEur === null ? null : Number(order.fullCostEur) + delta,
+      },
+    });
+
+    /*
+     * The units' own cost moves with it, but only those still sitting in
+     * stock: a unit already shipped or consumed carries the cost it was
+     * sold at, and rewriting that would change a closed transaction.
+     */
+    const perUnitDelta = unitsPlanned > 0 ? delta / unitsPlanned : 0;
+    let repriced = 0;
+    if (perUnitDelta !== 0) {
+      const goods = await this.prisma.tenant.finishedGood.findMany({
+        where: { productionOrderId: id, status: 'IN_STOCK', customerOrderId: null },
+        select: { id: true, unitCostLocalEur: true, unitCostGermanEur: true },
+      });
+      for (const good of goods) {
+        await this.prisma.tenant.finishedGood.update({
+          where: { id: good.id },
+          // Only the columns that actually hold a figure — Prisma's update
+          // types reject an explicit null on a non-nullable Decimal, and a
+          // unit with no recorded cost has nothing to adjust anyway.
+          data: {
+            ...(good.unitCostLocalEur === null ? {} : { unitCostLocalEur: Number(good.unitCostLocalEur) + perUnitDelta }),
+            ...(good.unitCostGermanEur === null ? {} : { unitCostGermanEur: Number(good.unitCostGermanEur) + perUnitDelta }),
+          },
+        });
+      }
+      repriced = goods.length;
+    }
+
+    await this.auditService.record({
+      companyId: user.companyId,
+      actorUserId: user.userId,
+      action: 'production_order.labor_cost_refreshed',
+      entityType: 'ProductionOrder',
+      entityId: id,
+      before: { laborCostEur: previous },
+      after: { laborCostEur: next, perUnit: Number(assembly.laborCostPerUnit), finishedGoodsRepriced: repriced },
+    });
+    this.logger.log(
+      `Production order ${id}: labour fund re-frozen ${previous} → ${next} EUR (${assembly.laborCostPerUnit} x ${unitsPlanned}); ${repriced} in-stock unit(s) re-priced.`,
+    );
+    return updated;
+  }
 
   /**
    * "Скасувати виробництво, повернути все на склад" (2026-08-25 user

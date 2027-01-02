@@ -181,6 +181,84 @@ describe('ProductionOrdersService', () => {
     });
   });
 
+  /*
+   * "У замовленні 442324 змінилася оцінка праці на 437144, а я закрив
+   * людям по попередній ціні" (2027-01-02). The rate went 150 → 75 €/од.
+   * five minutes after three units were confirmed, leaving the batch's
+   * frozen fund at 450 € against an estimate of 225 €.
+   */
+  describe('refreshLaborCost', () => {
+    const startedOrder = {
+      ...baseOrder,
+      status: 'IN_PROGRESS',
+      unitsPlanned: 3,
+      laborCostEur: 450,
+      totalLocalCostEur: 1000,
+      totalGermanCostEur: 1100,
+      fullCostEur: 1000,
+      pickListItems: [],
+    };
+
+    beforeEach(() => {
+      prisma.tenant.productionOrder.findUnique.mockResolvedValue({ ...startedOrder });
+      prisma.tenant.assembly.findUnique.mockResolvedValue({ id: 'a1', laborCostPerUnit: 75 });
+      prisma.tenant.productionOrder.update.mockResolvedValue({ ...startedOrder, laborCostEur: 225 });
+    });
+
+    it('re-freezes the fund at the current rate and moves the totals by the same delta', async () => {
+      await service.refreshLaborCost(user, 'po1');
+
+      const data = prisma.tenant.productionOrder.update.mock.calls[0][0].data;
+      expect(data.laborCostEur).toBe(225);
+      // −225 on every total; the MATERIALS inside them are untouched.
+      expect(data.totalLocalCostEur).toBe(775);
+      expect(data.totalGermanCostEur).toBe(875);
+      expect(data.fullCostEur).toBe(775);
+    });
+
+    /** The guard that stops a pay change from happening behind somebody's back. */
+    it('refuses while a confirmed execution is still attached', async () => {
+      prisma.tenant.productionExecution.count.mockResolvedValue(1);
+
+      await expect(service.refreshLaborCost(user, 'po1')).rejects.toThrow(/confirmed execution/i);
+      expect(prisma.tenant.productionOrder.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses on a batch that was never started — there is nothing frozen yet', async () => {
+      prisma.tenant.productionOrder.findUnique.mockResolvedValue({ ...baseOrder, status: 'PLANNED', laborCostEur: null, pickListItems: [] });
+
+      await expect(service.refreshLaborCost(user, 'po1')).rejects.toThrow(BadRequestException);
+    });
+
+    it('re-prices the units still in stock, and leaves shipped ones alone', async () => {
+      prisma.tenant.finishedGood.findMany.mockResolvedValue([
+        { id: 'fg1', unitCostLocalEur: 300, unitCostGermanEur: 320 },
+      ]);
+
+      await service.refreshLaborCost(user, 'po1');
+
+      // −225 over 3 units = −75 each.
+      expect(prisma.tenant.finishedGood.update).toHaveBeenCalledWith({
+        where: { id: 'fg1' },
+        data: { unitCostLocalEur: 225, unitCostGermanEur: 245 },
+      });
+      // Shipped or already allocated units are excluded by the query itself.
+      const where = prisma.tenant.finishedGood.findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({ status: 'IN_STOCK', customerOrderId: null });
+    });
+
+    it('records the change, so the old figure stays visible in the audit trail', async () => {
+      await service.refreshLaborCost(user, 'po1');
+
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'production_order.labor_cost_refreshed',
+          before: { laborCostEur: 450 },
+        }),
+      );
+    });
+  });
+
   describe('revertStart', () => {
     const startedOrder = {
       ...baseOrder,

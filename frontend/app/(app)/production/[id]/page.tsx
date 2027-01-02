@@ -14,6 +14,7 @@ import {
   useAdvanceProductionOrderStage,
   useProductionOrderStagePlan,
   useSetProductionOrderStagePlan,
+  useRefreshProductionOrderLaborCost,
 } from '@/lib/hooks/use-production';
 import { useWarehouses } from '@/lib/hooks/use-inventory';
 import { useAssembly } from '@/lib/hooks/use-bom';
@@ -261,6 +262,7 @@ export default function ProductionOrderDetailPage() {
   const deleteOrder = useDeleteProductionOrder();
   const startOrder = useStartProductionOrder(params.id);
   const revertStart = useRevertProductionOrderStart(params.id);
+  const refreshLabor = useRefreshProductionOrderLaborCost(params.id);
   const advanceStage = useAdvanceProductionOrderStage(params.id);
   const canManage = useHasPermission('production-orders:manage');
   const canDelete = useHasPermission('production-orders:delete');
@@ -274,6 +276,7 @@ export default function ProductionOrderDetailPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [revertError, setRevertError] = useState<string | null>(null);
+  const [laborError, setLaborError] = useState<string | null>(null);
 
   if (isLoading || !order) {
     return <LoadingBlock />;
@@ -295,6 +298,22 @@ export default function ProductionOrderDetailPage() {
       router.replace('/production');
     } catch (err) {
       setDeleteError(apiErrorMessage(err, tc('error')));
+    }
+  }
+
+  /*
+   * «Перерахувати вартість праці» (2027-01-02 — "змінилася оцінка праці
+   * на 437144, а я закрив людям по попередній ціні"). The server refuses
+   * while a confirmed execution is attached, and that refusal is the
+   * useful half: it tells the user to void the payment first, which is
+   * what makes the pay change deliberate rather than silent.
+   */
+  async function handleRefreshLabor() {
+    setLaborError(null);
+    try {
+      await refreshLabor.mutateAsync();
+    } catch (err) {
+      setLaborError(apiErrorMessage(err, tc('error')));
     }
   }
 
@@ -399,6 +418,35 @@ export default function ProductionOrderDetailPage() {
             </DialogContent>
           </Dialog>
           )}
+          {/*
+            Re-price labour without unwinding the whole batch. The
+            alternative was «Скасувати запуск», which deletes and
+            re-serialises every unit and un-consumes the material — a
+            sledgehammer for a one-number correction.
+          */}
+          {order.status === 'IN_PROGRESS' && canManage && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="sm">
+                  {t('refreshLaborCost')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{t('refreshLaborCostTitle')}</DialogTitle>
+                  <DialogDescription>{t('refreshLaborCostDescription')}</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline">{tc('cancel')}</Button>
+                  </DialogClose>
+                  <Button loading={refreshLabor.isPending} onClick={handleRefreshLabor}>
+                    {tc('confirm')}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
           {order.status === 'IN_PROGRESS' && canDelete && (
           <Dialog>
             <DialogTrigger asChild>
@@ -427,6 +475,7 @@ export default function ProductionOrderDetailPage() {
       {cancelError && <p className="text-sm text-destructive">{cancelError}</p>}
       {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
       {revertError && <p className="text-sm text-destructive">{revertError}</p>}
+      {laborError && <p className="text-sm text-destructive">{laborError}</p>}
 
       <Card>
         <CardContent className="grid grid-cols-2 gap-4 pt-6 sm:grid-cols-4">

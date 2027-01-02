@@ -9,6 +9,7 @@ import {
   cancelProductionOrder,
   deleteProductionOrder,
   startProductionOrder,
+  refreshProductionOrderLaborCost,
   revertProductionOrderStart,
   advanceProductionOrderStage,
   listProductionStages,
@@ -129,6 +130,19 @@ export function useStartProductionOrder(id: string) {
       qc.invalidateQueries({ queryKey: orderKey(id) });
       qc.invalidateQueries({ queryKey: ['stock-levels'] });
       qc.invalidateQueries({ queryKey: ['stock-history'] });
+      qc.invalidateQueries({ queryKey: ['finished-goods'] });
+    },
+  });
+}
+
+export function useRefreshProductionOrderLaborCost(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => refreshProductionOrderLaborCost(id),
+    onSuccess: () => {
+      // The batch's cost figures and its units' unit cost both moved.
+      qc.invalidateQueries({ queryKey: ['production-orders'] });
+      qc.invalidateQueries({ queryKey: orderKey(id) });
       qc.invalidateQueries({ queryKey: ['finished-goods'] });
     },
   });

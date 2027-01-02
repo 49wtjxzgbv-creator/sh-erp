@@ -82,9 +82,16 @@ describe('PurchaseRequestsService', () => {
         items: [{ articleSnapshot: 'ABC', productNameSnapshot: 'Widget', qty: 10 }],
       });
 
+      /*
+       * The year comes from the clock, not from a literal: this assertion
+       * was written as «ЗП-2026-0001» and started failing on 1 January
+       * 2027 for no reason other than the calendar. What the test is
+       * about is the FORMAT and the sequence starting at 1.
+       */
+      const year = new Date().getFullYear();
       expect(prisma.tenant.purchaseRequest.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ status: 'DRAFT', supplierNameSnapshot: 'Acme Supplier', number: 'ЗП-2026-0001' }),
+          data: expect.objectContaining({ status: 'DRAFT', supplierNameSnapshot: 'Acme Supplier', number: `ЗП-${year}-0001` }),
         }),
       );
       expect(result.status).toBe('DRAFT');

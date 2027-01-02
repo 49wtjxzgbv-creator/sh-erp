@@ -79,6 +79,16 @@ export class ProductionOrdersController {
     return this.productionOrdersService.start(user, id, dto);
   }
 
+  @Post(':id/refresh-labor-cost')
+  @RequirePermissions('production-orders:manage')
+  @ApiOperation({
+    summary:
+      'Перерахувати заморожену вартість праці партії за поточною оцінкою виробу. Потрібно, коли оцінку виправили вже після запуску партії. Відмовляє, поки є підтверджені виконання — їх спершу треба скасувати, інакше зміна непомітно розійдеться з уже нарахованою зарплатою.',
+  })
+  async refreshLaborCost(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.productionOrdersService.refreshLaborCost(user, id);
+  }
+
   @Post(':id/revert-start')
   @RequirePermissions('production-orders:delete')
   @ApiOperation({

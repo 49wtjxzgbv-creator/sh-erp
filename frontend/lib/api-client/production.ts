@@ -171,6 +171,17 @@ export function revertProductionOrderStart(id: string): Promise<ProductionOrder>
   return apiClient.post<ProductionOrder>(`production-orders/${id}/revert-start`);
 }
 
+/**
+ * Re-freezes this batch's labour fund at the assembly's CURRENT
+ * laborCostPerUnit (2027-01-02 — "змінилася оцінка праці ... зміни щоб
+ * було закрито по новій"). 409 while a CONFIRMED execution is still
+ * attached: money already paid against the old fund has to be voided
+ * first, so the pay change is visible rather than silent.
+ */
+export function refreshProductionOrderLaborCost(id: string): Promise<ProductionOrder> {
+  return apiClient.post<ProductionOrder>(`production-orders/${id}/refresh-labor-cost`);
+}
+
 export interface StartProductionOrderInput {
   warehouseId?: string;
   /** "передавати у виробництво... коли якісь деталі відсутні на складі" (2026-11-10) — start anyway despite a raw-material shortage (allows negative stock for the short lines). Never overrides a sub-assembly shortage — see `ProductionShortageLine`'s own comment. */
