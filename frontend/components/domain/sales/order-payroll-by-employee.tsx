@@ -62,7 +62,24 @@ function activateOnlyPrintArea(id: string) {
  * and netting it in here would silently double-count it everywhere else
  * that happens to also net it in (the general summary's own `netTotal`).
  */
-export function OrderPayrollByEmployee({ orderId, orderLabel }: { orderId: string; orderLabel?: string }) {
+export function OrderPayrollByEmployee({
+  orderId,
+  orderLabel,
+  hideWhenEmpty = false,
+}: {
+  orderId: string;
+  orderLabel?: string;
+  /**
+   * Render nothing at all when nobody has earned anything yet
+   * (2027-01-02 — asked for on the Sales order page). HR's own lookup
+   * keeps the empty card: there the user deliberately picked an order
+   * and an empty answer IS the answer. On a sales order the card sits in
+   * a column of eight others, most orders have no production yet, and an
+   * «нікого немає» card on every one of them is noise — the fund widget
+   * directly above already says «зароблено 0 €».
+   */
+  hideWhenEmpty?: boolean;
+}) {
   const t = useTranslations('sales');
   const th = useTranslations('hr');
   const tp = useTranslations('print');
@@ -97,6 +114,7 @@ export function OrderPayrollByEmployee({ orderId, orderLabel }: { orderId: strin
 
   if (isLoading) return <LoadingBlock />;
   if (!lines || lines.length === 0) {
+    if (hideWhenEmpty) return null;
     return (
       <Card>
         <CardContent className="pt-6">

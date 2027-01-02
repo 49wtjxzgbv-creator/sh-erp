@@ -49,6 +49,7 @@ import { ProductionProgressPrint } from '@/components/domain/sales/production-pr
 import { AssemblyCell } from '@/components/domain/sales/assembly-cell';
 import { FinanceSummaryWidget } from '@/components/domain/sales/finance-summary-widget';
 import { PayrollFundWidget } from '@/components/domain/sales/payroll-fund-widget';
+import { OrderPayrollByEmployee } from '@/components/domain/sales/order-payroll-by-employee';
 import { ProfitReportWidget } from '@/components/domain/sales/profit-report-widget';
 import { CollapsibleCard } from '@/components/domain/sales/collapsible-card';
 import { EntityDocumentsField } from '@/components/domain/files/entity-documents-field';
@@ -620,6 +621,21 @@ export default function CustomerOrderDetailPage() {
 
       <FinanceSummaryWidget customerOrderId={order.id} />
       <PayrollFundWidget orderId={order.id} orderLabel={`${order.clientName}${order.orderNumber ? ` — № ${order.orderNumber}` : ''}`} />
+      {/*
+        Ким що зроблено і що зароблено (2027-01-02 — "фонд заробітньої
+        плати і там є зароблено працівниками хотілося і тут би бачити
+        детально ким що зроблено і що зароблено по цьому замовленню").
+        The table already existed — it was only mounted in HR → Зведення,
+        where you first have to know the order number and look it up. Same
+        component, same endpoint (`customer-orders:read`, the very
+        permission that opened this page), so nothing new is disclosed;
+        it is now simply next to the fund figure it explains.
+      */}
+      <OrderPayrollByEmployee
+        orderId={order.id}
+        orderLabel={`${order.clientName}${order.orderNumber ? ` — № ${order.orderNumber}` : ''}`}
+        hideWhenEmpty
+      />
       <ProfitReportWidget orderId={order.id} orderLabel={`${order.clientName}${order.orderNumber ? ` — № ${order.orderNumber}` : ''}`} />
 
       <Card>
