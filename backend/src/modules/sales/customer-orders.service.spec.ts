@@ -570,9 +570,11 @@ describe('CustomerOrdersService', () => {
       prisma.tenant.payrollEntry.findMany.mockImplementation(({ where }: any) => {
         if (where.sourceAllocation) {
           return Promise.resolve([
-            { employeeId: 'e1', type: 'PIECEWORK', amount: 50, unitsProduced: 0, productionOrderId: null, sourceAllocation: { execution: { workTaskId: 'wt1' } } },
+            { id: 'g1', employeeId: 'e1', type: 'PIECEWORK', amount: 50, unitsProduced: 0, productionOrderId: null, sourceAllocation: { execution: { workTaskId: 'wt1' } } },
           ]);
         }
+        // The void-compensation lookup (2027-01-02) — nothing cancelled here.
+        if (where.voidsEntryId) return Promise.resolve([]);
         return Promise.resolve([{ employeeId: 'e1', type: 'PIECEWORK', amount: 100, unitsProduced: 4, productionOrderId: 'po1' }]);
       });
       prisma.tenant.assembly.findMany.mockResolvedValue([{ id: 'a1', name: 'Widget', article: 'W-1' }]);
@@ -759,6 +761,41 @@ describe('CustomerOrdersService', () => {
       expect(result[0].outstandingAdvance).toBe(-150);
       // ...and the earnings themselves are untouched by any of it.
       expect(result[0].totalEarned).toBe(100);
+    });
+
+    /*
+     * "Я неправильно записав і вносив дані загальної роботи
+     * Зачистка,грунтовка,фарбування лап і коли анульовував то нарахування
+     * не анулювались а все просто додається працівнику" (2027-01-02).
+     *
+     * The compensating entries were always written; they were invisible
+     * HERE, because a general-work row is found through
+     * sourceAllocation → execution → workTaskId and a compensation has no
+     * sourceAllocation. Three +40 showed for work worth 40.
+     */
+    it('subtracts a voided general-work entry instead of leaving the original standing', async () => {
+      mockProductionOrdersFindMany([]);
+      prisma.tenant.workTaskItem.findMany.mockResolvedValue([{ workTaskId: 'wt1' }]);
+      prisma.tenant.workTask.findMany.mockResolvedValue([{ id: 'wt1', title: 'Зачистка,грунтовка,фарбування лап' }]);
+      prisma.tenant.payrollEntry.findMany.mockImplementation(({ where }: any) => {
+        if (where?.type === 'ADVANCE') return Promise.resolve([]);
+        if (where?.voidsEntryId) {
+          // The cancellations — no sourceAllocation, found only by this link.
+          return Promise.resolve([{ id: 'v1', employeeId: 'e1', type: 'PIECEWORK', amount: -40, unitsProduced: null, voidsEntryId: 'p1' }]);
+        }
+        return Promise.resolve([
+          { id: 'p1', employeeId: 'e1', type: 'PIECEWORK', amount: 40, unitsProduced: null, sourceAllocation: { execution: { workTaskId: 'wt1' } } },
+          { id: 'p2', employeeId: 'e1', type: 'PIECEWORK', amount: 40, unitsProduced: null, sourceAllocation: { execution: { workTaskId: 'wt1' } } },
+        ]);
+      });
+      prisma.tenant.employee.findMany.mockResolvedValue([{ id: 'e1', fullName: 'Касап Олег' }]);
+      prisma.tenant.assembly.findMany.mockResolvedValue([]);
+
+      const result = await service.getOrderPayrollByEmployee(user, 'co1');
+
+      // 40 + 40 − 40, not 80.
+      expect(result[0].totalEarned).toBe(40);
+      expect(result[0].byArticle[0]).toMatchObject({ assemblyName: 'Зачистка,грунтовка,фарбування лап', amount: 40 });
     });
 
     it('returns [] when batches exist but nobody has been paid PIECEWORK yet', async () => {

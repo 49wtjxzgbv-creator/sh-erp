@@ -992,13 +992,48 @@ export class CustomerOrdersService {
       where: { type: 'PIECEWORK', sourceAllocation: { execution: { workTaskId: { in: workTaskIds } } } },
       include: { sourceAllocation: { include: { execution: { select: { workTaskId: true } } } } },
     });
+
+    /*
+     * ...and the entries that CANCEL them (2027-01-02 — "коли анульовував
+     * то нарахування не анулювались а все просто додається працівнику").
+     *
+     * A void compensation has no `sourceAllocation` — `sourceAllocationId`
+     * is @unique and the original owns it — so the filter above can never
+     * reach it. For piecework that is harmless: the compensation carries
+     * `productionOrderId` and the batch-scoped query finds it. General
+     * work has neither a batch nor an order on the row, so the minus rows
+     * were simply absent from this view and every + stayed. On
+     * «Зачистка,грунтовка,фарбування лап» that showed 120 € for work worth
+     * 40 €.
+     *
+     * Found by `voidsEntryId`, the field the schema provides for this and
+     * which `ProductionExecutionsService#void_` now sets. Rows written
+     * before that fix were backfilled (ops/sql/20270102-link-void-payroll-
+     * entries.sql).
+     */
+    const entryIds = (entries as any[]).map((e) => e.id as string);
+    const voidEntries = entryIds.length
+      ? await this.prisma.tenant.payrollEntry.findMany({ where: { voidsEntryId: { in: entryIds } } })
+      : [];
+
     const tasks = await this.prisma.tenant.workTask.findMany({ where: { id: { in: workTaskIds } }, select: { id: true, title: true } });
     const titleByTaskId = new Map((tasks as any[]).map((t) => [t.id, t.title as string]));
 
-    return (entries as any[]).map((e) => {
+    const taskIdByEntryId = new Map<string, string | null>();
+    const mapped = (entries as any[]).map((e) => {
       const generalWorkTaskId = e.sourceAllocation?.execution?.workTaskId ?? null;
+      taskIdByEntryId.set(e.id as string, generalWorkTaskId);
       return { ...e, generalWorkTaskId, generalWorkTitle: generalWorkTaskId ? (titleByTaskId.get(generalWorkTaskId) ?? null) : null };
     });
+
+    // A compensation belongs to the same work task as the entry it voids,
+    // so it lands on the same row and subtracts there.
+    const mappedVoids = (voidEntries as any[]).map((v) => {
+      const generalWorkTaskId = taskIdByEntryId.get(v.voidsEntryId as string) ?? null;
+      return { ...v, generalWorkTaskId, generalWorkTitle: generalWorkTaskId ? (titleByTaskId.get(generalWorkTaskId) ?? null) : null };
+    });
+
+    return [...mapped, ...mappedVoids];
   }
 
   async getPayrollFundSummary(user: RequestUser, orderId: string) {

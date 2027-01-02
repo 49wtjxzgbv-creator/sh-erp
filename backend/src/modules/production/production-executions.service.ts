@@ -441,6 +441,27 @@ export class ProductionExecutionsService {
           employeeId: alloc.employeeId,
           type: 'PIECEWORK',
           productionOrderId: execution.productionOrderId ?? undefined,
+          /*
+           * The LINK back to the entry being cancelled (2027-01-02 — "коли
+           * анульовував то нарахування не анулювались а все просто
+           * додається працівнику").
+           *
+           * It was missing, and for GENERAL work that silently broke the
+           * cancellation. A piecework compensation carries
+           * `productionOrderId`, so every order-scoped view finds it by
+           * that. A general-work entry has no order and no batch: it is
+           * found through `sourceAllocation → execution → workTaskId`, and
+           * a compensation has no `sourceAllocation` at all
+           * (`sourceAllocationId` is @unique and the original already owns
+           * it). So the minus rows existed in the ledger and were invisible
+           * to «Зведення за співробітниками», which showed three +40 for
+           * «Зачистка,грунтовка,фарбування лап» and none of the two −40.
+           *
+           * `voidsEntryId` is the field the schema already provides for
+           * exactly this, and HR's own manual payroll void has always set
+           * it — this path simply never did.
+           */
+          voidsEntryId: originalEntry?.id,
           unitsProduced: originalEntry?.unitsProduced != null ? -Number(originalEntry.unitsProduced) : undefined,
           amount: -Number(alloc.amount),
           entryDate: now,
